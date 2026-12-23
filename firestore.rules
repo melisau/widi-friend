@@ -1,0 +1,242 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFriendCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidSpecies(species) {
+      return species is string && species in ['GIRL', 'BOY', 'MOCHI', 'PIP', 'BOBA', 'LULU'];
+    }
+
+    function isValidMood(mood) {
+      return mood is string && mood in ['HAPPY', 'MOTIVATED', 'UNHAPPY', 'EXCITED', 'NERVOUS', 'SAD', 'GRUMPY', 'LOVED', 'SLEEPY', 'GREETING'];
+    }
+
+    function isValidReactionType(t) {
+      return t is string && t in [
+        'GREETING', 'KISS', 'ANGRY', 'VISIT', 'HUG', 'SIT', 'SPARKLE',
+        'FLOWER', 'CHOCOLATE', 'TEA_COFFEE', 'BACK_TO_BACK', 'MAKE_UP', 'SELFIE', 'GOOD_NIGHT_KISS'
+      ];
+    }
+
+    function isValidStatus(status) {
+      return status is string && status in ['SENT', 'SEEN', 'REPLIED'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidAvatarStyle(style) {
+      return style is string && style.size() <= 80;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
+             isValidSpecies(data.petSpecies) &&
+             isValidMood(data.petMood) &&
+             isValidFriendCode(data.friendCode) &&
+             (!('avatarStyle' in data) || isValidAvatarStyle(data.avatarStyle)) &&
+             (!('lastVisitorName' in data) || (data.lastVisitorName is string && data.lastVisitorName.size() <= 40)) &&
+             (!('lastVisitorSpecies' in data) || isValidSpecies(data.lastVisitorSpecies)) &&
+             (!('lastReactionType' in data) || isValidReactionType(data.lastReactionType)) &&
+             (!('lastReactionNote' in data) || (data.lastReactionNote is string && data.lastReactionNote.size() <= 100)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFriendCodeEntry(data) {
+      return data.ownerUid is string && isValidId(data.ownerUid) &&
+             data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
+             isValidSpecies(data.petSpecies) &&
+             data.ownerLabel is string && data.ownerLabel.size() >= 1 && data.ownerLabel.size() <= 40 &&
+             (!('avatarStyle' in data) || isValidAvatarStyle(data.avatarStyle)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFriendLink(data, expectedFriendUid) {
+      return data.friendUid is string && data.friendUid == expectedFriendUid && isValidId(data.friendUid) &&
+             isValidFriendCode(data.friendCode) &&
+             data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
+             isValidSpecies(data.petSpecies) &&
+             data.ownerLabel is string && data.ownerLabel.size() >= 1 && data.ownerLabel.size() <= 40 &&
+             (!('avatarStyle' in data) || isValidAvatarStyle(data.avatarStyle)) &&
+             (!('lastAction' in data) || (data.lastAction is string && data.lastAction.size() <= 30)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInteraction(data) {
+      return data.senderUid is string && isValidId(data.senderUid) &&
+             data.recipientUid is string && isValidId(data.recipientUid) &&
+             data.senderUid != data.recipientUid &&
+             data.participantUids is list &&
+             data.participantUids.size() == 2 &&
+             data.senderUid in data.participantUids &&
+             data.recipientUid in data.participantUids &&
+             data.senderPetName is string && data.senderPetName.size() >= 1 && data.senderPetName.size() <= 24 &&
+             isValidSpecies(data.senderPetSpecies) &&
+             data.senderOwnerLabel is string && data.senderOwnerLabel.size() >= 1 && data.senderOwnerLabel.size() <= 40 &&
+             isValidFriendCode(data.senderFriendCode) &&
+             (!('senderAvatarStyle' in data) || isValidAvatarStyle(data.senderAvatarStyle)) &&
+             (!('senderMood' in data) || isValidMood(data.senderMood)) &&
+             data.recipientPetName is string && data.recipientPetName.size() >= 1 && data.recipientPetName.size() <= 24 &&
+             isValidReactionType(data.type) &&
+             data.note is string && data.note.size() <= 100 &&
+             isValidStatus(data.status) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'petName', 'petSpecies', 'petMood', 'friendCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'petName', 'petSpecies', 'petMood', 'friendCode', 'avatarStyle',
+                         'lastVisitorName', 'lastVisitorSpecies', 'lastReactionType', 'lastReactionNote',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().friendCode == existing().friendCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'petName', 'petSpecies', 'petMood', 'avatarStyle',
+                         'lastVisitorName', 'lastVisitorSpecies', 'lastReactionType', 'lastReactionNote',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // --- /users/{userId}/friends/{friendUid} ---
+      match /friends/{friendUid} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(friendUid) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(friendUid) &&
+                         request.auth.uid == userId &&
+                         friendUid != request.auth.uid &&
+                         incoming().keys().hasAll(['friendUid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['friendUid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'lastAction', 'createdAt', 'updatedAt']) &&
+                         isValidFriendLink(incoming(), friendUid);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(friendUid) &&
+                         isValidFriendLink(incoming(), friendUid) &&
+                         request.auth.uid == userId &&
+                         incoming().friendUid == existing().friendUid &&
+                         incoming().friendCode == existing().friendCode &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'lastAction', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(friendUid) && request.auth.uid == userId;
+      }
+    }
+
+    // --- /friendCodes/{code} ---
+    match /friendCodes/{code} {
+      allow get: if isSignedIn() && isValidFriendCode(code);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidFriendCode(code) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'petName', 'petSpecies', 'ownerLabel', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'createdAt', 'updatedAt']) &&
+                       isValidFriendCodeEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidFriendCode(code) &&
+                       isValidFriendCodeEntry(incoming()) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidFriendCode(code) && existing().ownerUid == request.auth.uid;
+    }
+
+    // --- /interactions/{interactionId} ---
+    match /interactions/{interactionId} {
+      allow get: if isSignedIn() && isValidId(interactionId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(interactionId) &&
+                       incoming().senderUid == request.auth.uid &&
+                       incoming().status == 'SENT' &&
+                       incoming().keys().hasAll([
+                         'senderUid', 'recipientUid', 'participantUids',
+                         'senderPetName', 'senderPetSpecies', 'senderOwnerLabel', 'senderFriendCode',
+                         'recipientPetName', 'type', 'note', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'senderUid', 'recipientUid', 'participantUids',
+                         'senderPetName', 'senderPetSpecies', 'senderOwnerLabel', 'senderFriendCode',
+                         'senderAvatarStyle', 'senderMood',
+                         'recipientPetName', 'type', 'note', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidInteraction(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(interactionId) &&
+                       isValidInteraction(incoming()) &&
+                       existing().status != 'REPLIED' &&
+                       (
+                         (
+                           existing().recipientUid == request.auth.uid &&
+                           incoming().senderUid == existing().senderUid &&
+                           incoming().recipientUid == existing().recipientUid &&
+                           incoming().participantUids == existing().participantUids &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().status in ['SEEN', 'REPLIED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(interactionId) && request.auth.uid in existing().participantUids;
+    }
+  }
+}

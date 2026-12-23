@@ -1,0 +1,417 @@
+package com.example
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.PetRepository
+import com.example.model.UserProfile
+import com.example.ui.PawsyViewModel
+import com.example.ui.UiState
+import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.signOut
+import com.example.ui.components.VisitPickerSheet
+import com.example.ui.screens.FriendsScreen
+import com.example.ui.screens.HomePetScreen
+import com.example.ui.screens.LiveFeedScreen
+import com.example.ui.screens.ProfileWidgetScreen
+import com.example.ui.theme.PawsyTheme
+import com.example.widget.PawsyWidgetState
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+
+private enum class PawsyTab(
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String
+) {
+    PET(R.string.nav_pet, Icons.Rounded.Pets, Icons.Outlined.Pets, "nav_tab_pet"),
+    FRIENDS(R.string.nav_friends, Icons.Rounded.Group, Icons.Outlined.Group, "nav_tab_friends"),
+    FEED(R.string.nav_feed, Icons.Rounded.Bolt, Icons.Outlined.Bolt, "nav_tab_feed"),
+    WIDGET(R.string.nav_profile, Icons.Rounded.Widgets, Icons.Outlined.Widgets, "nav_tab_widget")
+}
+
+class MainActivity : ComponentActivity() {
+
+    private var pendingWidgetReaction by mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        pendingWidgetReaction = intent?.getStringExtra(PawsyWidgetState.EXTRA_REACTION_TYPE)
+
+        setContent {
+            PawsyTheme {
+                AppNavigation(
+                    pendingWidgetReaction = pendingWidgetReaction,
+                    onConsumeWidgetReaction = { pendingWidgetReaction = null }
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingWidgetReaction = intent.getStringExtra(PawsyWidgetState.EXTRA_REACTION_TYPE)
+    }
+}
+
+@Composable
+fun AppNavigation(
+    pendingWidgetReaction: String?,
+    onConsumeWidgetReaction: () -> Unit
+) {
+    val auth = remember { Firebase.auth }
+    var currentUser by remember { mutableStateOf(auth.currentUser) }
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
+
+    val user = currentUser
+    if (user == null) {
+        AuthScreen(onAuthSuccess = { currentUser = auth.currentUser })
+    } else {
+        val uid = user.uid
+        val displayNameHint = user.displayName ?: "Friend"
+        key(uid) {
+            PawsyAppContent(
+                currentUserId = uid,
+                displayNameHint = displayNameHint,
+                pendingWidgetReaction = pendingWidgetReaction,
+                onConsumeWidgetReaction = onConsumeWidgetReaction
+            )
+        }
+    }
+}
+
+@Composable
+private fun PawsyAppContent(
+    currentUserId: String,
+    displayNameHint: String,
+    pendingWidgetReaction: String?,
+    onConsumeWidgetReaction: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    val viewModel: PawsyViewModel = viewModel(
+        key = currentUserId,
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val dbId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(dbId)
+                PawsyViewModel(
+                    repository = PetRepository(db),
+                    currentUserId = currentUserId,
+                    displayNameHint = displayNameHint,
+                    appContext = app.applicationContext
+                )
+            }
+        }
+    )
+
+    val profileState by viewModel.profileState.collectAsStateWithLifecycle()
+    val friendsState by viewModel.friendsState.collectAsStateWithLifecycle()
+    val interactionsState by viewModel.interactionsState.collectAsStateWithLifecycle()
+    val selectedFriendUid by viewModel.selectedFriendUid.collectAsStateWithLifecycle()
+    val activeAnimation by viewModel.activeAnimation.collectAsStateWithLifecycle()
+    val lookupPreview by viewModel.lookupPreview.collectAsStateWithLifecycle()
+    val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+
+    var currentTab by remember { mutableStateOf(PawsyTab.PET) }
+    var showVisitSheet by remember { mutableStateOf(false) }
+    var visitInitialFriendUid by remember { mutableStateOf<String?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Request POST_NOTIFICATIONS permission once on Android 13+ so "I'm here!" arrival alerts work
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { /* Gracefully continue whether granted or declined */ }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    LaunchedEffect(pendingWidgetReaction, profileState) {
+        if (!pendingWidgetReaction.isNullOrBlank() && profileState is UiState.Success) {
+            currentTab = PawsyTab.PET
+            viewModel.triggerExternalWidgetReaction(pendingWidgetReaction)
+            onConsumeWidgetReaction()
+        }
+    }
+
+    BackHandler(enabled = currentTab != PawsyTab.PET) {
+        currentTab = PawsyTab.PET
+    }
+
+    val profile: UserProfile? = (profileState as? UiState.Success)?.data
+    val friends = (friendsState as? UiState.Success)?.data.orEmpty()
+    val interactions = (interactionsState as? UiState.Success)?.data.orEmpty()
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            bottomBar = {
+                if (!useRail) {
+                    NavigationBar(
+                        windowInsets = WindowInsets.navigationBars,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    ) {
+                        PawsyTab.entries.forEach { tab ->
+                            val selected = currentTab == tab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { currentTab = tab },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(tab.labelRes),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                modifier = Modifier.testTag(tab.testTag)
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useRail) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                    ) {
+                        PawsyTab.entries.forEach { tab ->
+                            val selected = currentTab == tab
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { currentTab = tab },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(tab.labelRes)) },
+                                modifier = Modifier.testTag(tab.testTag)
+                            )
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    when {
+                        profileState is UiState.Loading || profile == null -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        profileState is UiState.Error -> {
+                            val errMsg = (profileState as UiState.Error).message
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = errMsg,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
+                        }
+                        else -> {
+                            when (currentTab) {
+                                PawsyTab.PET -> HomePetScreen(
+                                    profile = profile,
+                                    friends = friends,
+                                    selectedFriendUid = selectedFriendUid,
+                                    activeEvent = activeAnimation,
+                                    onSelectFriend = viewModel::selectFriendTarget,
+                                    onSelectMood = viewModel::setMyMood,
+                                    onTriggerReaction = { type, note ->
+                                        viewModel.triggerReaction(type, note)
+                                    },
+                                    onPetTapped = viewModel::onPetTapped,
+                                    onDismissVisitor = viewModel::clearActiveAnimation,
+                                    onAddVisitorAsFriend = {
+                                        activeAnimation?.incomingInteraction?.let { ix ->
+                                            viewModel.addFriendFromIncoming(ix)
+                                        }
+                                    },
+                                    onReplyVisitor = { type ->
+                                        activeAnimation?.incomingInteraction?.let { ix ->
+                                            viewModel.replyToInteraction(ix, type)
+                                        }
+                                    },
+                                    onOpenVisitPicker = {
+                                        visitInitialFriendUid = selectedFriendUid ?: friends.firstOrNull()?.friendUid
+                                        showVisitSheet = true
+                                    },
+                                    onGoToFriends = { currentTab = PawsyTab.FRIENDS }
+                                )
+                                PawsyTab.FRIENDS -> FriendsScreen(
+                                    profile = profile,
+                                    friends = friends,
+                                    lookupPreview = lookupPreview,
+                                    isBusy = isBusy,
+                                    onLookupCode = viewModel::lookupFriend,
+                                    onConfirmAddFriend = { entry ->
+                                        viewModel.confirmAddFriend(entry)
+                                        currentTab = PawsyTab.PET
+                                    },
+                                    onDismissPreview = viewModel::dismissLookupPreview,
+                                    onOpenVisitForFriend = { friend ->
+                                        visitInitialFriendUid = friend.friendUid
+                                        showVisitSheet = true
+                                    },
+                                    onSendToFriend = { friend, reaction ->
+                                        viewModel.selectFriendTarget(friend.friendUid)
+                                        viewModel.triggerReaction(reaction)
+                                        currentTab = PawsyTab.PET
+                                    },
+                                    onRemoveFriend = { friend ->
+                                        viewModel.removeFriend(friend.friendUid, friend.petName)
+                                    }
+                                )
+                                PawsyTab.FEED -> LiveFeedScreen(
+                                    currentUserId = currentUserId,
+                                    interactions = interactions,
+                                    onReply = { ix, reaction ->
+                                        viewModel.replyToInteraction(ix, reaction)
+                                        currentTab = PawsyTab.PET
+                                    }
+                                )
+                                PawsyTab.WIDGET -> ProfileWidgetScreen(
+                                    profile = profile,
+                                    isBusy = isBusy,
+                                    onSaveProfile = viewModel::updateMyPet,
+                                    onSignOut = {
+                                        signOut(credentialManager, scope)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showVisitSheet && profile != null) {
+            VisitPickerSheet(
+                profile = profile,
+                friends = friends,
+                initialFriendUid = visitInitialFriendUid,
+                onDismiss = { showVisitSheet = false },
+                onConfirmVisit = { friend, attitude, note, keepMood ->
+                    showVisitSheet = false
+                    viewModel.sendDualVisit(friend, attitude, note, keepMood)
+                    currentTab = PawsyTab.PET
+                }
+            )
+        }
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "WidgetFriend",
+  "description": "Connect with your partner or best friend through tiny customizable 3D characters living on a transparent home screen widget. Visit each other's screens, carry your daily mood, share gifts, sit on a cozy sofa, and add floating snow, rain, or sun effects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,262 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private pet owner profile and local widget state. Contains no email or PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Friendly pet owner nickname (1-40 chars)."
+        },
+        "petName": {
+          "type": "string",
+          "description": "Pet's custom name (1-24 chars)."
+        },
+        "petSpecies": {
+          "type": "string",
+          "enum": ["GIRL", "BOY", "MOCHI", "PIP", "BOBA", "LULU"],
+          "description": "Selected character species (customizable chibi human or plushie pet)."
+        },
+        "avatarStyle": {
+          "type": "string",
+          "description": "Optional pipe-encoded chibi customization (hair|hairColor|height|outfit|skin)."
+        },
+        "petMood": {
+          "type": "string",
+          "enum": ["HAPPY", "MOTIVATED", "UNHAPPY", "EXCITED", "NERVOUS", "SAD", "GRUMPY", "LOVED", "SLEEPY", "GREETING"],
+          "description": "Current pet mood state."
+        },
+        "friendCode": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric connect code."
+        },
+        "lastVisitorName": {
+          "type": "string",
+          "description": "Optional name of the latest visiting friend pet."
+        },
+        "lastVisitorSpecies": {
+          "type": "string",
+          "enum": ["GIRL", "BOY", "MOCHI", "PIP", "BOBA", "LULU"],
+          "description": "Optional species of the latest visiting friend character."
+        },
+        "lastReactionType": {
+          "type": "string",
+          "enum": ["GREETING", "KISS", "ANGRY", "VISIT", "HUG", "SIT", "SPARKLE", "FLOWER", "CHOCOLATE", "TEA_COFFEE", "BACK_TO_BACK", "MAKE_UP", "SELFIE", "GOOD_NIGHT_KISS"],
+          "description": "Optional latest reaction type shown on pet stage."
+        },
+        "lastReactionNote": {
+          "type": "string",
+          "description": "Optional short note attached to the latest reaction."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "petName", "petSpecies", "petMood", "friendCode", "createdAt", "updatedAt"]
+    },
+    "FriendCodeEntry": {
+      "title": "FriendCodeEntry",
+      "description": "Public-to-signed-in lookup document mapping a 6-character code to a non-PII pet card.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Owner user UID matching request.auth.uid."
+        },
+        "petName": {
+          "type": "string",
+          "description": "Pet display name (1-24 chars)."
+        },
+        "petSpecies": {
+          "type": "string",
+          "enum": ["GIRL", "BOY", "MOCHI", "PIP", "BOBA", "LULU"],
+          "description": "Character species."
+        },
+        "ownerLabel": {
+          "type": "string",
+          "description": "Owner nickname (1-40 chars)."
+        },
+        "avatarStyle": {
+          "type": "string",
+          "description": "Optional pipe-encoded chibi customization."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on updates."
+        }
+      },
+      "required": ["ownerUid", "petName", "petSpecies", "ownerLabel", "createdAt", "updatedAt"]
+    },
+    "FriendLink": {
+      "title": "FriendLink",
+      "description": "A connected friend pet saved in the owner's friends subcollection.",
+      "type": "object",
+      "properties": {
+        "friendUid": {
+          "type": "string",
+          "description": "UID of the connected friend."
+        },
+        "friendCode": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric connect code."
+        },
+        "petName": {
+          "type": "string",
+          "description": "Friend pet's name (1-24 chars)."
+        },
+        "petSpecies": {
+          "type": "string",
+          "enum": ["GIRL", "BOY", "MOCHI", "PIP", "BOBA", "LULU"],
+          "description": "Friend character species."
+        },
+        "ownerLabel": {
+          "type": "string",
+          "description": "Friend owner nickname (1-40 chars)."
+        },
+        "avatarStyle": {
+          "type": "string",
+          "description": "Optional pipe-encoded chibi customization."
+        },
+        "lastAction": {
+          "type": "string",
+          "description": "Optional summary of last interaction."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on updates."
+        }
+      },
+      "required": ["friendUid", "friendCode", "petName", "petSpecies", "ownerLabel", "createdAt", "updatedAt"]
+    },
+    "PetInteraction": {
+      "title": "PetInteraction",
+      "description": "Live animated greeting, kiss, angry reaction, visit, hug, or sparkle exchanged between two phones.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "description": "Authenticated sender UID."
+        },
+        "recipientUid": {
+          "type": "string",
+          "description": "Recipient friend UID."
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "Bounded 2-element list [senderUid, recipientUid] for scoped real-time queries."
+        },
+        "senderPetName": {
+          "type": "string",
+          "description": "Sender pet name (1-24 chars)."
+        },
+        "senderPetSpecies": {
+          "type": "string",
+          "enum": ["GIRL", "BOY", "MOCHI", "PIP", "BOBA", "LULU"],
+          "description": "Sender character species."
+        },
+        "senderOwnerLabel": {
+          "type": "string",
+          "description": "Sender nickname (1-40 chars)."
+        },
+        "senderFriendCode": {
+          "type": "string",
+          "description": "Sender 6-char friend code so recipient can add back."
+        },
+        "senderAvatarStyle": {
+          "type": "string",
+          "description": "Optional pipe-encoded sender chibi customization."
+        },
+        "senderMood": {
+          "type": "string",
+          "enum": ["HAPPY", "MOTIVATED", "UNHAPPY", "EXCITED", "NERVOUS", "SAD", "GRUMPY", "LOVED", "SLEEPY", "GREETING"],
+          "description": "Optional preserved mood of the visiting character."
+        },
+        "recipientPetName": {
+          "type": "string",
+          "description": "Recipient pet name (1-24 chars)."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["GREETING", "KISS", "ANGRY", "VISIT", "HUG", "SIT", "SPARKLE", "FLOWER", "CHOCOLATE", "TEA_COFFEE", "BACK_TO_BACK", "MAKE_UP", "SELFIE", "GOOD_NIGHT_KISS"],
+          "description": "Live animation reaction type."
+        },
+        "note": {
+          "type": "string",
+          "description": "Short message shown in the pet's speech bubble (0-100 chars)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SENT", "SEEN", "REPLIED"],
+          "description": "Delivery and acknowledgement state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on status change."
+        }
+      },
+      "required": [
+        "senderUid",
+        "recipientUid",
+        "participantUids",
+        "senderPetName",
+        "senderPetSpecies",
+        "senderOwnerLabel",
+        "senderFriendCode",
+        "recipientPetName",
+        "type",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private pet profile and home widget state owned strictly by userId."
+    },
+    "/friendCodes/{code}": {
+      "schema": { "$ref": "#/entities/FriendCodeEntry" },
+      "description": "Direct-lookup directory mapping 6-char friend codes to non-PII pet cards."
+    },
+    "/users/{userId}/friends/{friendUid}": {
+      "schema": { "$ref": "#/entities/FriendLink" },
+      "description": "Connected friend pets saved under the authenticated user."
+    },
+    "/interactions/{interactionId}": {
+      "schema": { "$ref": "#/entities/PetInteraction" },
+      "description": "Real-time cross-phone pet visits and live animated reactions."
+    }
+  }
+}

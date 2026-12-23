@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">WidgetFriend</string>
+    <string name="widget_description">Transparent live widget where tiny customizable friends walk across your home screen, visit each other, keep their mood, share gifts, and float with optional snow, rain, or sun.</string>
+    <string name="widget_action_wave">Wave</string>
+    <string name="widget_action_kiss">Pücük</string>
+    <string name="widget_action_knock">Knock</string>
+    <string name="widget_action_angry">Angry</string>
+    <string name="widget_action_walk">Walk</string>
+    <string name="widget_action_turn">Turn</string>
+    <string name="auth_title">Meet WidgetFriend</string>
+    <string name="auth_subtitle">Create your tiny 3D friend character and visit your partner or best friend\'s phone screen live. Carry your daily mood, send gifts, knock with sound, and add snow, rain, or sun over a transparent widget.</string>
+    <string name="auth_sign_in">Sign in with Google</string>
+    <string name="nav_pet">Friend</string>
+    <string name="nav_friends">Circle</string>
+    <string name="nav_feed">Live</string>
+    <string name="nav_profile">Widget</string>
+    <string name="pin_widget_cta">Add Transparent Widget</string>
+    <string name="share_code_subject">Add me on WidgetFriend!</string>
+</resources>
