@@ -17,6 +17,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -447,6 +448,22 @@ class PetRepository(
             handleFirestoreError(e, OperationType.CREATE, docRef.path)
             Result.failure(e)
         }
+    }
+
+    /** Asks the server only for visits that are still unseen, so a check costs next to nothing. */
+    suspend fun unseenVisits(userId: String): List<PetInteraction> {
+        val mine = db.collection("interactions").whereArrayContains("participantUids", userId)
+        val unseen = mine
+            .whereEqualTo("recipientUid", userId)
+            .whereEqualTo("status", InteractionStatus.SENT.name)
+        val found = try {
+            unseen.get(Source.SERVER).await()
+        } catch (e: FirebaseFirestoreException) {
+            // Only if the database wants an index for it: the same query as in the app
+            if (e.code != FirebaseFirestoreException.Code.FAILED_PRECONDITION) throw e
+            mine.get(Source.SERVER).await()
+        }
+        return found.toObjects(PetInteraction::class.java)
     }
 
     suspend fun markInteractionStatus(

@@ -75,6 +75,7 @@ import com.example.ui.screens.HomePetScreen
 import com.example.ui.screens.LiveFeedScreen
 import com.example.ui.screens.ProfileWidgetScreen
 import com.example.ui.theme.PawsyTheme
+import com.example.visits.VisitChecks
 import com.example.widget.PawsyWidgetState
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -211,6 +212,8 @@ private fun PawsyAppContent(
             }
         }
     }
+
+    LaunchedEffect(currentUserId) { VisitChecks.start(context.applicationContext) }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { message ->
@@ -390,6 +393,7 @@ private fun PawsyAppContent(
                                     isBusy = isBusy,
                                     onSaveProfile = viewModel::updateMyPet,
                                     onSignOut = {
+                                        VisitChecks.stop(context.applicationContext)
                                         signOut(credentialManager, scope)
                                     }
                                 )

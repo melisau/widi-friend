@@ -17,6 +17,7 @@ import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.UserProfile
 import com.example.notifications.VisitNotificationHelper
+import com.example.visits.VisitInbox
 import com.example.widget.PawsyWidgetState
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -167,7 +168,15 @@ class PawsyViewModel(
                 it.recipientUid == currentUserId && it.statusEnum == InteractionStatus.SENT
             }
             if (latestUnseen != null) {
+                VisitInbox.claim(appContext, latestUnseen)
                 triggerIncomingAnimation(latestUnseen)
+                // Older ones are in the feed; left unseen they would come up at every later start.
+                val older = items.filter {
+                    it !== latestUnseen && it.recipientUid == currentUserId && it.statusEnum == InteractionStatus.SENT
+                }
+                viewModelScope.launch {
+                    older.forEach { repository.markInteractionStatus(it, InteractionStatus.SEEN) }
+                }
             }
             return
         }
@@ -180,7 +189,9 @@ class PawsyViewModel(
         items.forEach { if (it.id.isNotBlank()) seenInteractionIds.add(it.id) }
 
         if (freshIncoming != null) {
-            VisitNotificationHelper.showVisitNotification(appContext, freshIncoming)
+            if (VisitInbox.claim(appContext, freshIncoming)) {
+                VisitNotificationHelper.showVisitNotification(appContext, freshIncoming)
+            }
             triggerIncomingAnimation(freshIncoming)
         }
     }
@@ -212,19 +223,10 @@ class PawsyViewModel(
             incomingInteraction = ix
         )
         _activeAnimation.value = event
-        PawsyWidgetState.saveAndRefresh(
+        PawsyWidgetState.saveVisit(
             context = appContext,
-            title = "${ix.senderPetName} arrived!",
-            message = "${ix.senderPetName}: ${event.note}",
-            badge = type.label.uppercase(),
-            species = ix.senderSpeciesEnum,
-            avatarStyle = visitorStyle,
-            reactionType = type,
-            isDualScene = profile != null,
-            companionSpecies = profile?.speciesEnum,
-            companionStyle = profile?.avatarStyleObj,
-            mood = profile?.moodEnum,
-            visitorMood = ix.senderMoodEnum
+            visit = ix,
+            host = profile?.let { PawsyWidgetState.Home(it.petName, it.speciesEnum, it.avatarStyleObj, it.moodEnum) }
         )
         viewModelScope.launch {
             repository.markInteractionStatus(ix, InteractionStatus.SEEN)

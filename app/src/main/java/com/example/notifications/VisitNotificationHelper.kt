@@ -80,7 +80,7 @@ object VisitNotificationHelper {
 
         try {
             NotificationManagerCompat.from(context).notify(
-                (System.currentTimeMillis() and 0x7FFFFFFF).toInt(),
+                interaction.id.hashCode(),
                 notification
             )
         } catch (_: SecurityException) {
