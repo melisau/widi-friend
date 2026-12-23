@@ -17,14 +17,18 @@ import com.example.model.IdleActivity
 import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
+import com.example.model.WeatherEffect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -46,6 +50,13 @@ class PawsyWidgetProviderTest {
         waitFor { message() == "Hello" }
     }
 
+    /** All tests share the drawing thread, so nothing may be left on it for the next one. */
+    @After
+    fun finishDrawing() {
+        PawsyWidgetProvider.cancelAnimation()
+        waitUntilDrawn()
+    }
+
     @Test
     fun `resting picture is drawn at full size`() {
         assertEquals(720, picture()!!.width)
@@ -56,7 +67,7 @@ class PawsyWidgetProviderTest {
     fun `identical update does not redraw`() {
         val before = picture()
         save("Hello")
-        Thread.sleep(400)
+        waitUntilDrawn()
         assertSame(before, picture())
 
         save("Changed")
@@ -124,7 +135,7 @@ class PawsyWidgetProviderTest {
         for (mood in PetMood.selectableMoods) {
             save("Live $mood", mood = mood)
             waitFor { message() == "Live $mood" }
-            Thread.sleep(300) // the label is set first, the frames follow one by one
+            waitUntilDrawn()
             val pictures = List(live().childCount) { (live().getChildAt(it) as ImageView).drawable as BitmapDrawable }.map { it.bitmap }
             assertTrue("$mood: ${pictures.size} frames", pictures.size in 20..80)
             assertTrue("$mood moves", pictures.any { !it.sameAs(pictures[0]) })
@@ -141,11 +152,63 @@ class PawsyWidgetProviderTest {
             companionSpecies = PetSpecies.GIRL, mood = PetMood.HAPPY, visitorMood = PetMood.LOVED
         )
         waitFor { message() == "Pip: Hi!" }
-        Thread.sleep(300) // the label is set first, the frames follow one by one
+        waitUntilDrawn()
         val pictures = List(live().childCount) { ((live().getChildAt(it) as ImageView).drawable as BitmapDrawable).bitmap }
         assertEquals(20, pictures.size)
         assertTrue(pictures.any { !it.sameAs(pictures[0]) })
         assertEquals(View.VISIBLE, live().visibility)
+    }
+
+    @Test
+    fun `the weather moves around the pet and goes away again`() {
+        shadowOf(context.getSystemService(Context.POWER_SERVICE) as PowerManager).setIsPowerSaveMode(false)
+        fun loop(id: Int) = view().findViewById<ViewFlipper>(id)
+        // An empty loop finishes its old interval first, so a long one would freeze new weather.
+        assertTrue(loop(R.id.widget_weather_front).flipInterval <= 1000)
+        assertTrue(loop(R.id.widget_weather_back).flipInterval <= 1000)
+        for ((effect, id) in listOf(
+            WeatherEffect.SNOW to R.id.widget_weather_front,
+            WeatherEffect.RAIN to R.id.widget_weather_front,
+            WeatherEffect.SUN to R.id.widget_weather_back
+        )) {
+            PawsyWidgetState.setWeatherEffect(context, effect)
+            save("$effect")
+            waitFor { message() == "$effect" }
+            waitUntilDrawn()
+            val pictures = List(loop(id).childCount) { ((loop(id).getChildAt(it) as ImageView).drawable as BitmapDrawable).bitmap }
+            assertEquals("$effect", 12, pictures.size)
+            assertTrue("$effect moves", !pictures[0].sameAs(pictures[1]))
+            assertEquals(View.VISIBLE, loop(id).visibility)
+        }
+        PawsyWidgetState.setWeatherEffect(context, WeatherEffect.NONE)
+        save("Clear")
+        waitFor { message() == "Clear" }
+        waitUntilDrawn()
+        assertEquals(0, loop(R.id.widget_weather_back).childCount + loop(R.id.widget_weather_front).childCount)
+    }
+
+    @Test
+    fun `rest and sleep last until another button or a new mood`() {
+        fun resting() = PawsyWidgetState.read(context).resting
+        tap(PawsyWidgetState.MODE_REST)
+        waitFor { message() == "Mochi is resting" }
+        assertEquals(IdleActivity.LEAN_LEFT, resting())
+        tap(PawsyWidgetState.MODE_REST)
+        assertEquals(IdleActivity.LEAN_RIGHT, resting())
+        tap(PawsyWidgetState.MODE_SLEEP)
+        waitFor { message() == "Mochi: Zzz..." }
+        assertTrue(resting()!!.isLying)
+        save("Same mood")
+        assertTrue(resting()!!.isLying)
+        save("New mood", mood = PetMood.GRUMPY)
+        assertNull(resting())
+        tap(PawsyWidgetState.MODE_SLEEP)
+        tap(PawsyWidgetState.MODE_WAVE)
+        assertNull(resting())
+        assertNotNull(view().findViewById<View>(R.id.widget_btn_rest))
+        assertNotNull(view().findViewById<View>(R.id.widget_btn_sleep))
+        val places = LiveScript.frames(IdleActivity.LEAN_LEFT, PetMood.HAPPY, compact = false, stays = true).map { it.shift }
+        assertEquals(setOf(-1f), places.toSet())
     }
 
     @Test
@@ -177,6 +240,13 @@ class PawsyWidgetProviderTest {
     private fun message() = view().findViewById<TextView>(R.id.widget_message).text.toString()
     private fun picture(): Bitmap? =
         (view().findViewById<ImageView>(R.id.widget_pet_image).drawable as? BitmapDrawable)?.bitmap
+
+    /** The label is set before the pictures, so wait for the end of the drawing thread's queue. */
+    private fun waitUntilDrawn() {
+        val idle = CountDownLatch(1)
+        PawsyWidgetProvider.updateWidgets(context, manager, intArrayOf()) { idle.countDown() }
+        assertTrue(idle.await(20, TimeUnit.SECONDS))
+    }
 
     private fun waitFor(condition: () -> Boolean) {
         val end = System.currentTimeMillis() + 5_000

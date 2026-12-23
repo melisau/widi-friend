@@ -104,6 +104,7 @@ import com.example.model.IdleLife
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.WeatherEffect
+import com.example.model.WeatherLayer
 import com.example.model.WeatherOverlayRenderer
 import com.example.ui.StageAnimationEvent
 import com.example.ui.theme.AngryColor
@@ -658,7 +659,9 @@ fun InteractivePetStage(
                             width = size.width,
                             height = size.height,
                             effect = weatherEffect,
-                            progress = dualProgress
+                            progress = dualProgress,
+                            loopSeconds = 2.8f,
+                            layer = WeatherLayer.BACK
                         )
                         if (isDualActive && activeEvent != null && activeEvent.companionSpecies != null) {
                             DualSceneRenderer.drawDualScene(
@@ -695,6 +698,15 @@ fun InteractivePetStage(
                                 progress = dualProgress
                             )
                         }
+                        WeatherOverlayRenderer.drawWeather(
+                            canvas = composeCanvas.nativeCanvas,
+                            width = size.width,
+                            height = size.height,
+                            effect = weatherEffect,
+                            progress = dualProgress,
+                            loopSeconds = 2.8f,
+                            layer = WeatherLayer.FRONT
+                        )
                     }
                 }
             }

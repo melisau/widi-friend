@@ -23,7 +23,8 @@ internal object LiveScript {
     private const val REST_FRAMES = 27
     private const val PHASES = 4
 
-    fun frames(activity: IdleActivity, mood: PetMood?, compact: Boolean): List<Frame> {
+    /** With [stays] the pet was asked to rest, so it keeps its place. */
+    fun frames(activity: IdleActivity, mood: PetMood?, compact: Boolean, stays: Boolean = false): List<Frame> {
         val home = when (activity) {
             IdleActivity.LEAN_LEFT -> -1f
             IdleActivity.LEAN_RIGHT -> 1f
@@ -31,7 +32,7 @@ internal object LiveScript {
         }
         val rest = rest(activity, mood).map { Frame(it, home) }
         // Somebody who is tired does not walk around.
-        if (activity.isLying || mood == PetMood.SLEEPY) return rest
+        if (stays || activity.isLying || mood == PetMood.SLEEPY) return rest
 
         val frames = rest.toMutableList()
         var place = home
