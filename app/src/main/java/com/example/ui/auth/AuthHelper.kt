@@ -292,7 +292,7 @@ fun AuthScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Live Widget Pets",
+                        text = "Live Widget Friends",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -301,54 +301,34 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // The couple in front, the animals around them
+            // Customizable girl & boy chibi friends duo only
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(240.dp),
+                    .height(220.dp),
                 contentAlignment = Alignment.Center
             ) {
-                PetBubbleAvatar(
-                    species = PetSpecies.PIP,
-                    sizeDp = 76,
+                Icon(
+                    imageVector = Icons.Rounded.Favorite,
+                    contentDescription = null,
+                    tint = KissColor,
                     modifier = Modifier
-                        .offset(x = (-122).dp, y = (-66 + floatB).dp)
-                        .rotate(-8f)
-                )
-                PetBubbleAvatar(
-                    species = PetSpecies.LULU,
-                    sizeDp = 76,
-                    modifier = Modifier
-                        .offset(x = 122.dp, y = (-66 + floatA).dp)
-                        .rotate(8f)
-                )
-                PetBubbleAvatar(
-                    species = PetSpecies.BOBA,
-                    sizeDp = 72,
-                    modifier = Modifier
-                        .offset(x = 34.dp, y = (-84 + floatB * 0.7f).dp)
-                        .rotate(5f)
-                )
-                PetBubbleAvatar(
-                    species = PetSpecies.MOCHI,
-                    sizeDp = 72,
-                    modifier = Modifier
-                        .offset(x = (-42).dp, y = (-86 + floatA * 0.7f).dp)
-                        .rotate(-4f)
+                        .size(34.dp)
+                        .offset(y = (-78 + floatA * 0.6f).dp)
                 )
                 PetBubbleAvatar(
                     species = PetSpecies.GIRL,
-                    sizeDp = 156,
+                    sizeDp = 162,
                     modifier = Modifier
-                        .offset(x = (-72).dp, y = (28 + floatA).dp)
-                        .rotate(-3f)
+                        .offset(x = (-74).dp, y = (10 + floatA).dp)
+                        .rotate(-4f)
                 )
                 PetBubbleAvatar(
                     species = PetSpecies.BOY,
-                    sizeDp = 156,
+                    sizeDp = 162,
                     modifier = Modifier
-                        .offset(x = 72.dp, y = (28 + floatB).dp)
-                        .rotate(3f)
+                        .offset(x = 74.dp, y = (10 + floatB).dp)
+                        .rotate(4f)
                 )
             }
 
@@ -424,7 +404,7 @@ fun AuthScreen(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = if (isCheckingSession) "Waking your pet..." else "Connecting...",
+                        text = if (isCheckingSession) "Waking your friend..." else "Connecting...",
                         style = MaterialTheme.typography.labelLarge
                     )
                 } else {

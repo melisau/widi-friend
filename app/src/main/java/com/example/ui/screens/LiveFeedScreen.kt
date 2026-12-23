@@ -39,7 +39,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.model.AvatarStyle
 import com.example.model.PetInteraction
+import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.ui.components.AvatarThumbnail
 import com.example.ui.components.icon
@@ -88,14 +90,23 @@ fun LiveFeedScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_pet_lulu),
-                                contentDescription = "Empty feed",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(80.dp)
-                                    .clip(CircleShape)
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy((-12).dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AvatarThumbnail(
+                                    species = PetSpecies.GIRL,
+                                    avatarStyle = AvatarStyle.defaultFor(PetSpecies.GIRL),
+                                    contentDescription = "Girl friend",
+                                    size = 68.dp
+                                )
+                                AvatarThumbnail(
+                                    species = PetSpecies.BOY,
+                                    avatarStyle = AvatarStyle.defaultFor(PetSpecies.BOY),
+                                    contentDescription = "Boy friend",
+                                    size = 68.dp
+                                )
+                            }
                             Text(
                                 text = "Quiet sky right now",
                                 style = MaterialTheme.typography.titleLarge,

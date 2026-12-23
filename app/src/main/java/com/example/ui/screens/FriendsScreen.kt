@@ -58,8 +58,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.AvatarStyle
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
+import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.UserProfile
 import com.example.ui.components.AvatarThumbnail
@@ -321,14 +323,23 @@ fun FriendsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_pet_pip),
-                                contentDescription = "Waiting for friends",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy((-12).dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AvatarThumbnail(
+                                    species = PetSpecies.GIRL,
+                                    avatarStyle = AvatarStyle.defaultFor(PetSpecies.GIRL),
+                                    contentDescription = "Girl friend",
+                                    size = 64.dp
+                                )
+                                AvatarThumbnail(
+                                    species = PetSpecies.BOY,
+                                    avatarStyle = AvatarStyle.defaultFor(PetSpecies.BOY),
+                                    contentDescription = "Boy friend",
+                                    size = 64.dp
+                                )
+                            }
                             Text(
                                 text = "No friends yet",
                                 style = MaterialTheme.typography.titleMedium,
