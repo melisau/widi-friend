@@ -107,7 +107,7 @@ fun HomePetScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "WidgetFriend",
+                            text = "widifriend",
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -688,6 +688,6 @@ private fun ReactionActionTile(
 fun copyCodeToClipboard(context: Context, code: String) {
     if (code.isBlank()) return
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    cm?.setPrimaryClip(ClipData.newPlainText("WidgetFriend Code", code))
+    cm?.setPrimaryClip(ClipData.newPlainText("widifriend Code", code))
     Toast.makeText(context, "Copied code $code!", Toast.LENGTH_SHORT).show()
 }

@@ -145,7 +145,7 @@ fun ProfileWidgetScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Customize hair, height, hoodie, skin tone & transparent home widget",
+                        text = "Customize hair, height, outfit, skin tone & transparent home widget",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -257,7 +257,7 @@ fun ProfileWidgetScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    listOf("Wave", "Pücük", "Knock", "Angry", "Walk", "Turn").forEach { label ->
+                                    listOf("Wave", "Kiss", "Knock", "Angry", "Walk", "Turn").forEach { label ->
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
                                             color = Color(0x8C231830)
@@ -345,7 +345,7 @@ fun ProfileWidgetScreen(
                                     if (!requested) {
                                         Toast.makeText(
                                             context,
-                                            "Long-press your home screen → Widgets → WidgetFriend to add!",
+                                            "Long-press your home screen → Widgets → widifriend to add!",
                                             Toast.LENGTH_LONG
                                         ).show()
                                     }
@@ -414,7 +414,7 @@ fun ProfileWidgetScreen(
                                         .clickable {
                                             selectedSpecies = species
                                             if (species.isHuman) {
-                                                // Switch default hair & hoodie when switching between Woman & Man
+                                                // Switch default hair & outfit when switching between Woman & Man
                                                 selectedAvatarStyle = AvatarStyle.defaultFor(species)
                                             }
                                             if (petName.isBlank() || PetSpecies.entries.any { it.defaultName.equals(petName, ignoreCase = true) }) {
@@ -511,7 +511,7 @@ fun ProfileWidgetScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Hair, height, hoodie & skin tone",
+                                        text = "Hair, height, outfit & skin tone",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -636,8 +636,8 @@ fun ProfileWidgetScreen(
                                 }
                             }
 
-                            // Hoodie Color Swatches
-                            CustomizerSectionTitle("Hoodie Color")
+                            // Outfit Color Swatches
+                            CustomizerSectionTitle("Outfit Color")
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

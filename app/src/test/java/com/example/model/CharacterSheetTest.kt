@@ -1,0 +1,122 @@
+package com.example.model
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import kotlin.math.abs
+
+/** Draws every character at every 30 degrees into app/build/character-sheets for a visual check. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class CharacterSheetTest {
+
+    @Test
+    fun `draw turnaround sheets`() {
+        val girls = HairStyle.entries.map { PetSpecies.GIRL to AvatarStyle.defaultFor(PetSpecies.GIRL).copy(hairStyle = it) }
+        val boys = HairStyle.entries.map { PetSpecies.BOY to AvatarStyle.defaultFor(PetSpecies.BOY).copy(hairStyle = it) }
+        val animals = PetSpecies.entries.filter { !it.isHuman }.map { it to AvatarStyle.defaultFor(it) }
+        sheet("girls", girls)
+        sheet("boys", boys)
+        sheet("animals", animals)
+    }
+
+    @Test
+    fun `draw couple and reactions`() {
+        val poses = listOf(
+            PetPoseState(), PetPoseState(yawDeg = 45f), PetPoseState(yawDeg = 90f), PetPoseState(yawDeg = 180f),
+            PetPoseState(yawDeg = -45f, kissAmount = 1f, particleProgress = 0.4f),
+            PetPoseState(waveStrength = 1f, wavePhase = 1f, particleProgress = 0.4f),
+            PetPoseState(hugAmount = 1f, particleProgress = 0.4f),
+            PetPoseState(yawDeg = 60f, walkCycle = 1.2f)
+        )
+        val cast = listOf(PetSpecies.GIRL, PetSpecies.BOY, PetSpecies.MOCHI, PetSpecies.LULU)
+        val cell = 300
+        val bitmap = Bitmap.createBitmap(cell * poses.size, cell * cast.size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(150, 170, 190))
+        cast.forEachIndexed { row, species ->
+            poses.forEachIndexed { column, pose ->
+                canvas.save()
+                canvas.translate(column * cell.toFloat(), row * cell.toFloat())
+                Pet3DRenderer.drawPet(canvas, cell.toFloat(), cell.toFloat(), species, pose, transparentMode = true)
+                canvas.restore()
+            }
+        }
+        save("poses", bitmap)
+    }
+
+    /** A full turn may never show a hole in the body or jump from one picture to a different one. */
+    @Test
+    fun `full turn is solid and smooth`() {
+        val size = 120
+        val looks = PetSpecies.entries.filter { !it.isHuman }.map { it to AvatarStyle.defaultFor(it) } +
+            HairStyle.entries.flatMap { hair ->
+                listOf(PetSpecies.GIRL, PetSpecies.BOY).map { it to AvatarStyle.defaultFor(it).copy(hairStyle = hair) }
+            }
+        for ((species, style) in looks) {
+            var previous: IntArray? = null
+            for (yaw in 0..360 step 3) {
+                val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                Pet3DRenderer.drawPet(
+                    Canvas(bitmap), size.toFloat(), size.toFloat(), species,
+                    PetPoseState(yawDeg = yaw.toFloat()), transparentMode = true, avatarStyle = style
+                )
+                val pixels = IntArray(size * size).also { bitmap.getPixels(it, 0, size, 0, 0, size, size) }
+                val name = "$species ${style.hairStyle} at $yaw degrees"
+                // From the crown to the hips on the middle line everything is opaque
+                val top = (0 until size).first { Color.alpha(pixels[it * size + size / 2]) > 250 }
+                for (y in top..(size * 0.72f).toInt()) {
+                    assertTrue("$name: hole at $y", Color.alpha(pixels[y * size + size / 2]) > 250)
+                }
+                previous?.let { old ->
+                    val changed = pixels.indices.count { i ->
+                        abs(Color.red(pixels[i]) - Color.red(old[i])) + abs(Color.alpha(pixels[i]) - Color.alpha(old[i])) > 60
+                    }
+                    val drawn = pixels.count { Color.alpha(it) > 250 }
+                    assertTrue("$name: ${changed * 100 / drawn}% of the picture jumped", changed < drawn * 0.16f)
+                }
+                previous = pixels
+            }
+        }
+    }
+
+    @Test
+    fun `old automatic looks move to the new defaults, chosen ones stay`() {
+        assertEquals(AvatarStyle.defaultFor(PetSpecies.BOY), AvatarStyle.decode("MESSY|BROWN|MEDIUM|MUSTARD|LIGHT", PetSpecies.BOY))
+        val chosen = AvatarStyle(HairStyle.MESSY, HairColor.BROWN, HeightType.MEDIUM, OutfitColor.MUSTARD, SkinTone.LIGHT)
+        assertEquals(chosen, AvatarStyle.decode(chosen.encode(), PetSpecies.BOY))
+    }
+
+    private fun sheet(name: String, rows: List<Pair<PetSpecies, AvatarStyle>>) {
+        val cell = 170
+        val bitmap = Bitmap.createBitmap(cell * 12, cell * rows.size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(150, 170, 190))
+        rows.forEachIndexed { row, (species, style) ->
+            for (column in 0 until 12) {
+                val yaw = column * 30f
+                canvas.save()
+                canvas.translate(column * cell.toFloat(), row * cell.toFloat())
+                Pet3DRenderer.drawPet(
+                    canvas, cell.toFloat(), cell.toFloat(), species,
+                    PetPoseState(yawDeg = if (yaw > 180f) yaw - 360f else yaw),
+                    transparentMode = true, avatarStyle = style
+                )
+                canvas.restore()
+            }
+        }
+        save(name, bitmap)
+    }
+
+    private fun save(name: String, bitmap: Bitmap) {
+        val out = File("build/character-sheets/$name.png").apply { parentFile!!.mkdirs() }
+        out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

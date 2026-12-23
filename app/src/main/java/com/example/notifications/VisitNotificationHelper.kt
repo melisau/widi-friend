@@ -58,7 +58,7 @@ object VisitNotificationHelper {
             ReactionType.SELFIE -> "$sender wants a selfie with you!"
             ReactionType.GOOD_NIGHT_KISS -> "$sender sent a good night kiss!"
             ReactionType.ANGRY -> "$sender is here and grumpy!"
-            ReactionType.KISS -> "$sender sent a big pücük!"
+            ReactionType.KISS -> "$sender sent a big kiss!"
             ReactionType.VISIT -> "$sender knocked — I'm here!"
             ReactionType.GREETING -> "$sender arrived to say hi!"
             ReactionType.SPARKLE -> "$sender dropped by with sparkles!"

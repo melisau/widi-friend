@@ -88,7 +88,8 @@ enum class HairStyle(val label: String) {
     MESSY("Messy"),
     SHORT("Short"),
     CURLY("Curly"),
-    SPIKY("Spiky");
+    SPIKY("Spiky"),
+    SWEPT("Swept back");
 
     companion object {
         fun fromRaw(raw: String?, fallback: HairStyle = WAVY): HairStyle =
@@ -102,7 +103,8 @@ enum class HairColor(val label: String, val hex: Int, val highlightHex: Int, val
     BLONDE("Blonde", android.graphics.Color.parseColor("#E3B962"), android.graphics.Color.parseColor("#FFE299"), android.graphics.Color.parseColor("#B58936")),
     AUBURN("Auburn", android.graphics.Color.parseColor("#9E4630"), android.graphics.Color.parseColor("#CC6F56"), android.graphics.Color.parseColor("#6B2B1C")),
     PINK("Rose", android.graphics.Color.parseColor("#D97A9D"), android.graphics.Color.parseColor("#F5B0CA"), android.graphics.Color.parseColor("#A34C6C")),
-    SILVER("Silver", android.graphics.Color.parseColor("#A6AAB8"), android.graphics.Color.parseColor("#D8DCE6"), android.graphics.Color.parseColor("#737887"));
+    SILVER("Silver", android.graphics.Color.parseColor("#A6AAB8"), android.graphics.Color.parseColor("#D8DCE6"), android.graphics.Color.parseColor("#737887")),
+    DARK_BROWN("Dark brown", android.graphics.Color.parseColor("#40291F"), android.graphics.Color.parseColor("#74503E"), android.graphics.Color.parseColor("#261712"));
 
     companion object {
         fun fromRaw(raw: String?): HairColor =
@@ -127,7 +129,9 @@ enum class OutfitColor(val label: String, val hex: Int, val darkHex: Int, val li
     SKY("Sky", android.graphics.Color.parseColor("#6AA8DE"), android.graphics.Color.parseColor("#4277A8"), android.graphics.Color.parseColor("#9FC9F0")),
     SAGE("Sage", android.graphics.Color.parseColor("#6CB599"), android.graphics.Color.parseColor("#42826A"), android.graphics.Color.parseColor("#9ED4BF")),
     LAVENDER("Lilac", android.graphics.Color.parseColor("#A68AE0"), android.graphics.Color.parseColor("#7458B0"), android.graphics.Color.parseColor("#CAB6F5")),
-    CHARCOAL("Slate", android.graphics.Color.parseColor("#545666"), android.graphics.Color.parseColor("#333540"), android.graphics.Color.parseColor("#7B7E91"));
+    CHARCOAL("Slate", android.graphics.Color.parseColor("#545666"), android.graphics.Color.parseColor("#333540"), android.graphics.Color.parseColor("#7B7E91")),
+    WHITE("White", android.graphics.Color.parseColor("#F4EFE7"), android.graphics.Color.parseColor("#CFC6BA"), android.graphics.Color.parseColor("#FFFFFF")),
+    GRAY("Gray", android.graphics.Color.parseColor("#9DA0A8"), android.graphics.Color.parseColor("#71747D"), android.graphics.Color.parseColor("#C3C5CB"));
 
     companion object {
         fun fromRaw(raw: String?): OutfitColor =
@@ -155,29 +159,34 @@ data class AvatarStyle(
     val outfitColor: OutfitColor = OutfitColor.ROSE,
     val skinTone: SkinTone = SkinTone.LIGHT
 ) {
+    /** The trailing "2" marks styles saved since the current default looks; older apps ignore it. */
     fun encode(): String =
-        "${hairStyle.name}|${hairColor.name}|${height.name}|${outfitColor.name}|${skinTone.name}"
+        "${hairStyle.name}|${hairColor.name}|${height.name}|${outfitColor.name}|${skinTone.name}|2"
 
     companion object {
+        // Saved automatically before the default looks changed, so nobody picked them on purpose.
+        private const val OLD_BOY_DEFAULT = "MESSY|BROWN|MEDIUM|MUSTARD|LIGHT"
+        private const val OLD_GIRL_DEFAULT = "WAVY|BROWN|MEDIUM|ROSE|LIGHT"
+
         fun defaultFor(species: PetSpecies): AvatarStyle = when (species) {
             PetSpecies.BOY -> AvatarStyle(
-                hairStyle = HairStyle.MESSY,
-                hairColor = HairColor.BROWN,
-                height = HeightType.MEDIUM,
-                outfitColor = OutfitColor.MUSTARD,
+                hairStyle = HairStyle.SWEPT,
+                hairColor = HairColor.DARK_BROWN,
+                height = HeightType.TALL,
+                outfitColor = OutfitColor.WHITE,
                 skinTone = SkinTone.LIGHT
             )
             else -> AvatarStyle(
-                hairStyle = HairStyle.WAVY,
-                hairColor = HairColor.BROWN,
+                hairStyle = HairStyle.LONG,
+                hairColor = HairColor.DARK_BROWN,
                 height = HeightType.MEDIUM,
-                outfitColor = OutfitColor.ROSE,
+                outfitColor = OutfitColor.WHITE,
                 skinTone = SkinTone.LIGHT
             )
         }
 
         fun decode(raw: String?, species: PetSpecies): AvatarStyle {
-            if (raw.isNullOrBlank()) return defaultFor(species)
+            if (raw.isNullOrBlank() || raw == OLD_BOY_DEFAULT || raw == OLD_GIRL_DEFAULT) return defaultFor(species)
             val parts = raw.split("|")
             if (parts.size < 5) return defaultFor(species)
             val def = defaultFor(species)
@@ -232,9 +241,9 @@ enum class ReactionType(
         badgeColor = GreetingColor
     ),
     KISS(
-        label = "Pücük",
+        label = "Kiss",
         verb = "blew a kiss!",
-        defaultNote = "Mwah! Big pücük for you!",
+        defaultNote = "Mwah! Big kiss for you!",
         resultingMood = PetMood.LOVED,
         badgeColor = KissColor
     ),

@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.pawsypet.kqxmzp"
     minSdk = 24
     targetSdk = 37
-    versionCode = 4
-    versionName = "4.0"
+    versionCode = 5
+    versionName = "0.0.0.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -58,7 +58,13 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // With a Turkish locale the test runtime looks for "wındows" native libraries and fails.
+      all { it.systemProperty("user.language", "en"); it.systemProperty("user.country", "US") }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true

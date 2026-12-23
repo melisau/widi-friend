@@ -97,7 +97,7 @@ fun FriendsScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Connect phones using 6-letter WidgetFriend codes",
+                        text = "Connect phones using 6-letter widifriend codes",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -155,7 +155,7 @@ fun FriendsScreen(
                                         putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_code_subject))
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "Add my WidgetFriend character ${profile.petName}! My friend code is: ${profile.friendCode}"
+                                            "Add my widifriend character ${profile.petName}! My friend code is: ${profile.friendCode}"
                                         )
                                     }
                                     context.startActivity(Intent.createChooser(shareIntent, "Share Friend Code"))

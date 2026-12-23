@@ -6,36 +6,30 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
-import android.graphics.RectF
 import android.graphics.Shader
+import com.example.model.CharacterRig.Companion.HALF_PI
+import com.example.model.CharacterRig.Companion.RAD
+import com.example.model.CharacterRig.Companion.TURN
+import com.example.model.CharacterRig.Companion.blend
+import com.example.model.CharacterRig.Companion.headWidth
+import com.example.model.CharacterRig.Companion.smooth
+import com.example.model.CharacterRig.Companion.withAlpha
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
- * High-craft 3D-shaded chibi human renderer inspired by cozy hoodie sticker art.
+ * Chibi person, drawable from any angle.
  *
- * Key guarantees:
- * - Zero hardcoded pixel radii: every curve, stroke, and highlight scales cleanly with [unit]
- *   so 34dp thumbnails, large previews, and wide transparent widgets all look razor-sharp.
- * - Full 360° hair coverage: the back scalp and nape stay completely covered at EVERY yaw angle
- *   (-180°..+180°), including the side-to-back transition — no bald spots ever.
- * - 8 unmistakably distinct hairstyles (Wavy, Long, Bob, Ponytail, Messy, Short, Curly, Spiky)
- *   with warm espresso sticker outlines, inner strand lines, glossy anime highlights, and back views.
- * - Expressive chibi anatomy: soft rounded mochi-cheek face, subtle neck & chin shadow,
- *   rounded hoodie shoulders with hood drape, ribbed hem/cuffs, drawstring aglets, and cozy sneakers.
+ * The head is a ball of hair with a window of skin in it. The window's upper edge is the fringe, and
+ * it is placed on the ball by azimuth, so the same few numbers give the front, the side profile and
+ * the back of all hairstyles, with no switch between separate front and back drawings.
  */
 object ChibiHumanRenderer {
-
-    private val INK_COLOR = Color.parseColor("#3B2320")
-    private val BLUSH_COLOR = Color.parseColor("#FF8DA1")
-    private val BLUSH_ANGRY = Color.parseColor("#FF5252")
-    private val EYE_DARK = Color.parseColor("#2A1816")
-    private val DRAWSTRING_COLOR = Color.parseColor("#FFF8EE")
-    private val SCRUNCHIE_COLOR = Color.parseColor("#FF6B81")
 
     fun drawHuman(
         canvas: Canvas,
@@ -45,1605 +39,679 @@ object ChibiHumanRenderer {
         style: AvatarStyle,
         pose: PetPoseState,
         transparentMode: Boolean
-    ) {
-        val isGirl = species == PetSpecies.GIRL
-        val baseUnit = min(width * 0.42f, height * 0.34f).coerceAtLeast(16f)
-        val unit = baseUnit * style.height.heightScale
-        val widthMult = style.height.widthScale
+    ) = HumanDrawing(CharacterRig(canvas, pose), species == PetSpecies.GIRL, style).draw(width, height, transparentMode)
+}
 
-        val travelRange = max(0f, (width * 0.5f) - baseUnit * 1.1f)
-        val cx = width * 0.5f + pose.walkX.coerceIn(-1f, 1f) * travelRange
+/**
+ * [fringe] holds pairs: position across the face (-1..1), height on the head (-1 top, 1 chin).
+ * [nape] is how far down the hair ball reaches at the back.
+ */
+private class HairShape(
+    val fringe: FloatArray,
+    val softFringe: Boolean,
+    val nape: Float,
+    val side: Float = 66f * RAD,
+    val curtain: Boolean = false,
+    /** Where the long hair starts, measured from the nose; behind 94 degrees it is tucked behind the ears. */
+    val curtainFrom: Float = 62f * RAD,
+    val ears: Boolean = true
+)
+
+private val HAIR_SHAPES: Map<HairStyle, HairShape> = HairStyle.entries.associateWith { style ->
+    when (style) {
+        HairStyle.WAVY -> HairShape(floatArrayOf(-1f, 0.05f, -0.72f, -0.22f, -0.32f, -0.52f, 0f, -0.80f, 0.32f, -0.52f, 0.72f, -0.22f, 1f, 0.05f), true, 0.72f, curtain = true, ears = false)
+        HairStyle.LONG -> HairShape(floatArrayOf(-1f, 0.02f, -0.80f, -0.24f, -0.46f, -0.52f, 0.12f, -0.72f, 0.56f, -0.50f, 0.84f, -0.24f, 1f, 0.02f), true, 0.72f, curtain = true, curtainFrom = 100f * RAD)
+        HairStyle.BOB -> HairShape(floatArrayOf(-1f, -0.10f, -0.5f, -0.25f, 0f, -0.29f, 0.5f, -0.25f, 1f, -0.10f), true, 0.72f, curtain = true, ears = false)
+        HairStyle.PONYTAIL -> HairShape(floatArrayOf(-1f, -0.05f, -0.62f, -0.22f, -0.38f, -0.30f, 0.12f, -0.66f, 0.6f, -0.48f, 1f, -0.05f), true, 0.62f)
+        HairStyle.MESSY -> HairShape(floatArrayOf(-1f, 0.02f, -0.80f, -0.26f, -0.52f, -0.14f, -0.26f, -0.46f, 0.04f, -0.12f, 0.30f, -0.46f, 0.56f, -0.14f, 0.80f, -0.28f, 1f, 0.02f), false, 0.66f)
+        HairStyle.SHORT -> HairShape(floatArrayOf(-1f, -0.02f, -0.74f, -0.30f, -0.28f, -0.54f, 0.3f, -0.42f, 0.76f, -0.28f, 1f, -0.02f), true, 0.52f)
+        HairStyle.CURLY -> HairShape(floatArrayOf(-1f, 0.02f, -0.78f, -0.34f, -0.54f, -0.22f, -0.28f, -0.38f, 0f, -0.24f, 0.28f, -0.38f, 0.54f, -0.22f, 0.78f, -0.34f, 1f, 0.02f), true, 0.62f, ears = false)
+        HairStyle.SPIKY -> HairShape(floatArrayOf(-1f, -0.02f, -0.74f, -0.40f, -0.44f, -0.12f, -0.18f, -0.50f, 0.10f, -0.10f, 0.36f, -0.50f, 0.62f, -0.16f, 0.80f, -0.40f, 1f, -0.02f), false, 0.56f)
+        HairStyle.SWEPT -> HairShape(floatArrayOf(-1f, 0.02f, -0.84f, -0.32f, -0.60f, -0.58f, -0.22f, -0.66f, 0.10f, -0.72f, 0.58f, -0.60f, 0.84f, -0.34f, 1f, 0.02f), true, 0.74f)
+    }
+}
+
+/** Tufts that stick out of the hair ball: azimuth and elevation in degrees, length in head radii. */
+private val SPIKES = floatArrayOf(
+    20f, 72f, 1.52f, 110f, 66f, 1.50f, 200f, 68f, 1.52f, 290f, 66f, 1.50f,
+    -52f, 38f, 1.50f, 52f, 38f, 1.50f, 100f, 28f, 1.46f, 148f, 34f, 1.46f, 212f, 34f, 1.46f, 260f, 28f, 1.46f,
+    88f, -2f, 1.32f, 132f, -6f, 1.34f, 180f, -4f, 1.36f, 228f, -6f, 1.34f, 272f, -2f, 1.32f
+)
+private val TUFTS = floatArrayOf(
+    30f, 70f, 1.30f, 130f, 66f, 1.28f, 230f, 70f, 1.30f, 320f, 62f, 1.28f,
+    -64f, 34f, 1.28f, 64f, 30f, 1.30f, 108f, 24f, 1.28f, 156f, 30f, 1.28f, 204f, 24f, 1.28f, 250f, 30f, 1.28f,
+    92f, -8f, 1.22f, 136f, -16f, 1.24f, 180f, -12f, 1.24f, 224f, -16f, 1.24f, 268f, -8f, 1.22f
+)
+/** Waves pushed back from the forehead, and ends that flick out at the neck. */
+private val WAVES = floatArrayOf(
+    -28f, 62f, 1.24f, 24f, 64f, 1.28f, 80f, 58f, 1.24f, 130f, 60f, 1.22f, 230f, 60f, 1.22f, 280f, 58f, 1.24f,
+    96f, 26f, 1.24f, 140f, 22f, 1.24f, 180f, 24f, 1.24f, 220f, 22f, 1.24f, 264f, 26f, 1.24f,
+    108f, -10f, 1.26f, 144f, -14f, 1.28f, 180f, -12f, 1.28f, 216f, -14f, 1.28f, 252f, -10f, 1.26f,
+    118f, -38f, 1.34f, 150f, -42f, 1.36f, 180f, -42f, 1.36f, 210f, -42f, 1.36f, 242f, -38f, 1.34f
+)
+private val CURLS = floatArrayOf(
+    45f, 68f, 135f, 68f, 225f, 68f, 315f, 68f,
+    0f, 40f, 45f, 34f, 90f, 34f, 135f, 34f, 180f, 34f, 225f, 34f, 270f, 34f, 315f, 34f,
+    72f, 4f, 112f, 2f, 152f, 0f, 192f, 2f, 232f, 0f, 288f, 4f, 260f, 2f,
+    88f, -26f, 130f, -30f, 165f, -32f, 200f, -32f, 235f, -30f, 272f, -26f
+)
+
+private const val INK = 0xFF3B2320.toInt()
+private const val GOLD = 0xFFE0AE3E.toInt()
+private const val SCRUNCHIE = 0xFFFF6B81.toInt()
+
+private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Boolean, private val style: AvatarStyle) {
+    private val canvas = rig.canvas
+    private val pose = rig.pose
+    private val hair = style.hairColor
+    private val outfit = style.outfitColor
+    private val skin = style.skinTone
+    private val shape = HAIR_SHAPES.getValue(style.hairStyle)
+
+    private val hairInk = blend(hair.shadowHex, INK, 0.55f)
+    private val outfitInk = blend(outfit.darkHex, INK, 0.50f)
+    private val skinInk = blend(skin.darkHex, INK, 0.45f)
+
+    private var b = 0f // base unit: size of the head, equal for all heights
+    private var u = 0f // unit of the body, scaled by the person's height
+    private var ink = 0f
+    private var rx = 0f
+    private var ry = 0f
+    private var headCy = 0f
+    private var shoulderY = 0f
+    private var hipY = 0f
+    private var bodyRx = 0f
+    private lateinit var hairFill: Shader
+
+    fun draw(width: Float, height: Float, transparentMode: Boolean) {
+        b = min(width * 0.42f, height * 0.34f).coerceAtLeast(16f)
+        u = b * style.height.heightScale
+        ink = max(0.7f, b * 0.024f)
+        val cx = width * 0.5f + pose.walkX.coerceIn(-1f, 1f) * max(0f, width * 0.5f - b * 1.1f)
         val groundY = height * (if (transparentMode) 0.91f else 0.89f)
-        val strideBob = abs(sin(pose.walkCycle)) * unit * 0.065f
-        val hopPx = pose.hopOffset * unit * 0.40f
+        val feetY = groundY - pose.hopOffset * u * 0.40f
 
-        val yawRad = (pose.yawDeg * PI / 180.0).toFloat()
-        val sinY = sin(yawRad)
-        val cosY = cos(yawRad) // +1 front, 0 side, -1 back
+        val legH = u * when (style.height) { HeightType.TALL -> 0.54f; HeightType.SHORT -> 0.39f; HeightType.MEDIUM -> 0.46f }
+        val bodyH = u * when (style.height) { HeightType.TALL -> 0.68f; HeightType.SHORT -> 0.58f; HeightType.MEDIUM -> 0.62f }
+        rx = b * 0.59f
+        ry = b * 0.54f
+        bodyRx = u * 0.42f * style.height.widthScale
+        hipY = -legH - abs(sin(pose.walkCycle)) * u * 0.05f
+        shoulderY = hipY - bodyH + u * 0.06f
+        headCy = shoulderY - b * 0.03f - ry * 0.80f
 
-        // Smooth facing blend — face fades out cleanly before the back hair dome takes over at cosY <= 0.12f
-        val isBackDominant = cosY <= 0.12f
-        val faceVisible = ((cosY - 0.12f) / 0.28f).coerceIn(0f, 1f)
+        rig.groundShadow(cx, groundY, b * 1.5f, transparentMode)
+        rig.hugRing(cx, groundY - u * 1.05f, u)
 
-        val hair = style.hairColor
-        val outfit = style.outfitColor
-        val skin = style.skinTone
-        val inkWidth = max(1.1f, baseUnit * 0.044f)
-        val hairInk = blendColor(hair.shadowHex, INK_COLOR, 0.55f)
-        val outfitInk = blendColor(outfit.darkHex, INK_COLOR, 0.48f)
-        val skinInk = blendColor(skin.darkHex, INK_COLOR, 0.42f)
-
-        val pantsColor = if (isGirl) Color.parseColor("#3E3D4B") else Color.parseColor("#4D5261")
-        val pantsDark = darken(pantsColor, 0.22f)
-        val shoeColor = if (isGirl) Color.parseColor("#7D444E") else Color.parseColor("#664E3D")
-        val shoeSole = Color.parseColor("#F5ECE1")
-
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-        // 1. Ground contact shadow
-        val shadowScale = (1f - pose.hopOffset * 0.32f).coerceIn(0.55f, 1f)
-        val shadowW = baseUnit * 1.28f * shadowScale
-        val shadowH = baseUnit * 0.22f * shadowScale
-        paint.shader = RadialGradient(
-            cx,
-            groundY,
-            shadowW * 0.58f,
-            intArrayOf(
-                Color.argb(if (transparentMode) 110 else 58, 45, 25, 42),
-                Color.argb(0, 45, 25, 42)
-            ),
-            floatArrayOf(0f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawOval(
-            RectF(cx - shadowW * 0.5f, groundY - shadowH * 0.5f, cx + shadowW * 0.5f, groundY + shadowH * 0.5f),
-            paint
-        )
-        paint.shader = null
-
-        // Background hug aura ring
-        drawHumanAura(canvas, cx, groundY - unit * 1.05f, unit, pose, paint)
-
-        // Transform anchored cleanly at the feet
         canvas.save()
-        canvas.translate(cx, groundY - hopPx)
-        val tilt = when {
-            pose.angryAmount > 0.05f -> sin(pose.walkCycle * 3.5f) * 5.2f * pose.angryAmount
-            pose.kissAmount > 0.05f -> 5.5f * pose.kissAmount * (if (sinY >= 0f) 1f else -1f)
-            pose.waveStrength > 0.05f -> -3.0f * pose.waveStrength
-            else -> sin(pose.walkCycle) * 2.2f * (if (abs(pose.walkCycle) > 0.01f) 1f else 0f)
-        }
-        canvas.rotate(tilt)
+        canvas.translate(cx, feetY)
+        canvas.rotate(
+            when {
+                pose.angryAmount > 0.05f -> sin(pose.walkCycle * 3.5f) * 5.2f * pose.angryAmount
+                pose.kissAmount > 0.05f -> 5.5f * pose.kissAmount * (if (rig.sinY >= 0f) 1f else -1f)
+                pose.waveStrength > 0.05f -> -3f * pose.waveStrength
+                else -> sin(pose.walkCycle) * 1.8f
+            }
+        )
         canvas.scale(pose.squashX, pose.squashY)
-        canvas.translate(0f, -(groundY - hopPx))
 
-        // Cohesive cute chibi proportions (~1:1.15 head-to-body ratio)
-        val legHeight = unit * when (style.height) {
-            HeightType.TALL -> 0.54f
-            HeightType.SHORT -> 0.39f
-            HeightType.MEDIUM -> 0.46f
-        }
-        val bodyH = unit * when (style.height) {
-            HeightType.TALL -> 0.68f
-            HeightType.SHORT -> 0.58f
-            HeightType.MEDIUM -> 0.62f
-        }
-        val bodyRx = unit * 0.44f * widthMult
-        val feetY = groundY - hopPx - strideBob
-        val hipY = feetY - legHeight
-        val shoulderY = hipY - bodyH + unit * 0.06f
-        val bodyCy = (hipY + shoulderY) * 0.5f
-
-        val headRx = baseUnit * 0.59f
-        val headRy = baseUnit * 0.54f
-        val neckY = shoulderY - baseUnit * 0.03f
-        val headCy = neckY - headRy * 0.78f
-
-        // Depth anchors for arms/legs/ears
-        val hipSpread = bodyRx * 0.42f * max(0.28f, abs(cosY))
-        val leftLegX = if (abs(cosY) > 0.25f) -hipSpread * (if (cosY >= 0f) 1f else -1f) else -sinY * unit * 0.06f
-        val rightLegX = if (abs(cosY) > 0.25f) hipSpread * (if (cosY >= 0f) 1f else -1f) else sinY * unit * 0.06f
-        val leftZ = sinY
-        val rightZ = -sinY
-        val legSwingL = sin(pose.walkCycle) * unit * 0.14f
-        val legSwingR = -sin(pose.walkCycle) * unit * 0.14f
-
-        val shoulderSpread = bodyRx * 0.88f * max(0.25f, abs(cosY))
-        val leftArmX = -shoulderSpread * (if (cosY >= 0f) 1f else -1f)
-        val rightArmX = shoulderSpread * (if (cosY >= 0f) 1f else -1f)
-
-        val earSpread = headRx * 0.94f * abs(cosY)
-        val leftEarX = -earSpread * (if (cosY >= 0f) 1f else -1f)
-        val rightEarX = earSpread * (if (cosY >= 0f) 1f else -1f)
-
-        // 2. Back hair layer (ALWAYS rendered behind body & head — gives lush length & depth!)
-        drawBackHairBehindBody(
-            canvas = canvas,
-            cx = 0f,
-            headCy = headCy,
-            headRx = headRx,
-            headRy = headRy,
-            shoulderY = shoulderY,
-            hairStyle = style.hairStyle,
-            hair = hair,
-            hairInk = hairInk,
-            inkWidth = inkWidth,
-            sinY = sinY,
-            cosY = cosY,
-            isBackView = isBackDominant,
-            paint = paint
+        hairFill = LinearGradient(
+            -rx * 0.35f, headCy - ry * 1.25f, rx * 0.35f, if (shape.curtain) curtainBottom() else headCy + ry * 0.9f,
+            intArrayOf(hair.highlightHex, hair.hex, hair.shadowHex), floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP
         )
 
-        // 3. Depth-sorted legs & sneakers
-        val legW = unit * 0.135f * widthMult
-        if (leftZ < rightZ) {
-            drawChibiLeg(canvas, leftLegX, hipY - unit * 0.05f, feetY + max(0f, legSwingL * 0.3f) - max(0f, -legSwingL * 0.2f), legW, pantsDark, darken(shoeColor, 0.15f), shoeSole, inkWidth, paint)
-            drawChibiLeg(canvas, rightLegX, hipY - unit * 0.05f, feetY + max(0f, legSwingR * 0.3f) - max(0f, -legSwingR * 0.2f), legW, pantsColor, shoeColor, shoeSole, inkWidth, paint)
-        } else {
-            drawChibiLeg(canvas, rightLegX, hipY - unit * 0.05f, feetY + max(0f, legSwingR * 0.3f) - max(0f, -legSwingR * 0.2f), legW, pantsDark, darken(shoeColor, 0.15f), shoeSole, inkWidth, paint)
-            drawChibiLeg(canvas, leftLegX, hipY - unit * 0.05f, feetY + max(0f, legSwingL * 0.3f) - max(0f, -legSwingL * 0.2f), legW, pantsColor, shoeColor, shoeSole, inkWidth, paint)
-        }
+        val left = rig.armDirection(false)
+        val right = rig.armDirection(true)
+        // Beside the body both arms are in front of it; the one that turns away goes behind.
+        val leftBehind = rig.sinY + left.z * 0.4f < -0.35f
+        val rightBehind = -rig.sinY + right.z * 0.4f < -0.35f
+        val rightOverFace = right.raised && right.z > 0.1f && !rightBehind
 
-        // 4. Far arm (behind hoodie)
-        val armPivotY = shoulderY + unit * 0.10f
-        if (leftZ < rightZ) {
-            drawChibiArm(canvas, leftArmX, armPivotY, unit, outfit, skin, outfitInk, skinInk, inkWidth, pose, isRightArm = false, isFar = true, sinY = sinY, isBackView = isBackDominant, paint = paint)
-        } else {
-            drawChibiArm(canvas, rightArmX, armPivotY, unit, outfit, skin, outfitInk, skinInk, inkWidth, pose, isRightArm = true, isFar = true, sinY = sinY, isBackView = isBackDominant, paint = paint)
-        }
+        if (shape.curtain) backCurtain()
+        if (style.hairStyle == HairStyle.PONYTAIL && rig.cosY > 0f) ponytail()
+        legs()
+        if (leftBehind) arm(false, left)
+        if (rightBehind) arm(true, right)
+        torso()
+        if (!leftBehind) arm(false, left)
+        if (!rightBehind && !rightOverFace) arm(true, right)
 
-        // 5. Cozy Pullover Hoodie torso
-        drawHoodie(
-            canvas = canvas,
-            cx = 0f,
-            shoulderY = shoulderY,
-            hipY = hipY,
-            rx = bodyRx,
-            h = bodyH,
-            outfit = outfit,
-            outfitInk = outfitInk,
-            inkWidth = inkWidth,
-            sinY = sinY,
-            cosY = cosY,
-            isBackView = isBackDominant,
-            paint = paint
-        )
-
-        // 6. Neck + soft under-chin shadow (makes head sit naturally on hoodie!)
-        if (!isBackDominant) {
-            val neckW = baseUnit * 0.18f
-            val neckH = baseUnit * 0.16f
-            paint.color = skin.darkHex
-            canvas.drawRoundRect(
-                RectF(-neckW, neckY - neckH * 0.5f, neckW, shoulderY + baseUnit * 0.07f),
-                neckW * 0.7f,
-                neckW * 0.7f,
-                paint
-            )
-            // Soft chin shadow cast on neck
-            paint.color = withAlpha(INK_COLOR, 38)
-            canvas.drawOval(RectF(-neckW * 1.1f, neckY - neckH * 0.25f, neckW * 1.1f, neckY + neckH * 0.42f), paint)
-        }
-
-        // 7. Near arm (in front of hoodie — waves, blows pücük kiss, or knocks!)
-        if (leftZ < rightZ) {
-            drawChibiArm(canvas, rightArmX, armPivotY, unit, outfit, skin, outfitInk, skinInk, inkWidth, pose, isRightArm = true, isFar = false, sinY = sinY, isBackView = isBackDominant, paint = paint)
-        } else {
-            drawChibiArm(canvas, leftArmX, armPivotY, unit, outfit, skin, outfitInk, skinInk, inkWidth, pose, isRightArm = false, isFar = false, sinY = sinY, isBackView = isBackDominant, paint = paint)
-        }
-
-        // If turned around, draw the LONG/WAVY/BOB back hair cascade OVER the hoodie shoulders (just like real hair!)
-        if (isBackDominant && (style.hairStyle == HairStyle.LONG || style.hairStyle == HairStyle.WAVY || style.hairStyle == HairStyle.BOB)) {
-            drawFullBackHairCascade(
-                canvas = canvas,
-                cx = 0f,
-                headCy = headCy,
-                headRx = headRx,
-                headRy = headRy,
-                shoulderY = shoulderY,
-                hipY = hipY,
-                hairStyle = style.hairStyle,
-                hair = hair,
-                hairInk = hairInk,
-                inkWidth = inkWidth,
-                sinY = sinY,
-                paint = paint
-            )
-        }
-
-        // 8. Ears (visible when not hidden by long back hair)
-        val earsHiddenByHair = isBackDominant && (style.hairStyle == HairStyle.LONG || style.hairStyle == HairStyle.WAVY || style.hairStyle == HairStyle.BOB || style.hairStyle == HairStyle.CURLY)
-        if (!earsHiddenByHair) {
-            val earSize = baseUnit * 0.115f
-            if (leftZ < rightZ) {
-                drawChibiEar(canvas, leftEarX, headCy + headRy * 0.14f, earSize, skin, skinInk, inkWidth, paint)
-                drawChibiEar(canvas, rightEarX, headCy + headRy * 0.14f, earSize, skin, skinInk, inkWidth, paint)
-            } else {
-                drawChibiEar(canvas, rightEarX, headCy + headRy * 0.14f, earSize, skin, skinInk, inkWidth, paint)
-                drawChibiEar(canvas, leftEarX, headCy + headRy * 0.14f, earSize, skin, skinInk, inkWidth, paint)
-            }
-        }
-
-        // 9. Rounded Chibi Head with soft mochi cheeks (wider lower cheeks than an egg oval!)
-        drawChibiHead(canvas, 0f, headCy, headRx, headRy, skin, skinInk, inkWidth, isBackDominant, paint)
-
-        // 10. Face (only when turned toward viewer)
-        if (faceVisible > 0.04f) {
-            val faceShiftX = sinY * headRx * 0.42f + pose.lookX * baseUnit * 0.11f
-            val faceCy = headCy + headRy * 0.14f + pose.lookY * baseUnit * 0.04f
-            val fw = max(0.30f, cosY)
-
-            // Cute rosy blush cheeks with anime blush hash lines!
-            val blushColor = if (pose.angryAmount > 0.3f) BLUSH_ANGRY else BLUSH_COLOR
-            val blushAlpha = (faceVisible * min(215f, 118f + pose.kissAmount * 75f + pose.angryAmount * 50f)).toInt()
-            val cheekOff = baseUnit * 0.31f * fw
-            for (side in listOf(-1f, 1f)) {
-                val bx = faceShiftX + side * cheekOff
-                val by = faceCy + baseUnit * 0.13f
-                paint.shader = RadialGradient(
-                    bx, by, baseUnit * 0.11f,
-                    intArrayOf(withAlpha(blushColor, blushAlpha), withAlpha(blushColor, 0)),
-                    floatArrayOf(0f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                canvas.drawOval(RectF(bx - baseUnit * 0.11f * fw, by - baseUnit * 0.065f, bx + baseUnit * 0.11f * fw, by + baseUnit * 0.065f), paint)
-                paint.shader = null
-
-                // Tiny cute /// blush ticks
-                if (fw > 0.45f) {
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = max(1f, baseUnit * 0.020f)
-                    paint.strokeCap = Paint.Cap.ROUND
-                    paint.color = withAlpha(blushColor, (faceVisible * 185).toInt())
-                    for (t in -1..1) {
-                        val tx = bx + t * baseUnit * 0.038f * fw
-                        canvas.drawLine(tx - baseUnit * 0.012f, by + baseUnit * 0.024f, tx + baseUnit * 0.012f, by - baseUnit * 0.024f, paint)
-                    }
-                    paint.style = Paint.Style.FILL
-                }
-            }
-
-            // Expressive glossy eyes (curved lid + lashes for Girl!)
-            val eyeSpacing = baseUnit * 0.22f * fw
-            val eyeY = faceCy - baseUnit * 0.01f
-            val browColor = blendColor(hair.shadowHex, INK_COLOR, 0.35f)
-            drawChibiEye(canvas, faceShiftX - eyeSpacing, eyeY, baseUnit, fw, faceVisible, isGirl, isLeft = true, browColor = browColor, pose = pose, paint = paint)
-            drawChibiEye(canvas, faceShiftX + eyeSpacing, eyeY, baseUnit, fw, faceVisible, isGirl, isLeft = false, browColor = browColor, pose = pose, paint = paint)
-
-            // Tiny cute nose
-            paint.color = withAlpha(skinInk, (faceVisible * 145).toInt())
-            canvas.drawCircle(faceShiftX + sinY * baseUnit * 0.03f, faceCy + baseUnit * 0.105f, max(1.0f, baseUnit * 0.020f), paint)
-
-            // Mouth
-            drawChibiMouth(canvas, faceShiftX, faceCy + baseUnit * 0.20f, baseUnit, fw, faceVisible, pose, paint)
-        }
-
-        // 11. Front Hair / Crown / Bangs / Side Locks OR Full 360° Back Hair Crown!
-        if (isBackDominant) {
-            drawBackHairCrown(
-                canvas = canvas,
-                cx = 0f,
-                headCy = headCy,
-                headRx = headRx,
-                headRy = headRy,
-                shoulderY = shoulderY,
-                hipY = hipY,
-                hairStyle = style.hairStyle,
-                hair = hair,
-                hairInk = hairInk,
-                inkWidth = inkWidth,
-                sinY = sinY,
-                paint = paint
-            )
-        } else {
-            drawFrontHairCrownAndBangs(
-                canvas = canvas,
-                cx = 0f,
-                headCy = headCy,
-                headRx = headRx,
-                headRy = headRy,
-                shoulderY = shoulderY,
-                hairStyle = style.hairStyle,
-                hair = hair,
-                hairInk = hairInk,
-                inkWidth = inkWidth,
-                sinY = sinY,
-                cosY = cosY,
-                paint = paint
-            )
-        }
-
-        val lipWorldX = cx + sinY * headRx * 0.56f + pose.lookX * baseUnit * 0.11f
-        val lipWorldY = headCy + headRy * 0.34f
-        val knockHandX = cx + rightArmX * 1.18f + baseUnit * 0.26f
-        val knockHandY = shoulderY + unit * 0.08f
-
+        head()
+        if (shape.curtain) frontCurtain()
+        if (style.hairStyle == HairStyle.PONYTAIL && rig.cosY <= 0f) ponytail()
+        if (rightOverFace) arm(true, right)
         canvas.restore()
 
-        // 12. Foreground particles (hearts, knock ripples, steam, confetti, sparkles)
-        drawHumanParticles(canvas, cx, lipWorldX, lipWorldY, knockHandX, knockHandY, headCy, baseUnit, pose, paint)
-    }
-
-    // -------------------------------------------------------------------------
-    // HEAD & EARS
-    // -------------------------------------------------------------------------
-
-    private fun buildChibiHeadPath(cx: Float, cy: Float, rx: Float, ry: Float): Path {
-        // Adorable slightly-wider-cheeks chibi head contour (like the user's stickers!)
-        return Path().apply {
-            moveTo(cx, cy - ry)
-            cubicTo(cx + rx * 0.68f, cy - ry, cx + rx * 1.02f, cy - ry * 0.45f, cx + rx * 1.0f, cy + ry * 0.10f)
-            cubicTo(cx + rx * 1.0f, cy + ry * 0.68f, cx + rx * 0.64f, cy + ry * 0.98f, cx, cy + ry * 1.0f)
-            cubicTo(cx - rx * 0.64f, cy + ry * 0.98f, cx - rx * 1.0f, cy + ry * 0.68f, cx - rx * 1.0f, cy + ry * 0.10f)
-            cubicTo(cx - rx * 1.02f, cy - ry * 0.45f, cx - rx * 0.68f, cy - ry, cx, cy - ry)
-            close()
-        }
-    }
-
-    private fun drawChibiHead(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        rx: Float,
-        ry: Float,
-        skin: SkinTone,
-        skinInk: Int,
-        inkWidth: Float,
-        isBackView: Boolean,
-        paint: Paint
-    ) {
-        val path = buildChibiHeadPath(cx, cy, rx, ry)
-        paint.style = Paint.Style.FILL
-        if (isBackView) {
-            paint.color = skin.darkHex
-        } else {
-            paint.shader = RadialGradient(
-                cx - rx * 0.25f,
-                cy - ry * 0.22f,
-                rx * 1.48f,
-                intArrayOf(skin.lightHex, skin.midHex, skin.darkHex),
-                floatArrayOf(0f, 0.62f, 1f),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawPath(path, paint)
-        paint.shader = null
-
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = inkWidth
-        paint.strokeJoin = Paint.Join.ROUND
-        paint.color = skinInk
-        canvas.drawPath(path, paint)
-        paint.style = Paint.Style.FILL
-    }
-
-    private fun drawChibiEar(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        radius: Float,
-        skin: SkinTone,
-        skinInk: Int,
-        inkWidth: Float,
-        paint: Paint
-    ) {
-        paint.style = Paint.Style.FILL
-        paint.color = skin.midHex
-        canvas.drawCircle(cx, cy, radius, paint)
-        paint.color = skin.darkHex
-        canvas.drawCircle(cx, cy + radius * 0.06f, radius * 0.50f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = inkWidth * 0.9f
-        paint.color = skinInk
-        canvas.drawCircle(cx, cy, radius, paint)
-        paint.style = Paint.Style.FILL
-    }
-
-    // -------------------------------------------------------------------------
-    // HAIR: BACK LAYER (visible behind head & shoulders from front/side/back)
-    // -------------------------------------------------------------------------
-
-    private fun drawBackHairBehindBody(
-        canvas: Canvas,
-        cx: Float,
-        headCy: Float,
-        headRx: Float,
-        headRy: Float,
-        shoulderY: Float,
-        hairStyle: HairStyle,
-        hair: HairColor,
-        hairInk: Int,
-        inkWidth: Float,
-        sinY: Float,
-        cosY: Float,
-        isBackView: Boolean,
-        paint: Paint
-    ) {
-        val hairGrad = LinearGradient(
-            cx, headCy - headRy * 1.2f,
-            cx, shoulderY + headRy * 1.1f,
-            intArrayOf(hair.highlightHex, hair.hex, hair.shadowHex),
-            floatArrayOf(0f, 0.38f, 1f),
-            Shader.TileMode.CLAMP
+        val handReach = u * 0.44f
+        rig.effects(
+            cx = cx,
+            lipX = cx + sin(rig.faceYaw) * rx * 0.9f,
+            lipY = feetY + headCy + ry * 0.5f,
+            knockX = cx + rig.cosY * bodyRx * 0.8f + right.x * handReach,
+            knockY = feetY + shoulderY + u * 0.1f + right.y * handReach,
+            headCy = feetY + headCy,
+            u = b
         )
+    }
 
-        // Show ponytail puff + full back-head base peaking out behind head on front/3/4/side view!
-        if (hairStyle == HairStyle.PONYTAIL && !isBackView) {
-            val baseFill = Path().apply {
-                addOval(RectF(cx - sinY * headRx * 0.10f - headRx * 1.07f, headCy - headRy * 1.08f, cx - sinY * headRx * 0.10f + headRx * 1.07f, headCy + headRy * 0.68f), Path.Direction.CW)
-            }
-            paint.color = hair.shadowHex
-            canvas.drawPath(baseFill, paint)
-            strokePath(canvas, baseFill, hairInk, inkWidth * 0.85f, paint)
+    // --- body ------------------------------------------------------------------
 
-            val sideOffset = if (abs(sinY) > 0.14f) -sinY * headRx * 1.05f else headRx * 0.72f
-            val tieX = cx + sideOffset
-            val tieY = headCy - headRy * 0.28f
-            val tailDir = if (sideOffset >= 0f) 1f else -1f
-            val tailPath = Path().apply {
-                moveTo(tieX, tieY)
-                cubicTo(tieX + tailDir * headRx * 0.58f, tieY - headRy * 0.10f, tieX + tailDir * headRx * 0.68f, tieY + headRy * 0.68f, tieX + tailDir * headRx * 0.34f, tieY + headRy * 1.22f)
-                cubicTo(tieX + tailDir * headRx * 0.12f, tieY + headRy * 0.90f, tieX + tailDir * headRx * 0.08f, tieY + headRy * 0.42f, tieX, tieY + headRy * 0.22f)
-                close()
-            }
-            paint.shader = hairGrad
-            canvas.drawPath(tailPath, paint)
-            paint.shader = null
-            strokePath(canvas, tailPath, hairInk, inkWidth, paint)
-            // Coral hair tie
-            paint.color = SCRUNCHIE_COLOR
-            canvas.drawOval(RectF(tieX - headRx * 0.16f, tieY - headRy * 0.12f, tieX + headRx * 0.16f, tieY + headRy * 0.12f), paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = inkWidth * 0.75f
-            paint.color = INK_COLOR
-            canvas.drawOval(RectF(tieX - headRx * 0.16f, tieY - headRy * 0.12f, tieX + headRx * 0.16f, tieY + headRy * 0.12f), paint)
-            paint.style = Paint.Style.FILL
-            return
-        }
+    private fun legs() {
+        val pants = if (isGirl) 0xFF45435A.toInt() else 0xFF4D5468.toInt()
+        val shoe = if (isGirl) 0xFF8E4B58.toInt() else 0xFF6E5341.toInt()
+        val w = u * 0.23f * style.height.widthScale
+        val rightFirst = rig.sinY > 0f // the right side is then the far one
+        for (pass in 0..1) {
+            val isRight = (pass == 0) == rightFirst
+            val side = if (isRight) 1f else -1f
+            val far = pass == 0 && abs(rig.sinY) > 0.3f
+            val step = -sin(pose.walkCycle) * side
+            val lift = max(0f, cos(pose.walkCycle) * side) * abs(sin(pose.walkCycle)) * u * 0.10f
+            val hipX = side * bodyRx * 0.46f * rig.cosY
+            val footX = hipX + step * rig.sinY * u * 0.22f
+            val footY = -u * 0.07f - lift - max(0f, step * rig.cosY) * u * 0.03f
+            val shade = if (far) 0.28f else 0f
+            rig.limb(hipX, hipY, footX, footY - u * 0.07f, w, blend(pants, Color.BLACK, shade), INK, ink)
 
-        // Only draw shoulder-cascading back hair here for long styles when NOT in back view
-        // (in back view we draw it OVER the hoodie so it drapes naturally down her back!)
-        if (isBackView) return
-
-        val shift = -sinY * headRx * 0.14f
-        when (hairStyle) {
-            HairStyle.WAVY -> {
-                val bottomY = shoulderY + headRy * 0.76f
-                val p = buildWavyBackPath(cx + shift, headCy - headRy * 0.12f, headRx * 1.20f, bottomY, headRy)
-                paint.shader = hairGrad
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-            }
-            HairStyle.LONG -> {
-                val bottomY = shoulderY + headRy * 1.05f
-                val p = buildLongStraightBackPath(cx + shift, headCy - headRy * 0.16f, headRx * 1.15f, bottomY)
-                paint.shader = hairGrad
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-            }
-            HairStyle.BOB -> {
-                val bottomY = headCy + headRy * 1.12f
-                val p = buildBobBackPath(cx + shift, headCy - headRy * 0.35f, headRx * 1.18f, bottomY)
-                paint.shader = hairGrad
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-            }
-            HairStyle.CURLY -> {
-                val p = buildCurlyCloudPath(cx + shift, headCy - headRy * 0.05f, headRx * 1.26f, headRy * 1.14f)
-                paint.shader = hairGrad
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-            }
-            HairStyle.MESSY, HairStyle.SHORT, HairStyle.SPIKY -> {
-                // Subtle nape/back-rim behind ears so head never floats cleanly bare
-                val p = Path().apply {
-                    addOval(RectF(cx + shift - headRx * 1.07f, headCy - headRy * 1.08f, cx + shift + headRx * 1.07f, headCy + headRy * 0.56f), Path.Direction.CW)
-                }
-                paint.color = hair.shadowHex
-                canvas.drawPath(p, paint)
-                strokePath(canvas, p, hairInk, inkWidth * 0.85f, paint)
-            }
-            HairStyle.PONYTAIL -> Unit
+            val toe = rig.sinY * u * 0.055f
+            val shoeRx = u * (0.135f + 0.045f * abs(rig.sinY))
+            rig.oval(footX + toe, footY, shoeRx, u * 0.085f, rig.line(INK, ink * 2f))
+            rig.oval(footX + toe, footY, shoeRx, u * 0.085f, rig.fill(blend(shoe, Color.BLACK, shade)))
+            canvas.drawLine(footX + toe - shoeRx * 0.72f, footY + u * 0.052f, footX + toe + shoeRx * 0.72f, footY + u * 0.052f, rig.line(blend(0xFFF5ECE1.toInt(), Color.BLACK, shade), u * 0.036f))
         }
     }
 
-    // -------------------------------------------------------------------------
-    // HAIR: FULL BACK VIEW (100% scalp + nape covered — ZERO baldness ever!)
-    // -------------------------------------------------------------------------
+    private fun torso() {
+        val r = bodyRx * (0.88f + 0.12f * abs(rig.cosY))
+        val top = shoulderY
+        val h = hipY - top
+        val bottom = hipY + h * 0.10f
+        val p = rig.path
+        p.reset()
+        p.moveTo(-r * 0.55f, top)
+        p.quadTo(0f, top - h * 0.10f, r * 0.55f, top)
+        p.cubicTo(r * 1.02f, top + h * 0.10f, r * 1.10f, bottom - h * 0.30f, r * 1.0f, bottom - h * 0.06f)
+        p.quadTo(r * 0.96f, bottom + h * 0.03f, r * 0.80f, bottom + h * 0.03f)
+        p.quadTo(0f, bottom + h * 0.09f, -r * 0.80f, bottom + h * 0.03f)
+        p.quadTo(-r * 0.96f, bottom + h * 0.03f, -r * 1.0f, bottom - h * 0.06f)
+        p.cubicTo(-r * 1.10f, bottom - h * 0.30f, -r * 1.02f, top + h * 0.10f, -r * 0.55f, top)
+        p.close()
+        canvas.drawPath(p, rig.line(outfitInk, ink * 2f))
+        canvas.drawPath(p, rig.fill(LinearGradient(-r, top, r, bottom, intArrayOf(outfit.lightHex, outfit.hex, outfit.darkHex), floatArrayOf(0f, 0.50f, 1f), Shader.TileMode.CLAMP)))
 
-    private fun drawFullBackHairCascade(
-        canvas: Canvas,
-        cx: Float,
-        headCy: Float,
-        headRx: Float,
-        headRy: Float,
-        shoulderY: Float,
-        hipY: Float,
-        hairStyle: HairStyle,
-        hair: HairColor,
-        hairInk: Int,
-        inkWidth: Float,
-        sinY: Float,
-        paint: Paint
-    ) {
-        val shift = -sinY * headRx * 0.08f
-        val topY = headCy - headRy * 0.35f
-        val bottomY = when (hairStyle) {
-            HairStyle.LONG -> hipY - headRy * 0.10f
-            HairStyle.WAVY -> shoulderY + (hipY - shoulderY) * 0.68f
-            else -> headCy + headRy * 1.18f // BOB
-        }
-        val path = when (hairStyle) {
-            HairStyle.LONG -> buildLongStraightBackPath(cx + shift, topY, headRx * 1.14f, bottomY)
-            HairStyle.WAVY -> buildWavyBackPath(cx + shift, topY, headRx * 1.22f, bottomY, headRy)
-            else -> buildBobBackPath(cx + shift, topY, headRx * 1.18f, bottomY)
-        }
-
-        paint.shader = LinearGradient(
-            cx, headCy - headRy * 1.0f,
-            cx, bottomY,
-            intArrayOf(hair.highlightHex, hair.hex, hair.shadowHex),
-            floatArrayOf(0f, 0.42f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawPath(path, paint)
-        paint.shader = null
-        strokePath(canvas, path, hairInk, inkWidth, paint)
-
-        // Inner vertical/wavy hair strand lines for authentic illustration detail
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = max(1f, inkWidth * 0.52f)
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.color = withAlpha(hair.shadowHex, 150)
-        for (i in -2..2) {
-            val sx = cx + shift + i * headRx * 0.32f
-            val strand = Path()
-            if (hairStyle == HairStyle.WAVY) {
-                val midY = (headCy + bottomY) * 0.52f
-                strand.moveTo(sx, headCy + headRy * 0.25f)
-                strand.cubicTo(sx + headRx * 0.14f, midY - headRy * 0.15f, sx - headRx * 0.14f, midY + headRy * 0.25f, sx + headRx * 0.05f, bottomY - headRy * 0.16f)
-            } else {
-                strand.moveTo(sx, headCy + headRy * 0.20f)
-                strand.lineTo(sx, bottomY - headRy * 0.16f)
-            }
-            canvas.drawPath(strand, paint)
-        }
-        paint.style = Paint.Style.FILL
-    }
-
-    private fun drawBackHairCrown(
-        canvas: Canvas,
-        cx: Float,
-        headCy: Float,
-        headRx: Float,
-        headRy: Float,
-        shoulderY: Float,
-        hipY: Float,
-        hairStyle: HairStyle,
-        hair: HairColor,
-        hairInk: Int,
-        inkWidth: Float,
-        sinY: Float,
-        paint: Paint
-    ) {
-        val grad = LinearGradient(
-            cx - headRx * 0.4f, headCy - headRy * 1.15f,
-            cx + headRx * 0.4f, headCy + headRy * 1.05f,
-            intArrayOf(hair.highlightHex, hair.hex, hair.shadowHex),
-            floatArrayOf(0f, 0.46f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        val shift = -sinY * headRx * 0.06f
-
-        when (hairStyle) {
-            HairStyle.LONG, HairStyle.WAVY, HairStyle.BOB -> {
-                // Smooth seamless upper skull dome connecting directly into the back cascade (ZERO skin gap!)
-                val dome = buildFullSkullHairPath(cx + shift, headCy, headRx * 1.11f, headRy * 1.13f, bottomDrop = 1.02f)
-                paint.shader = grad
-                canvas.drawPath(dome, paint)
-                paint.shader = null
-                // Outline only upper crown arc so it flows seamlessly into the cascade below
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = inkWidth
-                paint.strokeCap = Paint.Cap.ROUND
-                paint.color = hairInk
-                canvas.drawArc(
-                    RectF(cx + shift - headRx * 1.11f, headCy - headRy * 1.13f, cx + shift + headRx * 1.11f, headCy + headRy * 0.90f),
-                    175f,
-                    190f,
-                    false,
-                    paint
-                )
-                paint.style = Paint.Style.FILL
-                // Glossy anime halo shine band across the back of the head!
-                drawAnimeShineBand(canvas, cx + shift, headCy - headRy * 0.30f, headRx * 0.92f, headRy * 0.32f, hair.highlightHex, paint)
-                // Re-stamp gentle center part line at top
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = max(1f, inkWidth * 0.55f)
-                paint.color = withAlpha(hair.shadowHex, 130)
-                canvas.drawLine(cx + shift, headCy - headRy * 1.06f, cx + shift, headCy - headRy * 0.55f, paint)
-                paint.style = Paint.Style.FILL
-            }
-            HairStyle.PONYTAIL -> {
-                // Full neat swept-up back head covering 100% down to nape
-                val dome = buildFullSkullHairPath(cx + shift, headCy, headRx * 1.09f, headRy * 1.10f, bottomDrop = 1.00f)
-                paint.shader = grad
-                canvas.drawPath(dome, paint)
-                paint.shader = null
-                strokePath(canvas, dome, hairInk, inkWidth, paint)
-                drawAnimeShineBand(canvas, cx + shift, headCy - headRy * 0.32f, headRx * 0.85f, headRy * 0.28f, hair.highlightHex, paint)
-
-                // Upward swept hair lines converging into the scrunchie
-                val tieX = cx + shift
-                val tieY = headCy - headRy * 0.04f
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = max(1f, inkWidth * 0.48f)
-                paint.color = withAlpha(hair.shadowHex, 140)
-                for (i in -2..2) {
-                    canvas.drawLine(cx + shift + i * headRx * 0.30f, headCy + headRy * 0.88f, tieX + i * headRx * 0.06f, tieY + headRy * 0.1f, paint)
-                }
-                paint.style = Paint.Style.FILL
-
-                // Big swinging ponytail cascading down her back!
-                val tailBottom = shoulderY + (hipY - shoulderY) * 0.36f
-                val tailPath = Path().apply {
-                    moveTo(tieX - headRx * 0.16f, tieY)
-                    cubicTo(tieX - headRx * 0.62f, tieY + headRy * 0.25f, tieX - headRx * 0.68f, tailBottom - headRy * 0.22f, tieX, tailBottom)
-                    cubicTo(tieX + headRx * 0.68f, tailBottom - headRy * 0.22f, tieX + headRx * 0.62f, tieY + headRy * 0.25f, tieX + headRx * 0.16f, tieY)
-                    close()
-                }
-                paint.shader = grad
-                canvas.drawPath(tailPath, paint)
-                paint.shader = null
-                strokePath(canvas, tailPath, hairInk, inkWidth, paint)
-
-                // Cute coral scrunchie right at the center!
-                paint.color = SCRUNCHIE_COLOR
-                canvas.drawOval(RectF(tieX - headRx * 0.20f, tieY - headRy * 0.13f, tieX + headRx * 0.20f, tieY + headRy * 0.13f), paint)
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = inkWidth * 0.8f
-                paint.color = INK_COLOR
-                canvas.drawOval(RectF(tieX - headRx * 0.20f, tieY - headRy * 0.13f, tieX + headRx * 0.20f, tieY + headRy * 0.13f), paint)
-                paint.style = Paint.Style.FILL
-            }
-            HairStyle.CURLY -> {
-                // Full cloud of cozy curls completely covering the back of the head!
-                val cloud = buildCurlyCloudPath(cx + shift, headCy - headRy * 0.02f, headRx * 1.24f, headRy * 1.18f)
-                paint.shader = grad
-                canvas.drawPath(cloud, paint)
-                paint.shader = null
-                strokePath(canvas, cloud, hairInk, inkWidth, paint)
-                drawCurlSpirals(canvas, cx + shift, headCy, headRx, headRy, hair.shadowHex, hair.highlightHex, inkWidth, paint)
-            }
-            HairStyle.MESSY -> {
-                val dome = buildMessyBackPath(cx + shift, headCy, headRx * 1.14f, headRy * 1.16f)
-                paint.shader = grad
-                canvas.drawPath(dome, paint)
-                paint.shader = null
-                strokePath(canvas, dome, hairInk, inkWidth, paint)
-                drawAnimeShineBand(canvas, cx + shift, headCy - headRy * 0.34f, headRx * 0.84f, headRy * 0.24f, hair.highlightHex, paint)
-            }
-            HairStyle.SPIKY -> {
-                val dome = buildSpikyBackPath(cx + shift, headCy, headRx * 1.18f, headRy * 1.28f)
-                paint.shader = grad
-                canvas.drawPath(dome, paint)
-                paint.shader = null
-                strokePath(canvas, dome, hairInk, inkWidth, paint)
-                drawAnimeShineBand(canvas, cx + shift, headCy - headRy * 0.32f, headRx * 0.80f, headRy * 0.24f, hair.highlightHex, paint)
-            }
-            HairStyle.SHORT -> {
-                // Clean, tidy tapered short haircut covering nape smoothly
-                val dome = buildShortBackPath(cx + shift, headCy, headRx * 1.08f, headRy * 1.10f)
-                paint.shader = grad
-                canvas.drawPath(dome, paint)
-                paint.shader = null
-                strokePath(canvas, dome, hairInk, inkWidth, paint)
-                drawAnimeShineBand(canvas, cx + shift, headCy - headRy * 0.32f, headRx * 0.82f, headRy * 0.22f, hair.highlightHex, paint)
-            }
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // HAIR: FRONT & SIDE PROFILE (8 completely distinct silhouettes!)
-    // -------------------------------------------------------------------------
-
-    private fun drawFrontHairCrownAndBangs(
-        canvas: Canvas,
-        cx: Float,
-        headCy: Float,
-        headRx: Float,
-        headRy: Float,
-        shoulderY: Float,
-        hairStyle: HairStyle,
-        hair: HairColor,
-        hairInk: Int,
-        inkWidth: Float,
-        sinY: Float,
-        cosY: Float,
-        paint: Paint
-    ) {
-        val grad = LinearGradient(
-            cx - headRx, headCy - headRy * 1.25f,
-            cx + headRx, headCy + headRy * 0.45f,
-            intArrayOf(hair.highlightHex, hair.hex, hair.shadowHex),
-            floatArrayOf(0f, 0.44f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        val shift = sinY * headRx * 0.30f
-
-        paint.shader = grad
-        when (hairStyle) {
-            HairStyle.WAVY -> {
-                // Iconic sticker-girl center-parted flowing curtain bangs + wavy cheek-framing locks!
-                val p = Path().apply {
-                    // Left flowing lock past shoulder
-                    moveTo(cx - headRx * 1.12f, headCy + headRy * 0.35f)
-                    cubicTo(cx - headRx * 1.24f, headCy - headRy * 0.48f, cx - headRx * 0.88f, headCy - headRy * 1.18f, cx + shift * 0.2f, headCy - headRy * 1.18f)
-                    cubicTo(cx + headRx * 0.88f, headCy - headRy * 1.18f, cx + headRx * 1.24f, headCy - headRy * 0.48f, cx + headRx * 1.12f, headCy + headRy * 0.35f)
-                    // Right curving lock back up into parted bangs
-                    cubicTo(cx + headRx * 1.04f, headCy + headRy * 0.05f, cx + headRx * 0.94f, headCy - headRy * 0.35f, cx + headRx * 0.72f + shift * 0.5f, headCy - headRy * 0.40f)
-                    cubicTo(cx + headRx * 0.42f + shift, headCy - headRy * 0.46f, cx + headRx * 0.16f + shift, headCy - headRy * 0.68f, cx + shift, headCy - headRy * 0.82f)
-                    cubicTo(cx - headRx * 0.16f + shift, headCy - headRy * 0.68f, cx - headRx * 0.42f + shift, headCy - headRy * 0.46f, cx - headRx * 0.72f + shift * 0.5f, headCy - headRy * 0.40f)
-                    cubicTo(cx - headRx * 0.94f, headCy - headRy * 0.35f, cx - headRx * 1.04f, headCy + headRy * 0.05f, cx - headRx * 1.12f, headCy + headRy * 0.35f)
-                    close()
-                }
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-
-                // Soft wavy side-framing ribbons hugging her cheeks
-                drawSideLock(canvas, cx - headRx * 0.96f, headCy - headRy * 0.12f, shoulderY + headRy * 0.36f, -headRx * 0.16f, headRx * 0.18f, hair, hairInk, inkWidth, wavy = true, paint = paint)
-                drawSideLock(canvas, cx + headRx * 0.96f, headCy - headRy * 0.12f, shoulderY + headRy * 0.36f, headRx * 0.16f, headRx * 0.18f, hair, hairInk, inkWidth, wavy = true, paint = paint)
-                drawAnimeShineBand(canvas, cx + shift * 0.25f, headCy - headRy * 0.68f, headRx * 0.78f, headRy * 0.22f, hair.highlightHex, paint)
-            }
-
-            HairStyle.LONG -> {
-                // Sleek straight curtain hair with crisp straight-across wispy bangs!
-                val p = Path().apply {
-                    moveTo(cx - headRx * 1.10f, headCy + headRy * 0.18f)
-                    cubicTo(cx - headRx * 1.18f, headCy - headRy * 0.55f, cx - headRx * 0.85f, headCy - headRy * 1.16f, cx, headCy - headRy * 1.16f)
-                    cubicTo(cx + headRx * 0.85f, headCy - headRy * 1.16f, cx + headRx * 1.18f, headCy - headRy * 0.55f, cx + headRx * 1.10f, headCy + headRy * 0.18f)
-                    lineTo(cx + headRx * 0.82f, headCy - headRy * 0.34f)
-                    // Straight wispy fringe splits
-                    lineTo(cx + headRx * 0.44f + shift * 0.8f, headCy - headRy * 0.28f)
-                    lineTo(cx + headRx * 0.24f + shift * 0.9f, headCy - headRy * 0.48f)
-                    lineTo(cx + headRx * 0.08f + shift, headCy - headRy * 0.28f)
-                    lineTo(cx - headRx * 0.14f + shift, headCy - headRy * 0.48f)
-                    lineTo(cx - headRx * 0.38f + shift * 0.8f, headCy - headRy * 0.28f)
-                    lineTo(cx - headRx * 0.82f, headCy - headRy * 0.34f)
-                    close()
-                }
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-
-                // Long sleek straight side curtains reaching well past shoulders
-                drawSideLock(canvas, cx - headRx * 0.98f, headCy - headRy * 0.12f, shoulderY + headRy * 0.86f, -headRx * 0.04f, headRx * 0.16f, hair, hairInk, inkWidth, wavy = false, paint = paint)
-                drawSideLock(canvas, cx + headRx * 0.98f, headCy - headRy * 0.12f, shoulderY + headRy * 0.86f, headRx * 0.04f, headRx * 0.16f, hair, hairInk, inkWidth, wavy = false, paint = paint)
-                drawAnimeShineBand(canvas, cx + shift * 0.2f, headCy - headRy * 0.68f, headRx * 0.80f, headRy * 0.20f, hair.highlightHex, paint)
-            }
-
-            HairStyle.BOB -> {
-                // Iconic rounded chin-length C-curl bob + crisp blunt straight bangs!
-                val p = Path().apply {
-                    moveTo(cx - headRx * 1.14f, headCy + headRy * 0.56f)
-                    cubicTo(cx - headRx * 1.24f, headCy - headRy * 0.35f, cx - headRx * 0.88f, headCy - headRy * 1.14f, cx, headCy - headRy * 1.14f)
-                    cubicTo(cx + headRx * 0.88f, headCy - headRy * 1.14f, cx + headRx * 1.24f, headCy - headRy * 0.35f, cx + headRx * 1.14f, headCy + headRy * 0.56f)
-                    // Right C-curl tucking neatly at jawline!
-                    cubicTo(cx + headRx * 0.98f, headCy + headRy * 0.72f, cx + headRx * 0.86f, headCy + headRy * 0.36f, cx + headRx * 0.88f, headCy - headRy * 0.20f)
-                    // Neat straight blunt bangs across brow
-                    quadTo(cx + shift * 0.5f, headCy - headRy * 0.30f, cx - headRx * 0.88f, headCy - headRy * 0.20f)
-                    // Left C-curl tucking neatly at jawline!
-                    cubicTo(cx - headRx * 0.86f, headCy + headRy * 0.36f, cx - headRx * 0.98f, headCy + headRy * 0.72f, cx - headRx * 1.14f, headCy + headRy * 0.56f)
-                    close()
-                }
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-                drawAnimeShineBand(canvas, cx + shift * 0.2f, headCy - headRy * 0.64f, headRx * 0.82f, headRy * 0.20f, hair.highlightHex, paint)
-            }
-
-            HairStyle.PONYTAIL -> {
-                // Sleek pulled-back crown with sweet side-swept bangs
-                val p = Path().apply {
-                    moveTo(cx - headRx * 1.04f, headCy - headRy * 0.08f)
-                    cubicTo(cx - headRx * 1.10f, headCy - headRy * 0.68f, cx - headRx * 0.76f, headCy - headRy * 1.14f, cx, headCy - headRy * 1.14f)
-                    cubicTo(cx + headRx * 0.76f, headCy - headRy * 1.14f, cx + headRx * 1.10f, headCy - headRy * 0.68f, cx + headRx * 1.04f, headCy - headRy * 0.08f)
-                    // Elegant diagonal side-swept fringe
-                    cubicTo(cx + headRx * 0.62f + shift, headCy - headRy * 0.45f, cx + headRx * 0.05f + shift, headCy - headRy * 0.72f, cx - headRx * 0.42f + shift, headCy - headRy * 0.28f)
-                    cubicTo(cx - headRx * 0.72f, headCy - headRy * 0.45f, cx - headRx * 0.96f, headCy - headRy * 0.24f, cx - headRx * 1.04f, headCy - headRy * 0.08f)
-                    close()
-                }
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-                drawAnimeShineBand(canvas, cx + shift * 0.2f, headCy - headRy * 0.70f, headRx * 0.72f, headRy * 0.20f, hair.highlightHex, paint)
-            }
-
-            HairStyle.MESSY -> {
-                // Signature anime boy bedhead (inspired by the user's mustard-hoodie boy sticker!)
-                val p = Path().apply {
-                    moveTo(cx - headRx * 1.10f, headCy - headRy * 0.06f)
-                    lineTo(cx - headRx * 1.24f, headCy - headRy * 0.34f)
-                    quadTo(cx - headRx * 1.08f, headCy - headRy * 0.66f, cx - headRx * 1.14f, headCy - headRy * 0.86f)
-                    quadTo(cx - headRx * 0.80f, headCy - headRy * 1.06f, cx - headRx * 0.48f, headCy - headRy * 1.22f)
-                    quadTo(cx - headRx * 0.16f, headCy - headRy * 1.14f, cx + headRx * 0.06f, headCy - headRy * 1.28f)
-                    quadTo(cx + headRx * 0.34f, headCy - headRy * 1.12f, cx + headRx * 0.66f, headCy - headRy * 1.16f)
-                    quadTo(cx + headRx * 0.96f, headCy - headRy * 0.92f, cx + headRx * 1.20f, headCy - headRy * 0.68f)
-                    lineTo(cx + headRx * 1.10f, headCy - headRy * 0.30f)
-                    lineTo(cx + headRx * 1.08f, headCy - headRy * 0.06f)
-                    // Layered tousled bangs dipping gently across forehead
-                    lineTo(cx + headRx * 0.84f, headCy - headRy * 0.24f)
-                    lineTo(cx + headRx * 0.54f + shift * 0.8f, headCy - headRy * 0.18f)
-                    lineTo(cx + headRx * 0.36f + shift * 0.9f, headCy - headRy * 0.44f)
-                    lineTo(cx + headRx * 0.08f + shift, headCy - headRy * 0.16f)
-                    lineTo(cx - headRx * 0.18f + shift, headCy - headRy * 0.46f)
-                    lineTo(cx - headRx * 0.48f + shift * 0.8f, headCy - headRy * 0.18f)
-                    lineTo(cx - headRx * 0.82f, headCy - headRy * 0.28f)
-                    close()
-                }
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-                drawAnimeShineBand(canvas, cx + shift * 0.2f, headCy - headRy * 0.68f, headRx * 0.72f, headRy * 0.18f, hair.highlightHex, paint)
-            }
-
-            HairStyle.SHORT -> {
-                // Clean, neat rounded short crop with soft side-part (super distinct from Messy & Spiky!)
-                val p = Path().apply {
-                    moveTo(cx - headRx * 1.04f, headCy - headRy * 0.12f)
-                    cubicTo(cx - headRx * 1.08f, headCy - headRy * 0.72f, cx - headRx * 0.72f, headCy - headRy * 1.12f, cx, headCy - headRy * 1.12f)
-                    cubicTo(cx + headRx * 0.72f, headCy - headRy * 1.12f, cx + headRx * 1.08f, headCy - headRy * 0.72f, cx + headRx * 1.04f, headCy - headRy * 0.12f)
-                    // Tidy curved side-part fringe
-                    cubicTo(cx + headRx * 0.78f, headCy - headRy * 0.38f, cx + headRx * 0.32f + shift, headCy - headRy * 0.44f, cx - headRx * 0.18f + shift, headCy - headRy * 0.56f)
-                    cubicTo(cx - headRx * 0.56f + shift * 0.5f, headCy - headRy * 0.36f, cx - headRx * 0.86f, headCy - headRy * 0.32f, cx - headRx * 1.04f, headCy - headRy * 0.12f)
-                    close()
-                }
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-                drawAnimeShineBand(canvas, cx + shift * 0.2f, headCy - headRy * 0.72f, headRx * 0.68f, headRy * 0.18f, hair.highlightHex, paint)
-            }
-
-            HairStyle.CURLY -> {
-                // Lush cloud of overlapping soft rounded curls framing face nicely!
-                val cloud = Path().apply {
-                    moveTo(cx - headRx * 1.06f, headCy + headRy * 0.10f)
-                    cubicTo(cx - headRx * 1.38f, headCy - headRy * 0.12f, cx - headRx * 1.32f, headCy - headRy * 0.68f, cx - headRx * 1.02f, headCy - headRy * 0.82f)
-                    cubicTo(cx - headRx * 1.04f, headCy - headRy * 1.18f, cx - headRx * 0.58f, headCy - headRy * 1.34f, cx - headRx * 0.28f, headCy - headRy * 1.18f)
-                    cubicTo(cx - headRx * 0.12f, headCy - headRy * 1.42f, cx + headRx * 0.30f, headCy - headRy * 1.38f, cx + headRx * 0.44f, headCy - headRy * 1.16f)
-                    cubicTo(cx + headRx * 0.76f, headCy - headRy * 1.30f, cx + headRx * 1.12f, headCy - headRy * 1.06f, cx + headRx * 1.06f, headCy - headRy * 0.76f)
-                    cubicTo(cx + headRx * 1.36f, headCy - headRy * 0.62f, cx + headRx * 1.38f, headCy - headRy * 0.08f, cx + headRx * 1.06f, headCy + headRy * 0.10f)
-                    // Scalloped curly bangs dipping over forehead
-                    quadTo(cx + headRx * 0.82f, headCy - headRy * 0.26f, cx + headRx * 0.54f + shift * 0.6f, headCy - headRy * 0.34f)
-                    quadTo(cx + headRx * 0.24f + shift, headCy - headRy * 0.18f, cx + shift, headCy - headRy * 0.38f)
-                    quadTo(cx - headRx * 0.28f + shift, headCy - headRy * 0.18f, cx - headRx * 0.56f + shift * 0.6f, headCy - headRy * 0.34f)
-                    quadTo(cx - headRx * 0.82f, headCy - headRy * 0.26f, cx - headRx * 1.06f, headCy + headRy * 0.10f)
-                    close()
-                }
-                canvas.drawPath(cloud, paint)
-                paint.shader = null
-                strokePath(canvas, cloud, hairInk, inkWidth, paint)
-                drawCurlSpirals(canvas, cx + shift * 0.2f, headCy - headRy * 0.52f, headRx * 0.85f, headRy * 0.55f, hair.shadowHex, hair.highlightHex, inkWidth, paint)
-            }
-
-            HairStyle.SPIKY -> {
-                // Bold dramatic upward-fanning anime spikes (unmistakable silhouette!)
-                val p = Path().apply {
-                    moveTo(cx - headRx * 1.04f, headCy - headRy * 0.08f)
-                    lineTo(cx - headRx * 1.38f, headCy - headRy * 0.42f)
-                    lineTo(cx - headRx * 1.02f, headCy - headRy * 0.58f)
-                    lineTo(cx - headRx * 1.24f, headCy - headRy * 1.08f)
-                    lineTo(cx - headRx * 0.68f, headCy - headRy * 0.96f)
-                    lineTo(cx - headRx * 0.52f, headCy - headRy * 1.48f)
-                    lineTo(cx - headRx * 0.14f, headCy - headRy * 1.08f)
-                    lineTo(cx + headRx * 0.18f, headCy - headRy * 1.54f)
-                    lineTo(cx + headRx * 0.46f, headCy - headRy * 1.06f)
-                    lineTo(cx + headRx * 0.92f, headCy - headRy * 1.38f)
-                    lineTo(cx + headRx * 0.90f, headCy - headRy * 0.84f)
-                    lineTo(cx + headRx * 1.38f, headCy - headRy * 0.72f)
-                    lineTo(cx + headRx * 1.04f, headCy - headRy * 0.08f)
-                    // Sharp dynamic brow spikes
-                    lineTo(cx + headRx * 0.72f, headCy - headRy * 0.36f)
-                    lineTo(cx + headRx * 0.46f + shift * 0.8f, headCy - headRy * 0.14f)
-                    lineTo(cx + headRx * 0.18f + shift, headCy - headRy * 0.46f)
-                    lineTo(cx - headRx * 0.08f + shift, headCy - headRy * 0.14f)
-                    lineTo(cx - headRx * 0.38f + shift * 0.8f, headCy - headRy * 0.48f)
-                    lineTo(cx - headRx * 0.68f, headCy - headRy * 0.18f)
-                    close()
-                }
-                canvas.drawPath(p, paint)
-                paint.shader = null
-                strokePath(canvas, p, hairInk, inkWidth, paint)
-                drawAnimeShineBand(canvas, cx + shift * 0.15f, headCy - headRy * 0.72f, headRx * 0.68f, headRy * 0.18f, hair.highlightHex, paint)
-            }
-        }
-    }
-
-    // --- Shared Hair Silhouette Builders ---
-
-    private fun buildFullSkullHairPath(cx: Float, cy: Float, rx: Float, ry: Float, bottomDrop: Float): Path {
-        return Path().apply {
-            moveTo(cx, cy - ry)
-            cubicTo(cx + rx * 0.72f, cy - ry, cx + rx * 1.04f, cy - ry * 0.42f, cx + rx * 1.0f, cy + ry * 0.15f)
-            cubicTo(cx + rx * 0.96f, cy + ry * 0.78f, cx + rx * 0.56f, cy + ry * bottomDrop, cx, cy + ry * bottomDrop)
-            cubicTo(cx - rx * 0.56f, cy + ry * bottomDrop, cx - rx * 0.96f, cy + ry * 0.78f, cx - rx * 1.0f, cy + ry * 0.15f)
-            cubicTo(cx - rx * 1.04f, cy - ry * 0.42f, cx - rx * 0.72f, cy - ry, cx, cy - ry)
-            close()
-        }
-    }
-
-    private fun buildWavyBackPath(cx: Float, topY: Float, halfW: Float, bottomY: Float, unit: Float): Path {
-        val h = bottomY - topY
-        return Path().apply {
-            moveTo(cx - halfW * 0.88f, topY)
-            cubicTo(cx - halfW * 1.12f, topY + h * 0.30f, cx - halfW * 0.96f, topY + h * 0.56f, cx - halfW * 1.16f, topY + h * 0.82f)
-            cubicTo(cx - halfW * 1.06f, bottomY + unit * 0.04f, cx - halfW * 0.58f, bottomY - unit * 0.10f, cx - halfW * 0.24f, bottomY + unit * 0.06f)
-            quadTo(cx, bottomY - unit * 0.06f, cx + halfW * 0.24f, bottomY + unit * 0.06f)
-            cubicTo(cx + halfW * 0.58f, bottomY - unit * 0.10f, cx + halfW * 1.06f, bottomY + unit * 0.04f, cx + halfW * 1.16f, topY + h * 0.82f)
-            cubicTo(cx + halfW * 0.96f, topY + h * 0.56f, cx + halfW * 1.12f, topY + h * 0.30f, cx + halfW * 0.88f, topY)
-            close()
-        }
-    }
-
-    private fun buildLongStraightBackPath(cx: Float, topY: Float, halfW: Float, bottomY: Float): Path {
-        return Path().apply {
-            moveTo(cx - halfW * 0.90f, topY)
-            lineTo(cx - halfW * 1.04f, bottomY - (bottomY - topY) * 0.08f)
-            quadTo(cx - halfW * 0.50f, bottomY + (bottomY - topY) * 0.06f, cx, bottomY)
-            quadTo(cx + halfW * 0.50f, bottomY + (bottomY - topY) * 0.06f, cx + halfW * 1.04f, bottomY - (bottomY - topY) * 0.08f)
-            lineTo(cx + halfW * 0.90f, topY)
-            close()
-        }
-    }
-
-    private fun buildBobBackPath(cx: Float, topY: Float, halfW: Float, bottomY: Float): Path {
-        val midY = (topY + bottomY) * 0.55f
-        return Path().apply {
-            moveTo(cx - halfW * 0.90f, topY)
-            cubicTo(cx - halfW * 1.12f, midY, cx - halfW * 1.08f, bottomY, cx - halfW * 0.62f, bottomY)
-            quadTo(cx, bottomY + (bottomY - topY) * 0.08f, cx + halfW * 0.62f, bottomY)
-            cubicTo(cx + halfW * 1.08f, bottomY, cx + halfW * 1.12f, midY, cx + halfW * 0.90f, topY)
-            close()
-        }
-    }
-
-    private fun buildCurlyCloudPath(cx: Float, cy: Float, rx: Float, ry: Float): Path {
-        // Fluffy overlapping 10-puff cloud silhouette
-        return Path().apply {
-            val puffs = 10
-            for (i in 0..puffs) {
-                val a1 = (i.toDouble() / puffs) * 2.0 * PI
-                val a2 = ((i + 1).toDouble() / puffs) * 2.0 * PI
-                val aMid = (a1 + a2) * 0.5
-                val x1 = cx + cos(a1).toFloat() * rx * 0.88f
-                val y1 = cy + sin(a1).toFloat() * ry * 0.88f
-                val xc = cx + cos(aMid).toFloat() * rx * 1.14f
-                val yc = cy + sin(aMid).toFloat() * ry * 1.14f
-                val x2 = cx + cos(a2).toFloat() * rx * 0.88f
-                val y2 = cy + sin(a2).toFloat() * ry * 0.88f
-                if (i == 0) moveTo(x1, y1)
-                quadTo(xc, yc, x2, y2)
-            }
-            close()
-        }
-    }
-
-    private fun buildMessyBackPath(cx: Float, cy: Float, rx: Float, ry: Float): Path {
-        return Path().apply {
-            moveTo(cx, cy - ry * 1.12f)
-            lineTo(cx + rx * 0.34f, cy - ry * 0.96f)
-            lineTo(cx + rx * 0.68f, cy - ry * 1.04f)
-            cubicTo(cx + rx * 1.08f, cy - ry * 0.72f, cx + rx * 1.14f, cy - ry * 0.16f, cx + rx * 1.06f, cy + ry * 0.36f)
-            lineTo(cx + rx * 0.92f, cy + ry * 0.82f)
-            // Soft messy nape tufts
-            lineTo(cx + rx * 0.58f, cy + ry * 0.98f)
-            lineTo(cx + rx * 0.34f, cy + ry * 0.88f)
-            lineTo(cx, cy + ry * 1.04f)
-            lineTo(cx - rx * 0.34f, cy + ry * 0.88f)
-            lineTo(cx - rx * 0.58f, cy + ry * 0.98f)
-            lineTo(cx - rx * 0.92f, cy + ry * 0.82f)
-            lineTo(cx - rx * 1.06f, cy + ry * 0.36f)
-            cubicTo(cx - rx * 1.14f, cy - ry * 0.16f, cx - rx * 1.08f, cy - ry * 0.72f, cx - rx * 0.68f, cy - ry * 1.04f)
-            lineTo(cx - rx * 0.34f, cy - ry * 0.96f)
-            close()
-        }
-    }
-
-    private fun buildSpikyBackPath(cx: Float, cy: Float, rx: Float, ry: Float): Path {
-        return Path().apply {
-            moveTo(cx, cy - ry * 1.24f)
-            lineTo(cx + rx * 0.32f, cy - ry * 0.92f)
-            lineTo(cx + rx * 0.80f, cy - ry * 1.12f)
-            lineTo(cx + rx * 0.86f, cy - ry * 0.68f)
-            lineTo(cx + rx * 1.24f, cy - ry * 0.50f)
-            lineTo(cx + rx * 1.0f, cy - ry * 0.08f)
-            lineTo(cx + rx * 1.12f, cy + ry * 0.34f)
-            lineTo(cx + rx * 0.76f, cy + ry * 0.86f)
-            lineTo(cx + rx * 0.44f, cy + ry * 0.96f)
-            lineTo(cx, cy + ry * 0.92f)
-            lineTo(cx - rx * 0.44f, cy + ry * 0.96f)
-            lineTo(cx - rx * 0.76f, cy + ry * 0.86f)
-            lineTo(cx - rx * 1.12f, cy + ry * 0.34f)
-            lineTo(cx - rx * 1.0f, cy - ry * 0.08f)
-            lineTo(cx - rx * 1.24f, cy - ry * 0.50f)
-            lineTo(cx - rx * 0.86f, cy - ry * 0.68f)
-            lineTo(cx - rx * 0.80f, cy - ry * 1.12f)
-            lineTo(cx - rx * 0.32f, cy - ry * 0.92f)
-            close()
-        }
-    }
-
-    private fun buildShortBackPath(cx: Float, cy: Float, rx: Float, ry: Float): Path {
-        return Path().apply {
-            moveTo(cx, cy - ry)
-            cubicTo(cx + rx * 0.72f, cy - ry, cx + rx * 1.05f, cy - ry * 0.42f, cx + rx * 1.0f, cy + ry * 0.14f)
-            cubicTo(cx + rx * 0.94f, cy + ry * 0.76f, cx + rx * 0.54f, cy + ry * 0.94f, cx, cy + ry * 0.94f)
-            cubicTo(cx - rx * 0.54f, cy + ry * 0.94f, cx - rx * 0.94f, cy + ry * 0.76f, cx - rx * 1.0f, cy + ry * 0.14f)
-            cubicTo(cx - rx * 1.05f, cy - ry * 0.42f, cx - rx * 0.72f, cy - ry, cx, cy - ry)
-            close()
-        }
-    }
-
-    private fun drawSideLock(
-        canvas: Canvas,
-        startX: Float,
-        startY: Float,
-        endY: Float,
-        outOffset: Float,
-        width: Float,
-        hair: HairColor,
-        hairInk: Int,
-        inkWidth: Float,
-        wavy: Boolean,
-        paint: Paint
-    ) {
-        val midY = (startY + endY) * 0.52f
-        val p = Path().apply {
-            moveTo(startX - width * 0.55f, startY)
-            if (wavy) {
-                cubicTo(startX - width * 0.85f + outOffset, midY - width, startX - width * 0.15f - outOffset * 0.4f, midY + width * 1.2f, startX + outOffset * 0.4f, endY)
-                cubicTo(startX + width * 0.55f - outOffset * 0.2f, midY + width * 0.9f, startX + width * 0.25f + outOffset, midY - width, startX + width * 0.55f, startY)
-            } else {
-                lineTo(startX - width * 0.65f, endY - width * 0.6f)
-                quadTo(startX, endY + width * 0.2f, startX + width * 0.45f, endY - width * 0.4f)
-                lineTo(startX + width * 0.55f, startY)
-            }
-            close()
-        }
-        paint.shader = LinearGradient(startX, startY, startX, endY, intArrayOf(hair.hex, hair.shadowHex), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawPath(p, paint)
-        paint.shader = null
-        strokePath(canvas, p, hairInk, inkWidth * 0.88f, paint)
-    }
-
-    private fun drawAnimeShineBand(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        width: Float,
-        height: Float,
-        highlightHex: Int,
-        paint: Paint
-    ) {
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = max(1.6f, height * 0.34f)
-        paint.color = withAlpha(highlightHex, 175)
-        canvas.drawArc(
-            RectF(cx - width * 0.58f, cy - height * 0.6f, cx + width * 0.58f, cy + height * 1.1f),
-            202f,
-            52f,
-            false,
-            paint
-        )
-        canvas.drawArc(
-            RectF(cx - width * 0.58f, cy - height * 0.6f, cx + width * 0.58f, cy + height * 1.1f),
-            274f,
-            34f,
-            false,
-            paint
-        )
-        paint.style = Paint.Style.FILL
-    }
-
-    private fun drawCurlSpirals(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        rx: Float,
-        ry: Float,
-        shadowHex: Int,
-        highlightHex: Int,
-        inkWidth: Float,
-        paint: Paint
-    ) {
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = max(1.2f, inkWidth * 0.56f)
-        val spots = listOf(
-            Pair(-0.55f, -0.25f),
-            Pair(0.05f, -0.45f),
-            Pair(0.55f, -0.18f),
-            Pair(-0.32f, 0.25f),
-            Pair(0.32f, 0.28f)
-        )
-        spots.forEachIndexed { i, (ox, oy) ->
-            val sx = cx + rx * ox
-            val sy = cy + ry * oy
-            val r = min(rx, ry) * 0.16f
-            paint.color = withAlpha(if (i % 2 == 0) shadowHex else highlightHex, 155)
-            canvas.drawArc(RectF(sx - r, sy - r, sx + r, sy + r), 30f, 220f, false, paint)
-        }
-        paint.style = Paint.Style.FILL
-    }
-
-    // -------------------------------------------------------------------------
-    // COZY HOODIE, ARMS, LEGS & SNEAKERS
-    // -------------------------------------------------------------------------
-
-    private fun drawHoodie(
-        canvas: Canvas,
-        cx: Float,
-        shoulderY: Float,
-        hipY: Float,
-        rx: Float,
-        h: Float,
-        outfit: OutfitColor,
-        outfitInk: Int,
-        inkWidth: Float,
-        sinY: Float,
-        cosY: Float,
-        isBackView: Boolean,
-        paint: Paint
-    ) {
-        val topY = shoulderY
-        val botY = hipY + h * 0.08f
-        val cornerR = rx * 0.16f
-
-        paint.shader = LinearGradient(
-            cx - rx, topY, cx + rx, botY,
-            intArrayOf(outfit.lightHex, outfit.hex, outfit.darkHex),
-            floatArrayOf(0f, 0.48f, 1f),
-            Shader.TileMode.CLAMP
-        )
-
-        val torso = Path().apply {
-            moveTo(cx - rx * 0.62f, topY)
-            quadTo(cx, topY - h * 0.08f, cx + rx * 0.62f, topY)
-            // Soft cozy rounded shoulders sloping outward gently toward ribbed hem
-            cubicTo(cx + rx * 1.02f, topY + h * 0.12f, cx + rx * 1.08f, botY - h * 0.24f, cx + rx * 0.94f, botY)
-            quadTo(cx, botY + h * 0.08f, cx - rx * 0.94f, botY)
-            cubicTo(cx - rx * 1.08f, botY - h * 0.24f, cx - rx * 1.02f, topY + h * 0.12f, cx - rx * 0.62f, topY)
-            close()
-        }
-        canvas.drawPath(torso, paint)
-        paint.shader = null
-
-        // Ribbed bottom waistband hem
-        val hemH = h * 0.16f
-        paint.color = outfit.darkHex
-        canvas.drawRoundRect(RectF(cx - rx * 0.93f, botY - hemH, cx + rx * 0.93f, botY + h * 0.03f), cornerR, cornerR, paint)
-
-        strokePath(canvas, torso, outfitInk, inkWidth, paint)
-
-        if (isBackView) {
-            // Sculpted cozy hood draped softly across the upper back!
-            val hoodPath = Path().apply {
-                moveTo(cx - rx * 0.64f, topY - h * 0.04f)
-                cubicTo(cx - rx * 0.72f, topY + h * 0.36f, cx - rx * 0.26f, topY + h * 0.56f, cx, topY + h * 0.46f)
-                cubicTo(cx + rx * 0.26f, topY + h * 0.56f, cx + rx * 0.72f, topY + h * 0.36f, cx + rx * 0.64f, topY - h * 0.04f)
-                quadTo(cx, topY - h * 0.14f, cx - rx * 0.64f, topY - h * 0.04f)
-                close()
-            }
-            paint.color = outfit.hex
-            canvas.drawPath(hoodPath, paint)
-            strokePath(canvas, hoodPath, outfitInk, inkWidth * 0.92f, paint)
-        } else {
-            // Hood collar ring around neck
-            val collarW = rx * 0.62f
-            paint.color = outfit.darkHex
-            canvas.drawOval(RectF(cx - collarW, topY - h * 0.08f, cx + collarW, topY + h * 0.16f), paint)
-            strokeOval(canvas, RectF(cx - collarW, topY - h * 0.08f, cx + collarW, topY + h * 0.16f), outfitInk, inkWidth * 0.85f, paint)
-
-            // Cute kangaroo pocket with crisp seam outline!
-            val pocketCx = cx + sinY * rx * 0.30f
-            val pw = rx * 0.56f * max(0.32f, cosY)
-            val pocketRect = RectF(pocketCx - pw, topY + h * 0.44f, pocketCx + pw, botY - hemH * 0.75f)
-            paint.color = withAlpha(outfit.darkHex, 85)
-            canvas.drawRoundRect(pocketRect, cornerR, cornerR, paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = max(1.0f, inkWidth * 0.58f)
-            paint.color = withAlpha(outfitInk, 180)
-            canvas.drawRoundRect(pocketRect, cornerR, cornerR, paint)
-            paint.style = Paint.Style.FILL
-
-            // Cream hoodie drawstrings with cute rounded aglets!
-            paint.style = Paint.Style.STROKE
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.strokeWidth = max(1.6f, rx * 0.072f)
-            paint.color = DRAWSTRING_COLOR
-            val stringL = pocketCx - pw * 0.30f
-            val stringR = pocketCx + pw * 0.30f
-            canvas.drawLine(stringL, topY + h * 0.12f, stringL - rx * 0.03f, topY + h * 0.40f, paint)
-            canvas.drawLine(stringR, topY + h * 0.12f, stringR + rx * 0.03f, topY + h * 0.35f, paint)
-            paint.style = Paint.Style.FILL
-            paint.color = outfitInk
-            canvas.drawCircle(stringL - rx * 0.03f, topY + h * 0.40f, max(1.2f, rx * 0.042f), paint)
-            canvas.drawCircle(stringR + rx * 0.03f, topY + h * 0.35f, max(1.2f, rx * 0.042f), paint)
-        }
-    }
-
-    private fun drawChibiLeg(
-        canvas: Canvas,
-        cx: Float,
-        hipY: Float,
-        feetY: Float,
-        w: Float,
-        pantsColor: Int,
-        shoeColor: Int,
-        soleColor: Int,
-        inkWidth: Float,
-        paint: Paint
-    ) {
-        val legRect = RectF(cx - w, hipY, cx + w, feetY - w * 0.42f)
-        paint.color = pantsColor
-        canvas.drawRoundRect(legRect, w * 0.65f, w * 0.65f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = inkWidth * 0.90f
-        paint.color = INK_COLOR
-        canvas.drawRoundRect(legRect, w * 0.65f, w * 0.65f, paint)
-        paint.style = Paint.Style.FILL
-
-        // Cozy sneaker with crisp light sole!
-        val shoeRect = RectF(cx - w * 1.18f, feetY - w * 0.98f, cx + w * 1.18f, feetY + w * 0.18f)
-        paint.color = shoeColor
-        canvas.drawOval(shoeRect, paint)
-        // Crisp sole strip at bottom
-        paint.color = soleColor
-        canvas.drawRoundRect(RectF(cx - w * 1.06f, feetY - w * 0.24f, cx + w * 1.06f, feetY + w * 0.14f), w * 0.3f, w * 0.3f, paint)
-        strokeOval(canvas, shoeRect, INK_COLOR, inkWidth * 0.90f, paint)
-    }
-
-    private fun drawChibiArm(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        unit: Float,
-        outfit: OutfitColor,
-        skin: SkinTone,
-        outfitInk: Int,
-        skinInk: Int,
-        inkWidth: Float,
-        pose: PetPoseState,
-        isRightArm: Boolean,
-        isFar: Boolean,
-        sinY: Float,
-        isBackView: Boolean,
-        paint: Paint
-    ) {
-        val dir = if (isRightArm) 1f else -1f
-        val armAngle = when {
-            isRightArm && pose.visitAmount > 0.1f -> -108f + sin(pose.particleProgress * 22f) * 24f * pose.visitAmount
-            isRightArm && pose.waveStrength > 0.02f -> -132f * pose.waveStrength + sin(pose.wavePhase) * 26f * pose.waveStrength
-            isRightArm && pose.kissAmount > 0.05f -> -96f * pose.kissAmount
-            pose.hugAmount > 0.05f -> dir * (-46f + 22f * sin(pose.particleProgress * PI).toFloat())
-            pose.angryAmount > 0.05f -> dir * (-40f - sin(pose.walkCycle * 3f) * 18f * pose.angryAmount)
-            else -> (if (isBackView) -dir * 20f else dir * 20f) + sin(pose.walkCycle) * 19f * dir
-        }
-
-        val sleeveColor = if (isFar) outfit.darkHex else outfit.hex
-        val handColor = if (isFar) skin.darkHex else skin.midHex
-        val sw = unit * 0.125f
-        val armLen = unit * 0.35f
-
+        // Everything on the cloth ends where the cloth ends
         canvas.save()
-        canvas.translate(cx, cy)
-        canvas.rotate(armAngle - sinY * 6f)
+        canvas.clipPath(p)
+        // Hem
+        p.reset()
+        p.moveTo(-r * 0.98f, bottom - h * 0.09f)
+        p.quadTo(0f, bottom - h * 0.01f, r * 0.98f, bottom - h * 0.09f)
+        canvas.drawPath(p, rig.line(withAlpha(outfitInk, 110), ink))
 
-        // Sleeve tube
-        val sleeveRect = RectF(-sw, -sw * 0.45f, sw, armLen)
-        paint.color = sleeveColor
-        canvas.drawRoundRect(sleeveRect, sw * 0.9f, sw * 0.9f, paint)
-
-        // Ribbed sleeve cuff
-        paint.color = outfit.darkHex
-        canvas.drawRoundRect(RectF(-sw * 1.02f, armLen - sw * 0.65f, sw * 1.02f, armLen), sw * 0.45f, sw * 0.45f, paint)
-
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = inkWidth * 0.90f
-        paint.color = outfitInk
-        canvas.drawRoundRect(sleeveRect, sw * 0.9f, sw * 0.9f, paint)
-        paint.style = Paint.Style.FILL
-
-        // Soft rounded chibi hand
-        val handR = unit * 0.10f
-        val handCy = armLen + handR * 0.25f
-        paint.color = handColor
-        canvas.drawCircle(0f, handCy, handR, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = inkWidth * 0.85f
-        paint.color = skinInk
-        canvas.drawCircle(0f, handCy, handR, paint)
-        paint.style = Paint.Style.FILL
-
+        // What is on the chest turns away with it.
+        val z = rig.cosY
+        if (z > 0.05f) {
+            val alpha = smooth((z - 0.05f) / 0.25f)
+            val x = rig.sinY * r * 0.92f
+            if (isGirl) necklace(x, r * 0.46f * z, top, h, alpha) else shirtPrint(x, r * 0.30f * z, top, h, alpha)
+        }
         canvas.restore()
     }
 
-    // -------------------------------------------------------------------------
-    // EXPRESSIVE FACE
-    // -------------------------------------------------------------------------
+    private fun necklace(x: Float, w: Float, top: Float, h: Float, alpha: Float) {
+        val a = (alpha * 255).toInt()
+        // V-neck with skin in it
+        val p = rig.path
+        p.reset()
+        p.moveTo(x - w * 1.25f, top - h * 0.04f)
+        p.lineTo(x, top + h * 0.56f)
+        p.lineTo(x + w * 1.25f, top - h * 0.04f)
+        canvas.drawPath(p, rig.line(withAlpha(outfit.darkHex, a), u * 0.075f))
+        canvas.drawPath(p, rig.line(withAlpha(outfit.lightHex, a), u * 0.050f))
+        canvas.drawPath(p, rig.fill(withAlpha(skin.midHex, a)))
+        canvas.drawPath(p, rig.line(withAlpha(outfitInk, (alpha * 150).toInt()), ink * 0.9f))
+        p.reset()
+        p.moveTo(x - w * 0.85f, top + h * 0.04f)
+        p.quadTo(x, top + h * 0.54f, x + w * 0.85f, top + h * 0.04f)
+        canvas.drawPath(p, rig.line(withAlpha(GOLD, a), u * 0.024f))
+        canvas.drawCircle(x, top + h * 0.32f, u * 0.028f, rig.fill(withAlpha(GOLD, a)))
+    }
 
-    private fun drawChibiEye(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        unit: Float,
-        fw: Float,
-        alpha: Float,
-        isGirl: Boolean,
-        isLeft: Boolean,
-        browColor: Int,
-        pose: PetPoseState,
-        paint: Paint
-    ) {
-        val eyeInk = withAlpha(EYE_DARK, (alpha * 255).toInt())
-        val isWinking = pose.kissAmount > 0.35f && !isLeft
+    private fun shirtPrint(x: Float, w: Float, top: Float, h: Float, alpha: Float) {
+        val a = (alpha * 255).toInt()
+        val y = top + h * 0.42f
+        canvas.drawRect(x - w, y, x + w, y + h * 0.36f, rig.fill(withAlpha(0xFF6DB7B4.toInt(), a)))
+        canvas.drawRect(x - w, y, x + w, y + h * 0.36f, rig.line(withAlpha(0xFF2F5F85.toInt(), a), u * 0.022f))
+        rig.oval(x - w * 0.25f, y + h * 0.13f, w * 0.34f, h * 0.075f, rig.fill(withAlpha(0xFFD8323C.toInt(), a)))
+    }
 
-        if (isWinking || pose.blinkAmount > 0.6f) {
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = max(1.8f, unit * 0.056f)
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.color = eyeInk
-            val rx = unit * 0.105f * fw
-            canvas.drawArc(RectF(cx - rx, cy - unit * 0.03f, cx + rx, cy + unit * 0.07f), 200f, 140f, false, paint)
-            paint.style = Paint.Style.FILL
+    /** Bare arms: the girl's top has no sleeves, the boy's T-shirt has short ones. */
+    private fun arm(isRight: Boolean, dir: CharacterRig.ArmDirection) {
+        val side = if (isRight) 1f else -1f
+        val far = -side * rig.sinY < -0.35f
+        val x0 = side * rig.cosY * bodyRx * 0.80f
+        val y0 = shoulderY + u * 0.13f
+        val hand = u * 0.40f
+        val hx = x0 + dir.x * hand
+        val hy = y0 + dir.y * hand
+        val tone = blend(skin.midHex, skin.darkHex, if (far) 0.5f else 0.08f)
+        canvas.drawCircle(hx, hy, u * 0.088f, rig.line(skinInk, ink * 2f))
+        rig.limb(x0, y0, hx, hy, u * (if (isGirl) 0.135f else 0.150f), tone, skinInk, ink)
+        canvas.drawCircle(hx, hy, u * 0.088f, rig.fill(tone))
+        if (isGirl) return
+        val sleeve = u * 0.13f
+        val cloth = blend(outfit.hex, outfit.darkHex, if (far) 0.6f else 0.12f)
+        rig.limb(x0, y0, x0 + dir.x * sleeve, y0 + dir.y * sleeve, u * 0.215f, cloth, outfitInk, ink)
+    }
+
+    // --- head ------------------------------------------------------------------
+
+    private fun head() {
+        // Neck
+        canvas.drawLine(0f, headCy + ry * 0.8f, 0f, shoulderY + u * 0.02f, rig.line(skin.darkHex, b * 0.24f))
+
+        val earZ = rig.sinY // depth of the left ear
+        if (shape.ears) {
+            if (earZ < 0f) ear(-1f)
+            if (earZ > 0f) ear(1f)
+        }
+
+        // Skull in skin color: what shows below the hairline at the back
+        val skinFill = RadialGradient(-rx * 0.25f, headCy - ry * 0.22f, rx * 1.55f, intArrayOf(skin.lightHex, skin.midHex, skin.darkHex), floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP)
+        // Nose: only its tip beyond the cheek is ever seen, so it grows out of the profile smoothly
+        nose(rig.line(skinInk, ink * 2f))
+        nose(rig.fill(skinFill))
+        val p = headPath()
+        canvas.drawPath(p, rig.line(skinInk, ink * 2f))
+        canvas.drawPath(p, rig.fill(skinFill))
+
+        hairBall()
+        skinWindow(skinFill)
+        if (cos(rig.faceYaw) > 0f) nose(rig.fill(skinFill))
+        if (shape.ears) {
+            if (earZ >= 0f) ear(-1f)
+            if (earZ <= 0f) ear(1f)
+        }
+        face()
+    }
+
+    private fun nose(p: Paint) = rig.oval(sin(rig.faceYaw) * rx * 0.975f, headCy + ry * 0.33f, b * 0.052f, b * 0.040f, p)
+
+    private fun headPath(): Path {
+        val p = rig.path
+        p.reset()
+        for (i in 0..STEPS) headPoint(p, i, 1f)
+        for (i in STEPS downTo 0) headPoint(p, i, -1f)
+        p.close()
+        return p
+    }
+
+    private fun headPoint(p: Path, i: Int, side: Float) {
+        val t = -cos(i / STEPS.toFloat() * PI.toFloat())
+        val x = side * rx * headWidth(t)
+        if (p.isEmpty) p.moveTo(x, headCy + t * ry) else p.lineTo(x, headCy + t * ry)
+    }
+
+    private fun ear(side: Float) {
+        val angle = rig.faceYaw + side * 94f * RAD
+        val z = cos(angle)
+        val x = sin(angle) * rx * 1.02f
+        val w = b * (0.082f + 0.020f * z)
+        val y = headCy + ry * 0.20f
+        if (z < -0.75f) return
+        rig.oval(x, y, w, b * 0.115f, rig.line(skinInk, ink * 2f))
+        rig.oval(x, y, w, b * 0.115f, rig.fill(skin.midHex))
+        rig.oval(x, y + b * 0.01f, w * 0.52f, b * 0.062f, rig.fill(withAlpha(skin.darkHex, 220)))
+        if (isGirl) canvas.drawCircle(x, y + b * 0.135f, b * 0.026f, rig.fill(GOLD))
+    }
+
+    /** How far the hair stands off the head at height [t] on one side of the screen. */
+    private fun hairRadius(side: Float, t: Float): Float {
+        val turn = side * rig.faceYaw
+        // Where the face reaches the outline there is no hair in front of the cheek.
+        val faceAtEdge = smooth((turn + shape.side - 72f * RAD) / (18f * RAD)) * smooth((HALF_PI + shape.side - turn) / (18f * RAD))
+        return 1.09f + 0.05f * max(0f, -turn / HALF_PI).coerceAtMost(1f) * rig.cosY.coerceAtLeast(0f).let { 1f - it } -
+            0.15f * faceAtEdge * smooth((t + 0.62f) / 0.34f)
+    }
+
+    private fun hairBall() {
+        val p = rig.path
+        p.reset()
+        val nape = shape.nape
+        for (side in intArrayOf(1, -1)) {
+            for (k in 0..STEPS) {
+                val i = if (side == 1) k else STEPS - k
+                val t = -1f + (nape + 1f) * (1f - cos(i / STEPS.toFloat() * HALF_PI))
+                val x = side * rx * headWidth(t) * hairRadius(side.toFloat(), t)
+                val y = headCy + ry * (if (t < 0f) t * 1.13f else t)
+                if (p.isEmpty) p.moveTo(x, y) else p.lineTo(x, y)
+            }
+            if (side == 1) {
+                val w = rx * headWidth(nape)
+                p.quadTo(0f, headCy + ry * (nape + 0.34f), -w * hairRadius(-1f, nape), headCy + ry * nape)
+            }
+        }
+        p.close()
+
+        val outline = rig.line(hairInk, ink * 2f)
+        canvas.drawPath(p, outline)
+        val extras = rig.edge
+        extras.reset()
+        when (style.hairStyle) {
+            HairStyle.SPIKY -> tufts(extras, SPIKES, 0.30f, 0f)
+            HairStyle.MESSY -> tufts(extras, TUFTS, 0.42f, 0.16f)
+            HairStyle.SWEPT -> tufts(extras, WAVES, 0.46f, 0.06f)
+            HairStyle.CURLY -> curls(extras)
+            else -> Unit
+        }
+        // Outline everything first, then fill everything: the pieces melt into one silhouette.
+        if (!extras.isEmpty) canvas.drawPath(extras, outline)
+        val fill = rig.fill(hairFill)
+        canvas.drawPath(p, fill)
+        if (!extras.isEmpty) canvas.drawPath(extras, fill)
+
+        if (style.hairStyle == HairStyle.CURLY) curlLines() else strands()
+        shine()
+    }
+
+    private fun tufts(p: Path, spots: FloatArray, halfBase: Float, droop: Float) {
+        for (i in spots.indices step 3) {
+            val az = spots[i] * RAD + rig.faceYaw
+            val el = spots[i + 1] * RAD
+            val dx = cos(el) * sin(az)
+            val dy = -sin(el)
+            val len = sqrt(dx * dx + dy * dy)
+            // Straight at the viewer (hidden in the ball) or on the forehead: nothing to see
+            if (len < 0.5f) continue
+            val nx = -dy / len * halfBase
+            val ny = dx / len * halfBase
+            val tip = spots[i + 2]
+            val tipX = dx * tip * rx
+            val tipY = headCy + (dy * tip + droop) * ry
+            p.moveTo((dx * 0.8f + nx) * rx, headCy + (dy * 0.8f + ny) * ry)
+            p.quadTo((dx * 1.08f + nx * 0.6f) * rx, headCy + (dy * 1.08f + ny * 0.6f) * ry, tipX, tipY)
+            p.quadTo((dx * 1.08f - nx * 0.6f) * rx, headCy + (dy * 1.08f - ny * 0.6f) * ry, (dx * 0.8f - nx) * rx, headCy + (dy * 0.8f - ny) * ry)
+            p.close()
+        }
+    }
+
+    private fun curls(p: Path) {
+        for (i in CURLS.indices step 2) {
+            val az = CURLS[i] * RAD + rig.faceYaw
+            val el = CURLS[i + 1] * RAD
+            p.addCircle(cos(el) * sin(az) * rx * 0.98f, headCy - sin(el) * ry * 1.02f, rx * 0.33f, Path.Direction.CW)
+        }
+    }
+
+    private fun curlLines() {
+        val brush = rig.line(withAlpha(hair.shadowHex, 170), ink * 1.4f)
+        for (i in CURLS.indices step 2) {
+            val az = CURLS[i] * RAD + rig.faceYaw
+            val el = CURLS[i + 1] * RAD
+            if (cos(el) * cos(az) < 0.25f) continue
+            val x = cos(el) * sin(az) * rx * 0.98f
+            val y = headCy - sin(el) * ry * 1.02f
+            val r = rx * 0.15f
+            canvas.drawArc(x - r, y - r, x + r, y + r, 20f + i * 37f, 230f, false, brush)
+        }
+    }
+
+    /** Fine lines from the crown down; fixed to the head, so they show that it turns. */
+    private fun strands() {
+        val p = rig.edge
+        p.reset()
+        for (k in 0 until 12) {
+            val az = (k * 30f + 15f) * RAD
+            val angle = rig.faceYaw + az
+            if (cos(angle) < 0.12f) continue
+            val across = (if (az > PI) az - TURN else az) / shape.side
+            val end = if (abs(across) < 1f) fringeAt(across) - 0.06f else shape.nape - 0.04f
+            for (j in 0..5) {
+                val t = -0.86f + (end + 0.86f) * j / 5f
+                val x = rx * 1.04f * headWidth(t) * sin(angle)
+                val y = headCy + ry * t * (if (t < 0f) 1.10f else 1f)
+                if (j == 0) p.moveTo(x, y) else p.lineTo(x, y)
+            }
+        }
+        canvas.drawPath(p, rig.line(withAlpha(hair.shadowHex, 105), ink * 0.9f))
+    }
+
+    private fun shine() {
+        val p = rig.edge
+        p.reset()
+        p.addArc(-rx * 0.78f, headCy - ry * 0.92f, rx * 0.78f, headCy + ry * 0.30f, 218f, 40f)
+        p.addArc(-rx * 0.78f, headCy - ry * 0.92f, rx * 0.78f, headCy + ry * 0.30f, 268f, 14f)
+        canvas.drawPath(p, rig.line(withAlpha(blend(hair.highlightHex, Color.WHITE, 0.35f), 120), b * 0.045f))
+    }
+
+    private fun fringeAt(across: Float): Float {
+        val f = shape.fringe
+        for (i in 0 until f.size - 2 step 2) {
+            if (across <= f[i + 2]) {
+                val k = ((across - f[i]) / (f[i + 2] - f[i])).coerceIn(0f, 1f)
+                return f[i + 1] + (f[i + 3] - f[i + 1]) * (if (shape.softFringe) smooth(k) else k)
+            }
+        }
+        return f[f.size - 1]
+    }
+
+    /** The visible part of the face, cut out of the hair ball. */
+    private fun skinWindow(skinFill: Shader) {
+        val yaw = rig.faceYaw
+        if (abs(yaw) >= FACE_GONE) return // only a hair-thin edge of the cheek would be left
+        val p = rig.path
+        val hairEdge = rig.edge
+        p.reset()
+        hairEdge.reset()
+        var lastX = 0f
+        var lastY = 0f
+        var lastClamped = true
+
+        fun point(az: Float, t: Float, drawEdge: Boolean) {
+            val raw = yaw + az
+            val clamped = abs(raw) >= HALF_PI
+            val x = rx * headWidth(t) * sin(raw.coerceIn(-HALF_PI, HALF_PI))
+            val y = headCy + ry * t
+            if (p.isEmpty) p.moveTo(x, y) else {
+                p.lineTo(x, y)
+                if (drawEdge && !(clamped && lastClamped)) {
+                    hairEdge.moveTo(lastX, lastY)
+                    hairEdge.lineTo(x, y)
+                }
+            }
+            lastX = x
+            lastY = y
+            lastClamped = clamped
+        }
+
+        fun sideAt(t: Float) = shape.side + (SIDE_BOTTOM - shape.side) * smooth((t - 0.05f) / 0.45f)
+
+        val f = shape.fringe
+        for (i in 0 until f.size - 2 step 2) {
+            for (k in 0 until 6) {
+                val across = f[i] + (f[i + 2] - f[i]) * k / 6f
+                point(across * shape.side, fringeAt(across), true)
+            }
+        }
+        val start = f[f.size - 1]
+        for (k in 0..SIDE_STEPS) {
+            val t = start + (1f - start) * k / SIDE_STEPS
+            point(sideAt(t), t, t < shape.nape)
+        }
+        for (k in SIDE_STEPS downTo 0) {
+            val t = start + (1f - start) * k / SIDE_STEPS
+            point(-sideAt(t), t, t < shape.nape)
+        }
+        p.close()
+        canvas.drawPath(p, rig.fill(skinFill))
+
+        // Soft shadow of the fringe, then its crisp edge
+        canvas.save()
+        canvas.translate(0f, b * 0.030f)
+        canvas.drawPath(hairEdge, rig.line(withAlpha(skin.darkHex, 120), b * 0.055f))
+        canvas.restore()
+        canvas.drawPath(hairEdge, rig.line(hairInk, ink * 1.5f))
+
+        // Restore the outline of the cheek and chin where the skin meets the background.
+        val outline = rig.edge
+        outline.reset()
+        for (side in intArrayOf(-1, 1)) {
+            val reach = side * yaw
+            val faceAtEdge = reach + shape.side >= HALF_PI && reach - shape.side < HALF_PI
+            if (!faceAtEdge) continue
+            val from = fringeAt(((HALF_PI - reach) / shape.side * side).coerceIn(-1f, 1f))
+            for (k in 0..SIDE_STEPS) {
+                val t = from + (1f - from) * sin(k / SIDE_STEPS.toFloat() * HALF_PI)
+                val x = side * rx * headWidth(t)
+                if (k == 0) outline.moveTo(x, headCy + ry * t) else outline.lineTo(x, headCy + ry * t)
+            }
+        }
+        canvas.drawPath(outline, rig.line(withAlpha(skinInk, (smooth((FACE_GONE - abs(yaw)) / (24f * RAD)) * 255).toInt()), ink * 1.6f))
+    }
+
+    private fun face() {
+        val faceY = headCy + ry * 0.16f + pose.lookY * b * 0.04f
+        val blush = if (pose.angryAmount > 0.3f) 0xFFFF5252.toInt() else 0xFFFF8DA1.toInt()
+        val look = CharacterRig.EyeLook(
+            color = 0xFF2A1816.toInt(), iris = 0xFF85503A.toInt(), rx = 0.098f, ry = if (isGirl) 0.130f else 0.116f,
+            lashes = isGirl, brow = blend(hair.shadowHex, INK, 0.35f), browWidth = if (isGirl) 0.044f else 0.058f
+        )
+        if (!isGirl) {
+            canvas.save()
+            canvas.clipPath(headPath())
+            rig.onFace(0f, headCy + ry * 0.80f, rx * 0.80f) { stubble(it) }
+            canvas.restore()
+        }
+        for (side in intArrayOf(-1, 1)) {
+            rig.onFace(side * 0.60f, faceY + b * 0.155f, rx * 0.95f) { rig.cheek(b, blush, it) }
+            rig.onFace(side * 0.40f, faceY, rx * 0.97f) { rig.eye(b, side < 0, look, it) }
+        }
+        rig.onFace(0f, faceY + b * 0.095f, rx * 0.98f) {
+            rig.oval(0f, 0f, b * 0.022f, b * 0.016f, rig.fill(withAlpha(skinInk, (it * 150).toInt())))
+        }
+        rig.onFace(0f, faceY + b * 0.185f, rx * 0.93f) { rig.mouth(b, 0xFF542B27.toInt(), it, catMouth = false) }
+    }
+
+    private fun stubble(alpha: Float) {
+        val r = rx * 0.46f
+        canvas.save()
+        canvas.scale(1f, ry * 0.21f / r)
+        val tone = hair.shadowHex
+        canvas.drawCircle(0f, 0f, r, rig.fill(RadialGradient(0f, 0f, r, intArrayOf(withAlpha(tone, (alpha * 52).toInt()), withAlpha(tone, (alpha * 40).toInt()), withAlpha(tone, 0)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)))
+        canvas.restore()
+    }
+
+    // --- long hair ---------------------------------------------------------------
+
+    private fun curtainBottom() = when (style.hairStyle) {
+        HairStyle.LONG -> shoulderY + (hipY - shoulderY) * 0.78f
+        HairStyle.WAVY -> shoulderY + (hipY - shoulderY) * 0.50f
+        else -> headCy + ry * 1.10f
+    }
+
+    /** Distance of the hair from the axis of the head; k = 0 at the temples, 1 at the tips. */
+    private fun curtainRadius(k: Float) = rx * when (style.hairStyle) {
+        HairStyle.WAVY -> 1.09f + 0.10f * k + 0.045f * sin(k * 9f)
+        HairStyle.LONG -> 1.07f + 0.05f * sin(k * 7f) - 0.05f * k
+        else -> 1.09f + 0.12f * sin(k * 2.6f) - 0.05f * k
+    }
+
+    private fun backCurtain() {
+        var lo = 2f
+        var hi = -2f
+        for (i in 0..36) {
+            val angle = rig.faceYaw + shape.curtainFrom + (TURN - 2f * shape.curtainFrom) * i / 36f
+            if (cos(angle) <= 0.02f) {
+                lo = min(lo, sin(angle))
+                hi = max(hi, sin(angle))
+            }
+        }
+        if (hi - lo < 0.05f) return
+        curtainStrip(lo, hi, shade = true)
+    }
+
+    private fun frontCurtain() {
+        val from = rig.faceYaw - shape.curtainFrom
+        val to = rig.faceYaw + shape.curtainFrom
+        if (from > -HALF_PI) curtainStrip(-1f, sin(min(from, HALF_PI)), shade = false)
+        if (to < HALF_PI) curtainStrip(sin(max(to, -HALF_PI)), 1f, shade = false)
+    }
+
+    /** A sheet of hair between two positions across the head (-1..1). */
+    private fun curtainStrip(lo: Float, hi: Float, shade: Boolean) {
+        val top = headCy - ry * 0.05f
+        val bottom = curtainBottom()
+        val p = rig.path
+        p.reset()
+        for (i in 0..10) {
+            val k = i / 10f
+            val x = lo * curtainRadius(k)
+            if (i == 0) p.moveTo(x, top) else p.lineTo(x, top + (bottom - top) * k)
+        }
+        val waves = max(1, ((hi - lo) * 2.6f).toInt())
+        val r = curtainRadius(1f)
+        for (i in 0 until waves) {
+            val a = lo + (hi - lo) * i / waves
+            val c = lo + (hi - lo) * (i + 1) / waves
+            val dip = ry * (if (style.hairStyle == HairStyle.LONG) 0.15f else 0.16f)
+            p.quadTo((a + c) * 0.5f * r, bottom + dip * 1.6f, c * r, bottom + (if (i == waves - 1) 0f else dip * 0.2f))
+        }
+        for (i in 10 downTo 0) {
+            val k = i / 10f
+            p.lineTo(hi * curtainRadius(k), top + (bottom - top) * k)
+        }
+        // Not closed: the upper end melts into the hair ball without a line across it.
+        canvas.drawPath(p, rig.line(hairInk, ink * 2f))
+        canvas.drawPath(p, rig.fill(hairFill))
+        if (shade) {
+            canvas.drawPath(p, rig.fill(withAlpha(hair.shadowHex, 150)))
             return
         }
-
-        val rX = unit * 0.098f * fw
-        val rY = unit * 0.118f * (1f - pose.blinkAmount * 0.85f)
-        paint.color = eyeInk
-        canvas.drawOval(RectF(cx - rX, cy - rY, cx + rX, cy + rY), paint)
-
-        // Warm amber-brown lower iris glow (gives cute anime depth!)
-        paint.color = withAlpha(Color.parseColor("#6B3A2A"), (alpha * 180).toInt())
-        canvas.drawOval(RectF(cx - rX * 0.72f, cy + rY * 0.08f, cx + rX * 0.72f, cy + rY * 0.82f), paint)
-
-        // Glossy double catchlights
-        paint.color = withAlpha(Color.WHITE, (alpha * 255).toInt())
-        canvas.drawCircle(cx - rX * 0.28f + pose.lookX * unit * 0.02f, cy - rY * 0.30f, max(1.4f, rX * 0.37f), paint)
-        canvas.drawCircle(cx + rX * 0.26f, cy + rY * 0.28f, max(0.9f, rX * 0.16f), paint)
-
-        // Crisp upper lid + adorable double eyelash flick for Girl!
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = max(1.6f, unit * 0.044f)
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.color = eyeInk
-        canvas.drawArc(RectF(cx - rX * 1.12f, cy - rY * 1.04f, cx + rX * 1.12f, cy + rY * 0.65f), 205f, 130f, false, paint)
-        if (isGirl) {
-            val dir = if (isLeft) -1f else 1f
-            canvas.drawLine(cx + dir * rX * 0.78f, cy - rY * 0.56f, cx + dir * rX * 1.48f, cy - rY * 0.88f, paint)
-            canvas.drawLine(cx + dir * rX * 0.88f, cy - rY * 0.22f, cx + dir * rX * 1.38f, cy - rY * 0.42f, paint)
-        }
-
-        // Soft matching eyebrows
-        paint.strokeWidth = max(1.6f, unit * 0.044f)
-        paint.color = withAlpha(browColor, (alpha * 230).toInt())
-        val dir = if (isLeft) 1f else -1f
-        if (pose.angryAmount > 0.1f) {
-            canvas.drawLine(cx - dir * unit * 0.11f * fw, cy - unit * 0.22f, cx + dir * unit * 0.10f * fw, cy - unit * 0.13f, paint)
-        } else {
-            canvas.drawArc(
-                RectF(cx - unit * 0.095f * fw, cy - unit * 0.21f, cx + unit * 0.095f * fw, cy - unit * 0.13f),
-                200f,
-                140f,
-                false,
-                paint
-            )
-        }
-        paint.style = Paint.Style.FILL
-    }
-
-    private fun drawChibiMouth(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        unit: Float,
-        fw: Float,
-        alpha: Float,
-        pose: PetPoseState,
-        paint: Paint
-    ) {
-        when {
-            pose.kissAmount > 0.2f -> {
-                val s = 0.76f + pose.kissAmount * 0.44f
-                paint.color = withAlpha(Color.parseColor("#FF477E"), (alpha * 255).toInt())
-                canvas.drawOval(RectF(cx - unit * 0.072f * s * fw, cy - unit * 0.055f * s, cx + unit * 0.072f * s * fw, cy + unit * 0.065f * s), paint)
-            }
-            pose.angryAmount > 0.2f -> {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = max(1.6f, unit * 0.045f)
-                paint.strokeCap = Paint.Cap.ROUND
-                paint.color = withAlpha(INK_COLOR, (alpha * 255).toInt())
-                canvas.drawArc(RectF(cx - unit * 0.10f * fw, cy - unit * 0.01f, cx + unit * 0.10f * fw, cy + unit * 0.10f), 200f, 140f, false, paint)
-                paint.style = Paint.Style.FILL
-            }
-            pose.visitAmount > 0.2f -> {
-                paint.color = withAlpha(Color.parseColor("#D95367"), (alpha * 255).toInt())
-                canvas.drawOval(RectF(cx - unit * 0.065f * fw, cy - unit * 0.048f, cx + unit * 0.065f * fw, cy + unit * 0.075f), paint)
-            }
-            else -> {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = max(1.6f, unit * 0.044f)
-                paint.strokeCap = Paint.Cap.ROUND
-                paint.color = withAlpha(Color.parseColor("#542B27"), (alpha * 255).toInt())
-                canvas.drawArc(RectF(cx - unit * 0.095f * fw, cy - unit * 0.05f, cx + unit * 0.095f * fw, cy + unit * 0.06f), 20f, 140f, false, paint)
-                paint.style = Paint.Style.FILL
+        val lines = rig.edge
+        lines.reset()
+        for (n in 0 until 12) {
+            val angle = rig.faceYaw + (n * 30f + 15f) * RAD
+            val s = sin(angle)
+            if (cos(angle) < 0.1f || s < lo + 0.06f || s > hi - 0.06f) continue
+            for (i in 0..8) {
+                val k = i / 8f * 0.94f
+                val x = s * curtainRadius(k)
+                if (i == 0) lines.moveTo(x, top) else lines.lineTo(x, top + (bottom - top) * k)
             }
         }
+        canvas.drawPath(lines, rig.line(withAlpha(hair.shadowHex, 120), ink))
     }
 
-    // -------------------------------------------------------------------------
-    // PARTICLES & FX
-    // -------------------------------------------------------------------------
-
-    private fun drawHumanAura(canvas: Canvas, cx: Float, cy: Float, unit: Float, pose: PetPoseState, paint: Paint) {
-        val p = pose.particleProgress
-        if (pose.hugAmount > 0.1f && p > 0f) {
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = max(2.5f, unit * 0.07f * (1f - p))
-            paint.color = withAlpha(Color.parseColor("#FF8552"), ((1f - p) * 145).toInt())
-            canvas.drawCircle(cx, cy, unit * (0.9f + p * 0.9f), paint)
-            paint.style = Paint.Style.FILL
-        }
+    /** High ponytail, tied at the back of the crown. */
+    private fun ponytail() {
+        val back = -rig.sinY
+        val tieX = back * rx * 0.74f
+        val tieY = headCy - ry * 0.86f
+        val sway = sin(pose.tailWag) * rx * 0.05f + sin(pose.walkCycle) * rx * 0.06f
+        val endX = back * rx * 1.42f + sway
+        val endY = headCy + ry * 0.95f
+        val w = rx * 0.40f
+        val p = rig.path
+        p.reset()
+        p.moveTo(tieX - w * 0.35f, tieY)
+        p.cubicTo(tieX - w * 0.9f + back * rx * 0.30f, tieY - ry * 0.62f, endX - w * 1.35f, headCy - ry * 0.30f, endX - w * 0.15f, endY)
+        p.cubicTo(endX + w * 1.35f, headCy + ry * 0.30f, tieX + w * 1.5f + back * rx * 0.62f, tieY - ry * 0.75f, tieX + w * 0.35f, tieY)
+        p.close()
+        canvas.drawPath(p, rig.line(hairInk, ink * 2f))
+        canvas.drawPath(p, rig.fill(hairFill))
+        val s = rig.edge
+        s.reset()
+        s.moveTo(tieX + back * rx * 0.1f, tieY - ry * 0.10f)
+        s.quadTo(endX + w * 0.35f, headCy - ry * 0.35f, endX + w * 0.05f, endY - ry * 0.25f)
+        canvas.drawPath(s, rig.line(withAlpha(hair.shadowHex, 140), ink))
+        rig.oval(tieX, tieY, rx * 0.19f, ry * 0.13f, rig.line(INK, ink * 2f))
+        rig.oval(tieX, tieY, rx * 0.19f, ry * 0.13f, rig.fill(SCRUNCHIE))
     }
 
-    private fun drawHumanParticles(
-        canvas: Canvas,
-        cx: Float,
-        lipX: Float,
-        lipY: Float,
-        knockX: Float,
-        knockY: Float,
-        headCy: Float,
-        unit: Float,
-        pose: PetPoseState,
-        paint: Paint
-    ) {
-        val p = pose.particleProgress.coerceIn(0f, 1f)
-        val fade = (1f - p).coerceIn(0f, 1f)
-
-        // Door-Knock ripple rings ("tak-tak-tak" visual!)
-        if (pose.visitAmount > 0.1f) {
-            val kp = (p * 3f) % 1f
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = max(2.5f, unit * 0.07f * (1f - kp))
-            paint.color = withAlpha(Color.parseColor("#2EC4B6"), ((1f - kp) * 240).toInt())
-            canvas.drawCircle(knockX, knockY, unit * (0.14f + kp * 0.58f), paint)
-            paint.color = withAlpha(Color.WHITE, ((1f - kp) * 210).toInt())
-            canvas.drawCircle(knockX, knockY, unit * (0.08f + kp * 0.36f), paint)
-            paint.style = Paint.Style.FILL
-        }
-
-        // Flying Pücük hearts from lips!
-        if (pose.kissAmount > 0.08f) {
-            val kp = if (p > 0.01f) p else 0.35f
-            for (i in 0 until 6) {
-                val localP = (kp + i * 0.14f) % 1f
-                val hx = lipX + sin(i * 1.4f + localP * 4f) * unit * (0.25f + localP * 0.52f) + localP * unit * 0.42f
-                val hy = lipY - localP * unit * 1.0f
-                val hSize = unit * (0.14f + (1f - localP) * 0.12f)
-                paint.color = withAlpha(if (i % 2 == 0) Color.parseColor("#FF477E") else Color.parseColor("#FF85A1"), ((1f - localP) * 245).toInt())
-                drawHeart(canvas, hx, hy, hSize, paint)
-            }
-        }
-
-        // Angry steam puffs
-        if (pose.angryAmount > 0.1f) {
-            val sp = if (p > 0.01f) p else 0.4f
-            for (i in 0 until 4) {
-                val side = if (i % 2 == 0) -1f else 1f
-                val lp = (sp + i * 0.22f) % 1f
-                paint.color = withAlpha(Color.WHITE, ((1f - lp) * 220).toInt())
-                canvas.drawCircle(cx + side * unit * (0.58f + lp * 0.35f), headCy - unit * (0.1f + lp * 0.65f), unit * (0.1f + lp * 0.1f), paint)
-            }
-        }
-
-        // Wave confetti dots
-        if (pose.waveStrength > 0.15f && p > 0f && p < 1f) {
-            val colors = intArrayOf(Color.parseColor("#FFB703"), Color.parseColor("#FF5C8A"), Color.parseColor("#2EC4B6"), Color.parseColor("#8B5CF6"))
-            for (i in 0 until 8) {
-                val a = (i / 8f) * 2f * PI.toFloat()
-                val dist = unit * (0.76f + p * 0.85f)
-                paint.color = withAlpha(colors[i % colors.size], (fade * 235).toInt())
-                canvas.drawCircle(cx + cos(a) * dist, headCy + sin(a) * dist * 0.7f, unit * 0.068f, paint)
-            }
-        }
-
-        // Sparkle stars
-        if (pose.sparkleAmount > 0.1f) {
-            val sp = if (p > 0.01f) p else 0.35f
-            for (i in 0 until 6) {
-                val a = (i / 6f) * 2f * PI.toFloat() + sp * 3.5f
-                val dist = unit * (0.78f + sin(sp * PI).toFloat() * 0.35f)
-                paint.color = withAlpha(if (i % 2 == 0) Color.parseColor("#FFD166") else Color.parseColor("#A78BFA"), (max(0.25f, fade) * 245).toInt())
-                drawStar(canvas, cx + cos(a) * dist, headCy + sin(a) * dist * 0.72f, unit * 0.13f, paint)
-            }
-        }
-    }
-
-    private fun drawHeart(canvas: Canvas, cx: Float, cy: Float, size: Float, paint: Paint) {
-        val path = Path().apply {
-            moveTo(cx, cy + size * 0.62f)
-            cubicTo(cx - size * 1.15f, cy - size * 0.1f, cx - size * 0.8f, cy - size * 0.9f, cx, cy - size * 0.32f)
-            cubicTo(cx + size * 0.8f, cy - size * 0.9f, cx + size * 1.15f, cy - size * 0.1f, cx, cy + size * 0.62f)
-            close()
-        }
-        canvas.drawPath(path, paint)
-    }
-
-    private fun drawStar(canvas: Canvas, cx: Float, cy: Float, radius: Float, paint: Paint) {
-        val inner = radius * 0.34f
-        val path = Path().apply {
-            moveTo(cx, cy - radius)
-            lineTo(cx + inner, cy - inner)
-            lineTo(cx + radius, cy)
-            lineTo(cx + inner, cy + inner)
-            lineTo(cx, cy + radius)
-            lineTo(cx - inner, cy + inner)
-            lineTo(cx - radius, cy)
-            lineTo(cx - inner, cy - inner)
-            close()
-        }
-        canvas.drawPath(path, paint)
-    }
-
-    // -------------------------------------------------------------------------
-    // HELPERS
-    // -------------------------------------------------------------------------
-
-    private fun strokePath(canvas: Canvas, path: Path, color: Int, width: Float, paint: Paint) {
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = width
-        paint.strokeJoin = Paint.Join.ROUND
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.color = color
-        canvas.drawPath(path, paint)
-        paint.style = Paint.Style.FILL
-    }
-
-    private fun strokeOval(canvas: Canvas, rect: RectF, color: Int, width: Float, paint: Paint) {
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = width
-        paint.color = color
-        canvas.drawOval(rect, paint)
-        paint.style = Paint.Style.FILL
-    }
-
-    private fun withAlpha(color: Int, alpha: Int): Int =
-        Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
-
-    private fun darken(color: Int, factor: Float): Int {
-        val mult = (1f - factor).coerceIn(0f, 1f)
-        return Color.rgb(
-            (Color.red(color) * mult).toInt(),
-            (Color.green(color) * mult).toInt(),
-            (Color.blue(color) * mult).toInt()
-        )
-    }
-
-    private fun blendColor(a: Int, b: Int, ratio: Float): Int {
-        val t = ratio.coerceIn(0f, 1f)
-        val inv = 1f - t
-        return Color.rgb(
-            (Color.red(a) * inv + Color.red(b) * t).toInt(),
-            (Color.green(a) * inv + Color.green(b) * t).toInt(),
-            (Color.blue(a) * inv + Color.blue(b) * t).toInt()
-        )
+    private companion object {
+        const val STEPS = 18
+        const val SIDE_STEPS = 10
+        const val SIDE_BOTTOM = 86f * RAD
+        const val FACE_GONE = 138f * RAD
     }
 }

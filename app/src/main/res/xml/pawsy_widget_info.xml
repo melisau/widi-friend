@@ -3,9 +3,11 @@
     android:initialLayout="@layout/widget_pawsy"
     android:minWidth="260dp"
     android:minHeight="130dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="100dp"
     android:previewImage="@drawable/img_pet_mochi"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="1800000"
+    android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />
