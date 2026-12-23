@@ -44,7 +44,15 @@ data class PetPoseState(
     val prop: HeldProp = HeldProp.NONE,
     val propOnLeft: Boolean = false, // hand that holds the prop, as seen on screen
     val holdAmount: Float = 0f,     // 0..1 holding the prop out in front
-    val sipAmount: Float = 0f       // 0..1 lifting the prop to the mouth
+    val sipAmount: Float = 0f,      // 0..1 lifting the prop to the mouth
+    val seat: Seat = Seat.NONE,     // furniture that is used, see [HomeScene]
+    val seatPull: Float = 0f,       // 0..1 way from walkX to the seat
+    val sitAmount: Float = 0f,      // 0..1 sitting
+    val typeAmount: Float = 0f,     // 0..1 hands on the keyboard
+    val danceAmount: Float = 0f,    // 0..1 arms up in turn, swaying
+    val singAmount: Float = 0f,     // 0..1 mouth open
+    val wipeAmount: Float = 0f,     // 0..1 wiping the inside of the screen with a cloth
+    val busyPhase: Float = 0f       // radians of typing, dancing or wiping
 )
 
 private data class SpeciesPalette(
@@ -157,7 +165,7 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
     fun draw(width: Float, height: Float, transparentMode: Boolean) {
         u = min(width * 0.44f, height * 0.36f).coerceAtLeast(18f)
         ink = max(0.7f, u * 0.020f)
-        val cx = width * 0.5f + pose.walkX.coerceIn(-1f, 1f) * max(0f, width * 0.5f - u * 1.15f)
+        val cx = width * 0.5f + pose.walkX.coerceIn(-1.6f, 1.6f) * max(0f, width * 0.5f - u * 1.15f)
         val groundY = height * (if (transparentMode) 0.88f else 0.86f)
         val feetY = groundY - pose.hopOffset * u * 0.52f
         bodyCy = -u * 0.42f - abs(sin(pose.walkCycle)) * u * 0.06f
@@ -168,13 +176,18 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
 
         canvas.save()
         canvas.translate(cx, feetY)
-        rig.restingTransform(length = -headCy + u * HEAD_RY, unit = u)
+        val length = -headCy + u * HEAD_RY
+        rig.bed(length, u)
+        canvas.save()
+        rig.hideUnderBlanket(length, -bodyCy + u * 0.16f, u)
+        rig.restingTransform(length, u)
+        canvas.translate(0f, -u * RoomPainter.SEAT * pose.sitAmount)
         canvas.rotate(
             when {
                 pose.angryAmount > 0.05f -> sin(pose.walkCycle * 3.5f) * 6f * pose.angryAmount
                 pose.kissAmount > 0.05f -> 7f * pose.kissAmount * (if (rig.sinY >= 0f) 1f else -1f)
                 pose.waveStrength > 0.05f -> -4f * pose.waveStrength
-                else -> sin(pose.walkCycle) * 3.2f
+                else -> sin(pose.walkCycle) * 3.2f + sin(pose.busyPhase) * 7f * pose.danceAmount
             }
         )
         canvas.scale(pose.squashX, pose.squashY)
@@ -218,6 +231,8 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
         if (leftOverFace) arm(false, left)
         if (rightOverFace) arm(true, right)
         canvas.restore()
+        rig.blanket(length, -bodyCy + u * 0.16f, u, pal.bodyMid, line)
+        canvas.restore()
 
         rig.effects(
             cx = cx,
@@ -239,7 +254,7 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
     private fun foot(side: Float, far: Boolean) {
         val step = -sin(pose.walkCycle) * side
         val lift = max(0f, cos(pose.walkCycle) * side) * abs(sin(pose.walkCycle)) * u * 0.10f
-        val x = side * rig.cosY * u * 0.23f + rig.sinY * (u * 0.06f + step * u * 0.20f)
+        val x = side * rig.cosY * u * 0.23f + rig.sinY * (u * 0.06f + step * u * 0.20f + pose.sitAmount * u * 0.20f)
         val mid = if (far) blend(pal.bodyMid, pal.bodyDark, 0.35f) else pal.bodyMid
         rig.ball(x, -u * 0.10f - lift, u * (0.165f + 0.04f * abs(rig.sinY)), u * 0.12f, pal.bodyLight, mid, dark, line, ink)
     }
@@ -253,6 +268,7 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
         val joints = rig.armJoints(isRight, dir, u * 0.25f)
         rig.bentLimb(x, y, joints, u * 0.20f, color, line, ink)
         if (rig.holds(isRight)) rig.heldProp(pose.prop, x + joints.handX * 1.25f, y + joints.handY * 1.25f, u * 0.92f)
+        if (isRight && pose.wipeAmount > 0.3f) rig.cloth(x + joints.handX, y + joints.handY, u)
     }
 
     private fun neck() {

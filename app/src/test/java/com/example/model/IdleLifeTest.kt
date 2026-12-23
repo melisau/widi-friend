@@ -31,6 +31,22 @@ class IdleLifeTest {
     }
 
     @Test
+    fun `working stays at the desk and dancing goes on`() {
+        val random = Random(2)
+        assertEquals(setOf(IdleActivity.WORK_AT_DESK), List(30) { IdleLife.pick(PetMood.WORKING, random, 14, IdleActivity.WORK_AT_DESK) }.toSet())
+        assertEquals(setOf(IdleActivity.DANCE, IdleActivity.SING), List(50) { IdleLife.pick(PetMood.DANCING, random, 14) }.toSet())
+        val pose = IdleLife.pose(IdleActivity.WORK_AT_DESK, 1f, PetPoseState(), 0.3f)
+        assertEquals(Seat.DESK, pose.seat)
+        assertTrue(pose.sitAmount > 0.99f && pose.typeAmount > 0.99f)
+    }
+
+    @Test
+    fun `the server gets only moods it knows`() {
+        val known = setOf("HAPPY", "MOTIVATED", "UNHAPPY", "EXCITED", "NERVOUS", "SAD", "GRUMPY", "LOVED", "SLEEPY", "GREETING")
+        assertTrue(PetMood.entries.all { it.serverName in known })
+    }
+
+    @Test
     fun `the widget keeps an activity until the quarter ends or somebody taps`() {
         val start = 1_000 * IdleLife.SLOT_MS
         val first = IdleLife.current(PetMood.HAPPY, start, 0)

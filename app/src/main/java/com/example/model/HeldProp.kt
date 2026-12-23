@@ -6,7 +6,7 @@ import java.util.Locale
 
 /** What a character can carry in its hand. */
 enum class HeldProp {
-    NONE, WATER, TEA, COFFEE, CHOCOLATE, FLOWERS;
+    NONE, WATER, TEA, COFFEE, CHOCOLATE, FLOWERS, MICROPHONE;
 
     companion object {
         private val WATER_WORDS = Regex("\\bwater\\b|\\bsu(yunu)? iç")
@@ -96,6 +96,15 @@ internal fun CharacterRig.heldProp(prop: HeldProp, x: Float, y: Float, u: Float)
             path.close()
             canvas.drawPath(path, line(outline, ink))
             canvas.drawPath(path, fill(0xFFFFF0D9.toInt()))
+        }
+        HeldProp.MICROPHONE -> {
+            canvas.rotate(-24f)
+            canvas.drawLine(0f, u * 0.13f, 0f, -u * 0.12f, line(outline, u * 0.115f))
+            canvas.drawLine(0f, u * 0.13f, 0f, -u * 0.12f, line(0xFF59617A.toInt(), u * 0.075f))
+            canvas.drawCircle(0f, -u * 0.19f, u * 0.095f, line(outline, ink))
+            canvas.drawCircle(0f, -u * 0.19f, u * 0.095f, fill(0xFFD5DBE6.toInt()))
+            canvas.drawLine(-u * 0.085f, -u * 0.17f, u * 0.085f, -u * 0.17f, line(0xFF8993A8.toInt(), u * 0.026f))
+            canvas.drawCircle(-u * 0.03f, -u * 0.225f, u * 0.024f, fill(Color.WHITE))
         }
         HeldProp.NONE -> Unit
     }

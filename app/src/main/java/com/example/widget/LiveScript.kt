@@ -5,6 +5,7 @@ import com.example.model.IdleLife
 import com.example.model.MoodEffects
 import com.example.model.PetMood
 import com.example.model.PetPoseState
+import com.example.model.Seat
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -22,6 +23,7 @@ internal object LiveScript {
 
     private const val REST_FRAMES = 27
     private const val PHASES = 4
+    private val QUICK = setOf(IdleActivity.DANCE, IdleActivity.SING, IdleActivity.CLEAN_SCREEN)
 
     /** With [stays] the pet was asked to rest, so it keeps its place. */
     fun frames(activity: IdleActivity, mood: PetMood?, compact: Boolean, stays: Boolean = false): List<Frame> {
@@ -30,9 +32,11 @@ internal object LiveScript {
             IdleActivity.LEAN_RIGHT -> 1f
             else -> 0f
         }
-        val rest = rest(activity, mood).map { Frame(it, home) }
-        // Somebody who is tired does not walk around.
-        if (stays || activity.isLying || mood == PetMood.SLEEPY) return rest
+        // A song and a dance take turns
+        val parts = if (mood == PetMood.DANCING) listOf(IdleActivity.DANCE, IdleActivity.SING) else listOf(activity)
+        val rest = parts.flatMap { rest(it, mood) }.map { Frame(it, home) }
+        // Somebody who is tired, busy or sitting does not walk around.
+        if (stays || activity.isLying || activity.seat != Seat.NONE || mood == PetMood.SLEEPY || mood == PetMood.DANCING) return rest
 
         val frames = rest.toMutableList()
         var place = home
@@ -50,15 +54,20 @@ internal object LiveScript {
     private fun phase(step: Int) = (step % PHASES) * 2f * PI.toFloat() / PHASES
 
     private fun rest(activity: IdleActivity, mood: PetMood?): List<PetPoseState> {
-        val hold = if (activity == IdleActivity.WAVE) 1 else 3
-        val poses = List(PHASES) { step ->
+        val quick = activity in QUICK
+        val count = if (quick) 2 * PHASES else PHASES
+        val hold = if (quick || activity == IdleActivity.WAVE || activity == IdleActivity.WORK_AT_DESK) 1 else 3
+        // Dance and song repeat after half a loop
+        val loop = (if (activity == IdleActivity.CLEAN_SCREEN) 2f else 1f) * PI.toFloat()
+        val poses = List(count) { step ->
+            val phase = if (quick) step * loop / count else phase(step)
             val breath = if (step == 1) 1.015f else 1f
-            IdleLife.pose(activity, 1f, mooded(mood, PetPoseState(squashY = breath), phase(step)), phase(step))
-                .copy(walkX = 0f)
+            IdleLife.pose(activity, 1f, mooded(mood, PetPoseState(squashY = breath), phase), phase).copy(walkX = 0f)
         }
-        return List(REST_FRAMES) { index ->
-            val pose = poses[(index / hold) % PHASES]
-            if (index == REST_FRAMES / 2 && pose.winkAmount == 0f) pose.copy(blinkAmount = 1f) else pose
+        val frames = if (quick) 3 * count else REST_FRAMES
+        return List(frames) { index ->
+            val pose = poses[(index / hold) % count]
+            if (index == frames / 2 && !quick && pose.winkAmount == 0f) pose.copy(blinkAmount = 1f) else pose
         }
     }
 

@@ -212,6 +212,23 @@ class PawsyWidgetProviderTest {
     }
 
     @Test
+    fun `a chosen mood shows at once, and cleaning ends by itself`() {
+        fun activity() = PawsyWidgetState.read(context).activity(System.currentTimeMillis())
+        for (mood in PetMood.selectableMoods.shuffled()) {
+            save("$mood", mood = mood)
+            assertEquals(com.example.model.IdleLife.typical(mood), activity())
+        }
+        save("Busy", mood = PetMood.WORKING)
+        repeat(3) {
+            tap(PawsyWidgetState.MODE_CLEAN)
+            assertEquals(IdleActivity.WORK_AT_DESK, activity())
+        }
+        waitFor { message() == "Mochi cleans your screen!" }
+        assertNotNull(view().findViewById<View>(R.id.widget_btn_clean))
+        assertEquals(1, LiveScript.frames(IdleActivity.WORK_AT_DESK, PetMood.WORKING, compact = false).map { it.shift }.toSet().size)
+    }
+
+    @Test
     fun `an awake pet walks to both edges, a sleepy one stays`() {
         val walk = LiveScript.frames(IdleActivity.WINK, PetMood.HAPPY, compact = false)
         assertEquals(1f, walk.maxOf { it.shift })

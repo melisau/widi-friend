@@ -84,6 +84,39 @@ class CharacterSheetTest {
         save("visits", bitmap)
     }
 
+    @Test
+    fun `draw the room`() {
+        val shown = listOf(
+            IdleActivity.STAND to PetMood.HAPPY, IdleActivity.SIT_ON_SOFA to PetMood.LOVED, IdleActivity.WORK_AT_DESK to PetMood.WORKING,
+            IdleActivity.DANCE to PetMood.DANCING, IdleActivity.SING to PetMood.DANCING, IdleActivity.CLEAN_SCREEN to PetMood.HAPPY,
+            IdleActivity.LIE_ON_BACK to PetMood.SLEEPY, IdleActivity.LIE_ON_SIDE to PetMood.SLEEPY, IdleActivity.LIE_ON_FRONT to PetMood.SLEEPY
+        )
+        val cast = listOf(PetSpecies.GIRL, PetSpecies.BOY, PetSpecies.MOCHI)
+        val bitmap = Bitmap.createBitmap(720 * cast.size, 250 * (shown.size + 1), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(225, 228, 238))
+        cast.forEachIndexed { column, species ->
+            shown.forEachIndexed { row, (activity, mood) ->
+                canvas.save()
+                canvas.translate(column * 720f, row * 250f)
+                HomeScene.draw(
+                    canvas, 720f, 250f, species, AvatarStyle.defaultFor(species),
+                    IdleLife.pose(activity, 1f, PetPoseState(), 0.6f), mood, 0.35f, transparent = true
+                )
+                canvas.restore()
+            }
+            canvas.save()
+            canvas.translate(column * 720f, shown.size * 250f)
+            DualSceneRenderer.drawDualScene(
+                canvas, 720f, 250f, PetSpecies.BOY, AvatarStyle.defaultFor(PetSpecies.BOY),
+                PetSpecies.GIRL, AvatarStyle.defaultFor(PetSpecies.GIRL), ReactionType.SIT, 0.2f + column * 0.3f,
+                transparentMode = true, visitorMood = PetMood.HAPPY, note = ""
+            )
+            canvas.restore()
+        }
+        save("room", bitmap)
+    }
+
     /** Source of res/drawable-nodpi/widget_preview.png: copy it there after the couple changed. */
     @Test
     fun `draw widget preview`() {

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.KnockSoundPlayer
+import com.example.data.OwnMood
 import com.example.data.PetRepository
 import com.example.model.AvatarStyle
 import com.example.model.FriendCodeEntry
@@ -66,14 +67,15 @@ class PawsyViewModel(
     private var initialFeedLoaded = false
 
     val profileState: StateFlow<UiState<UserProfile?>> = repository.observeProfile(currentUserId)
-        .map<UserProfile?, UiState<UserProfile?>> { profile ->
+        .map<UserProfile?, UiState<UserProfile?>> { stored ->
+            val profile = stored?.let { OwnMood.applyTo(appContext, it) }
             if (profile != null) {
                 if (_activeAnimation.value == null) {
                     // Normally each user sees their OWN customized character on their screen & widget!
                     PawsyWidgetState.saveAndRefresh(
                         context = appContext,
                         title = profile.petName,
-                        message = "${profile.petName} is feeling ${profile.moodEnum.label.lowercase()}",
+                        message = "${profile.petName} ${profile.moodEnum.status}",
                         badge = profile.moodEnum.label.uppercase(),
                         species = profile.speciesEnum,
                         avatarStyle = profile.avatarStyleObj,
@@ -240,7 +242,7 @@ class PawsyViewModel(
         PawsyWidgetState.saveAndRefresh(
             context = appContext,
             title = profile.petName,
-            message = "${profile.petName} is feeling ${profile.moodEnum.label.lowercase()}",
+            message = "${profile.petName} ${profile.moodEnum.status}",
             badge = profile.moodEnum.label.uppercase(),
             species = profile.speciesEnum,
             avatarStyle = profile.avatarStyleObj,
@@ -251,11 +253,14 @@ class PawsyViewModel(
 
     fun setMyMood(mood: PetMood) {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
+        OwnMood.save(appContext, mood)
+        // The new mood shows at once: a finished reaction makes room for it, a visitor may stay.
+        _activeAnimation.value = _activeAnimation.value?.takeIf { it.isVisitor }?.copy(hostMood = mood)
         // Immediately reflect mood on the transparent home screen widget!
         PawsyWidgetState.saveAndRefresh(
             context = appContext,
             title = profile.petName,
-            message = "${profile.petName} is feeling ${mood.label.lowercase()}",
+            message = "${profile.petName} ${mood.status}",
             badge = mood.label.uppercase(),
             species = profile.speciesEnum,
             avatarStyle = profile.avatarStyleObj,

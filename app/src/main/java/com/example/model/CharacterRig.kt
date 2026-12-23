@@ -134,7 +134,14 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
             blend(pose.holdAmount, 0.30f, 0.72f, 0.34f)
             blend(pose.sipAmount, -0.30f, 0.62f, -0.40f)
         }
+        if (pose.typeAmount > 0f) blend(pose.typeAmount, 0.10f, 0.92f, 0.30f + 0.10f * sin(pose.busyPhase + (if (isRight) 0f else PI.toFloat())))
+        if (pose.danceAmount > 0f && !holds(isRight)) {
+            val up = sin(pose.busyPhase) * (if (isRight) 1f else -1f)
+            blend(pose.danceAmount, 0.80f, 0.16f, 0.08f - 0.72f * up)
+        }
         if (isRight) {
+            // The hand is close to the glass and goes from side to side
+            if (pose.wipeAmount > 0f) blend(pose.wipeAmount, 0.18f + 0.95f * sin(pose.busyPhase), 0.42f, -0.72f + 0.22f * kotlin.math.cos(pose.busyPhase * 2f))
             if (pose.kissAmount > 0f) blend(pose.kissAmount, -0.42f, 0.55f, -0.62f)
             if (pose.waveStrength > 0f) {
                 val swing = sin(pose.wavePhase) * 0.42f
@@ -157,7 +164,9 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
     /** Elbow and hand, measured from the shoulder. */
     class ArmJoints(val elbowX: Float, val elbowY: Float, val handX: Float, val handY: Float)
 
-    fun armJoints(isRight: Boolean, dir: ArmDirection, reach: Float): ArmJoints {
+    fun armJoints(isRight: Boolean, dir: ArmDirection, length: Float): ArmJoints {
+        // Stretched towards the viewer it looks longer
+        val reach = if (isRight) length * (1f + 0.45f * pose.wipeAmount) else length
         // An arm that is busy with something else does not go to the hip.
         val k = if (holds(isRight) || dir.raised) 0f else pose.hipsAmount.coerceIn(0f, 1f)
         val side = if (isRight) 1f else -1f
@@ -183,11 +192,113 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
     fun restingTransform(length: Float, unit: Float) {
         val lie = pose.lieAmount.coerceIn(0f, 1f)
         if (lie > 0f) {
-            canvas.translate(length * 0.5f * lie, -unit * 0.20f * lie)
-            // Not quite flat, because the head is thicker than the feet
-            canvas.rotate(-79f * lie)
+            canvas.translate(length * 0.5f * lie, -unit * 0.36f * lie)
+            // Not quite flat, because the head lies on a pillow
+            canvas.rotate(-LIE_ANGLE * lie)
         }
         if (pose.leanAmount != 0f) canvas.rotate(11f * pose.leanAmount)
+    }
+
+    /** Mattress and pillow, under a figure whose feet are at 0, 0 while it stands. */
+    fun bed(length: Float, u: Float) {
+        val a = smooth((pose.lieAmount - 0.25f) / 0.45f)
+        if (a <= 0f) return
+        canvas.save()
+        canvas.scale(a, a)
+        val left = -length * 0.5f - u * 0.24f
+        val right = length * 0.5f + u * 0.30f
+        soft(left, -u * 0.15f, right, u * 0.03f, u * 0.08f, 0xFFFFFDF6.toInt(), 0xFFD9D3E6.toInt(), u)
+        soft(left + u * 0.06f, -u * 0.44f, left + u * 1.30f, -u * 0.10f, u * 0.17f, Color.WHITE, 0xFFCFDDF3.toInt(), u)
+        canvas.restore()
+    }
+
+    private fun soft(l: Float, t: Float, r: Float, b: Float, round: Float, light: Int, dark: Int, u: Float) {
+        canvas.drawRoundRect(l, t, r, b, round, round, fill(android.graphics.LinearGradient(0f, t, 0f, b, light, dark, Shader.TileMode.CLAMP)))
+        canvas.drawRoundRect(l, t, r, b, round, round, line(BED_INK, u * 0.026f))
+    }
+
+    private fun blanketEdge(length: Float, shoulder: Float, u: Float) =
+        length * 0.5f - shoulder * cos(LIE_ANGLE * RAD - HALF_PI) + u * 0.04f
+
+    /** Nothing sticks out of the blanket: neither arms nor long hair. */
+    fun hideUnderBlanket(length: Float, shoulder: Float, u: Float) {
+        if (pose.lieAmount < 0.95f) return
+        val left = blanketEdge(length, shoulder, u)
+        val right = left + (length * 0.5f + u * 0.20f - left) * 0.14f
+        // Round, so that long hair ends softly at the blanket
+        val upper = u * 0.9f
+        val lower = u * 0.5f
+        path.reset()
+        path.addRoundRect(
+            -length * 3f, -u * 1.7f, right, u * 0.1f,
+            floatArrayOf(0f, 0f, upper, upper, lower, lower, 0f, 0f), Path.Direction.CW
+        )
+        canvas.clipPath(path)
+    }
+
+    /** The blanket over somebody lying down; [shoulder] is the height of the shoulders while standing. */
+    fun blanket(length: Float, shoulder: Float, u: Float, skin: Int, skinInk: Int) {
+        val a = smooth((pose.lieAmount - 0.55f) / 0.45f)
+        if (a <= 0f) return
+        val end = length * 0.5f + u * 0.20f
+        val left = end + (blanketEdge(length, shoulder, u) - end) * a // pulled up from the feet
+        val breath = 1f + (pose.squashY - 1f) * 2.5f
+        val high = -u * 1.02f * breath
+        val w = end - left
+        path.reset()
+        path.moveTo(left - u * 0.02f, -u * 0.05f)
+        path.cubicTo(left - u * 0.16f, high * 0.45f, left - u * 0.10f, high * 0.95f, left + w * 0.12f, high)
+        path.cubicTo(left + w * 0.32f, high * 1.05f, left + w * 0.46f, high * 0.86f, left + w * 0.66f, high * 0.78f)
+        path.cubicTo(left + w * 0.86f, high * 0.72f, end + u * 0.05f, high * 0.62f, end + u * 0.05f, -u * 0.05f)
+        path.quadTo(left + w * 0.5f, u * 0.05f, left - u * 0.02f, -u * 0.05f)
+        path.close()
+        canvas.drawPath(path, fill(android.graphics.LinearGradient(0f, high, 0f, 0f, 0xFFB9C6FF.toInt(), 0xFF7C8FDB.toInt(), Shader.TileMode.CLAMP)))
+        canvas.save()
+        canvas.clipPath(path)
+        // Folds, small hearts, and the turned down edge
+        edge.reset()
+        edge.moveTo(left + w * 0.50f, high * 0.80f)
+        edge.quadTo(left + w * 0.62f, high * 0.45f, left + w * 0.55f, -u * 0.08f)
+        edge.moveTo(left + w * 0.76f, high * 0.68f)
+        edge.quadTo(left + w * 0.84f, high * 0.40f, left + w * 0.80f, -u * 0.08f)
+        canvas.drawPath(edge, line(withAlpha(0xFF5566B0.toInt(), 95), u * 0.03f))
+        val pattern = Path(path)
+        for (i in 0 until 5) heart(left + w * (0.30f + 0.15f * i), high * (if (i % 2 == 0) 0.52f else 0.28f), u * 0.055f, withAlpha(Color.WHITE, 190))
+        edge.reset()
+        edge.moveTo(left + w * 0.07f, high * 1.06f)
+        edge.quadTo(left - u * 0.10f, high * 0.55f, left + u * 0.02f, 0f)
+        canvas.drawPath(edge, line(0xFFFFFBF0.toInt(), u * 0.24f))
+        canvas.restore()
+        canvas.drawPath(pattern, line(BED_INK, u * 0.030f))
+        // Fingers that hold the edge
+        if (a > 0.9f) for (i in 0..1) {
+            val x = left + u * (0.02f + 0.02f * i)
+            val y = -u * (0.40f - 0.12f * i)
+            canvas.drawCircle(x, y, u * 0.075f, line(skinInk, u * 0.045f))
+            canvas.drawCircle(x, y, u * 0.075f, fill(skin))
+        }
+    }
+
+    /** The cloth in the hand that wipes the screen. */
+    fun cloth(x: Float, y: Float, u: Float) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.rotate(sin(pose.busyPhase) * 16f)
+        path.reset()
+        path.moveTo(-u * 0.27f, -u * 0.19f)
+        path.quadTo(0f, -u * 0.27f, u * 0.26f, -u * 0.20f)
+        path.quadTo(u * 0.32f, 0f, u * 0.25f, u * 0.19f)
+        path.quadTo(u * 0.10f, u * 0.13f, 0f, u * 0.21f)
+        path.quadTo(-u * 0.12f, u * 0.14f, -u * 0.26f, u * 0.20f)
+        path.quadTo(-u * 0.31f, 0f, -u * 0.27f, -u * 0.19f)
+        path.close()
+        canvas.drawPath(path, line(0xFF8A6A1F.toInt(), u * 0.045f))
+        canvas.drawPath(path, fill(0xFFFFD95E.toInt()))
+        canvas.save()
+        canvas.clipPath(path)
+        for (i in -1..1) canvas.drawLine(i * u * 0.17f, -u * 0.3f, i * u * 0.17f, u * 0.3f, line(withAlpha(Color.WHITE, 150), u * 0.035f))
+        canvas.restore()
+        canvas.restore()
     }
 
     // --- face ----------------------------------------------------------------
@@ -285,7 +396,12 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
                 canvas.drawPath(path, line(withAlpha(ink, a), u * 0.036f))
                 canvas.drawArc(u * 0.095f, -u * 0.075f, u * 0.145f, -u * 0.025f, 330f, 110f, false, line(withAlpha(ink, a / 2), u * 0.022f))
             }
-            pose.waveStrength > 0.2f || pose.visitAmount > 0.2f || pose.hugAmount > 0.4f -> {
+            pose.singAmount > 0.1f -> {
+                val open = pose.singAmount
+                oval(0f, u * 0.02f, u * (0.050f + 0.025f * open), u * (0.028f + 0.052f * open), fill(withAlpha(0xFF8E2F45.toInt(), a)))
+                oval(0f, u * 0.02f, u * (0.050f + 0.025f * open), u * (0.028f + 0.052f * open), line(withAlpha(ink, a), u * 0.024f))
+            }
+            pose.danceAmount > 0.3f || pose.waveStrength > 0.2f || pose.visitAmount > 0.2f || pose.hugAmount > 0.4f -> {
                 path.reset()
                 path.moveTo(-u * 0.095f, -u * 0.03f)
                 path.quadTo(0f, u * 0.005f, u * 0.095f, -u * 0.03f)
@@ -385,6 +501,8 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
         const val RAD = (PI / 180.0).toFloat()
         const val HALF_PI = (PI / 2.0).toFloat()
         const val TURN = (PI * 2.0).toFloat()
+        private const val LIE_ANGLE = 77f
+        private const val BED_INK = 0xFF4C5488.toInt()
         private const val OPAQUE = 0xFF000000.toInt()
         private val BALL_STOPS = floatArrayOf(0f, 0.58f, 1f)
         private val CONFETTI = intArrayOf(0xFFFFB703.toInt(), 0xFFFF5C8A.toInt(), 0xFF2EC4B6.toInt(), 0xFF8B5CF6.toInt())

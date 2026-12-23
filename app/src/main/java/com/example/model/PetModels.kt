@@ -218,14 +218,33 @@ enum class PetMood(
      * Free: does whatever it likes, see [IdleLife]. Keeps the stored name of the former "Waving"
      * mood, which the server rules and older app versions already accept.
      */
-    GREETING("Free", Color(0xFF66BB6A));
+    GREETING("Free", Color(0xFF66BB6A)),
+    WORKING("Working", Color(0xFF3F7CAC)),
+    DANCING("Sing & Dance", Color(0xFFE255A1));
+
+    /**
+     * The server and older app versions know only the first ten moods. A newer one is stored there as
+     * the closest of them, and [com.example.data.OwnMood] remembers the real one on this phone.
+     */
+    val serverName: String get() = when (this) {
+        WORKING -> MOTIVATED.name
+        DANCING -> EXCITED.name
+        else -> name
+    }
+
+    /** Follows the name of the character. */
+    val status: String get() = when (this) {
+        WORKING -> "is busy working"
+        DANCING -> "is singing and dancing"
+        else -> "is feeling ${label.lowercase()}"
+    }
 
     companion object {
         fun fromRaw(raw: String?): PetMood =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: HAPPY
 
         val selectableMoods: List<PetMood> = listOf(
-            HAPPY, MOTIVATED, EXCITED, LOVED, UNHAPPY, NERVOUS, SAD, GRUMPY, SLEEPY, GREETING
+            HAPPY, WORKING, DANCING, MOTIVATED, EXCITED, LOVED, UNHAPPY, NERVOUS, SAD, GRUMPY, SLEEPY, GREETING
         )
     }
 }

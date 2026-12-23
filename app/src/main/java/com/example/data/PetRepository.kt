@@ -266,7 +266,7 @@ class PetRepository(
             check(uid == userId) { "Account changed; please retry." }
             db.collection("users").document(uid).update(
                 mapOf(
-                    "petMood" to mood.name,
+                    "petMood" to mood.serverName,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
@@ -437,7 +437,7 @@ class PetRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             if (senderMood != null) {
-                payload["senderMood"] = senderMood.name
+                payload["senderMood"] = senderMood.serverName
             }
             docRef.set(payload).await()
             Result.success(Unit)

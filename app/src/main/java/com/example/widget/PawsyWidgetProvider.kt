@@ -26,6 +26,7 @@ import com.example.audio.KnockSoundPlayer
 import com.example.model.AvatarStyle
 import com.example.model.DualSceneRenderer
 import com.example.model.HeldProp
+import com.example.model.HomeScene
 import com.example.model.IdleActivity
 import com.example.model.IdleLife
 import com.example.model.MoodEffects
@@ -34,6 +35,8 @@ import com.example.model.PetMood
 import com.example.model.PetPoseState
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
+import com.example.model.RoomLayout
+import com.example.model.Seat
 import com.example.model.WeatherEffect
 import com.example.model.WeatherOverlayRenderer
 import java.util.concurrent.LinkedBlockingQueue
@@ -62,6 +65,7 @@ object PawsyWidgetState {
     private const val KEY_WEATHER_EFFECT = "widget_weather_effect"
     private const val KEY_TAPS = "widget_taps"
     private const val KEY_RESTING = "widget_resting"
+    private const val KEY_NEW_MOOD = "widget_new_mood"
 
     const val ACTION_WIDGET_REACT = "com.example.widget.ACTION_WIDGET_REACT"
     const val EXTRA_REACTION_TYPE = "extra_reaction_type"
@@ -74,6 +78,7 @@ object PawsyWidgetState {
     const val MODE_TURN = "TURN"
     const val MODE_REST = "REST"
     const val MODE_SLEEP = "SLEEP"
+    const val MODE_CLEAN = "CLEAN"
 
     fun saveAndRefresh(
         context: Context,
@@ -107,12 +112,16 @@ object PawsyWidgetState {
             .putString(KEY_COMPANION_STYLE, encodedCompanionStyle)
             .putString(KEY_MOOD, mood?.name ?: "")
             .putString(KEY_VISITOR_MOOD, visitorMood?.name ?: "")
+            .putString(KEY_NEW_MOOD, if (before.mood != mood) moodMoment(System.currentTimeMillis(), before.taps) else before.newMood)
             // A new mood gets the pet up again.
             .putString(KEY_RESTING, before.resting?.takeIf { before.mood == mood }?.name ?: "")
             .apply()
         // Firestore streams often re-emit the same profile; don't redraw the widget for nothing.
         if (read(context) != before) refreshAll(context)
     }
+
+    /** Changes with the next quarter of an hour and with the next tap. */
+    private fun moodMoment(now: Long, taps: Int) = "${now / IdleLife.SLOT_MS}/$taps"
 
     fun read(context: Context): WidgetSnapshot {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -140,7 +149,8 @@ object PawsyWidgetState {
             visitorMood = visitorMood,
             weatherEffect = weatherEffect,
             taps = prefs.getInt(KEY_TAPS, 0),
-            resting = prefs.getString(KEY_RESTING, "")?.let { name -> IdleActivity.entries.firstOrNull { it.name == name } }
+            resting = prefs.getString(KEY_RESTING, "")?.let { name -> IdleActivity.entries.firstOrNull { it.name == name } },
+            newMood = prefs.getString(KEY_NEW_MOOD, "") ?: ""
         )
     }
 
@@ -202,10 +212,13 @@ object PawsyWidgetState {
         /** Number of taps so far; every tap changes what the pet does afterwards. */
         val taps: Int = 0,
         /** Set by the Rest and Sleep buttons, until another button is tapped. */
-        val resting: IdleActivity? = null
+        val resting: IdleActivity? = null,
+        /** The moment when the mood was chosen, see [moodMoment]. */
+        val newMood: String = ""
     ) {
-        /** What the pet does while nobody touches it. */
-        fun activity(now: Long): IdleActivity = resting ?: IdleLife.current(mood, now, taps)
+        /** What the pet does while nobody touches it. A mood starts with what is most typical for it. */
+        fun activity(now: Long): IdleActivity = resting
+            ?: if (newMood == moodMoment(now, taps)) IdleLife.typical(mood) else IdleLife.current(mood, now, taps)
 
         /** Two characters are on the widget because of a visit. */
         val isVisit: Boolean get() = isDualScene && companionSpecies != null && reactionType != null
@@ -261,6 +274,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             PawsyWidgetState.MODE_TURN -> "${current.title} turned around!"
             PawsyWidgetState.MODE_REST -> "${current.title} is resting"
             PawsyWidgetState.MODE_SLEEP -> "${current.title}: Zzz..."
+            PawsyWidgetState.MODE_CLEAN -> "${current.title} cleans your screen!"
             else -> "${current.title}: Hii!"
         }
         val resting = when (mode) {
@@ -298,6 +312,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         /** Width of the pictures in the live loop: just the character, so they stay small. */
         private const val FIGURE_WIDTH = 212
         private const val LYING_WIDTH = 290
+        private const val SEATED_WIDTH = 290
         private const val VISIT_PICTURES = 10
 
         /** The weather is soft, so few pixels are enough; the launcher stretches them over the stage. */
@@ -305,7 +320,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         private const val WEATHER_PIXELS = 52_000f
         private val LOOPS = intArrayOf(R.id.widget_live, R.id.widget_weather_back, R.id.widget_weather_front)
 
-        /** Below this width the eight reaction pills don't fit, so the compact layout is used. */
+        /** Below this width the nine reaction pills don't fit, so the compact layout is used. */
         private const val WIDE_MIN_WIDTH_DP = 250
 
         /** Moving frames are drawn at 70% size: half the pixels, and motion hides the difference. */
@@ -314,9 +329,11 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         private const val MIN_PAUSE_MS = 40L
         private const val REACTION_MS = 1_560L
         private const val STROLL_MS = 2_080L
+        private const val CLEAN_MS = 3_640L
 
         /** Part of a tap animation that is spent on getting up, and again on settling down. */
         private const val SETTLE_PART = 0.18f
+        private const val GET_UP_PART = 0.26f
         private const val REST_SETTLE_PART = 0.70f
 
         private val LEANING = listOf(IdleActivity.LEAN_LEFT, IdleActivity.LEAN_RIGHT)
@@ -440,9 +457,10 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 // The moving weather has its own pictures, so the scene is drawn without it.
                 val clear = state.copy(weatherEffect = WeatherEffect.NONE)
                 val frames = if (state.isVisit) visitFrames(clear, compact) else soloFrames(clear, compact)
+                val room = emptyRoom(clear, compact)
                 for (id in ids) {
                     val stage = StageSize.of(context, manager, id, compact)
-                    val scene = { liveViews(context, compact, message, frames, stage, walks = !state.isVisit) }
+                    val scene = { liveViews(context, compact, message, frames, stage, walks = !state.isVisit, room = room) }
                     val shown = tryShow(manager, id) { scene().also { addWeather(context, it, state.weatherEffect, stage) } } ||
                         tryShow(manager, id, scene)
                     if (!shown) {
@@ -464,7 +482,8 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             false
         }
 
-        private class LiveFrame(val bitmap: Bitmap, val shift: Float)
+        /** [exact]: belongs to a place in the room, not to the edges of the widget. */
+        private class LiveFrame(val bitmap: Bitmap, val shift: Float, val exact: Boolean = false)
 
         /** Estimated size in pixels of the stage inside a placed widget. */
         private class StageSize(val width: Int, val height: Int) {
@@ -486,15 +505,44 @@ class PawsyWidgetProvider : AppWidgetProvider() {
 
         private fun soloFrames(state: PawsyWidgetState.WidgetSnapshot, compact: Boolean): List<LiveFrame> {
             val activity = state.activity(System.currentTimeMillis())
+            val seat = activity.seat
+            val stageWidth = stageWidth(compact)
+            val room = RoomLayout(stageWidth.toFloat(), STAGE_HEIGHT.toFloat(), true)
+            // A seat is drawn together with the character: the cut out part of the stage around it
+            val middle = when (seat) {
+                Seat.SOFA -> room.sofaX
+                Seat.DESK -> room.chairX + room.unit * 0.33f
+                Seat.NONE -> stageWidth * 0.5f
+            }
+            val seatShift = (middle - stageWidth * 0.5f) / ((stageWidth - SEATED_WIDTH) * 0.5f)
             val pictures = HashMap<PetPoseState, Bitmap>()
             return LiveScript.frames(activity, state.mood, compact, stays = state.resting != null).map { frame ->
-                LiveFrame(
-                    pictures.getOrPut(frame.pose) {
-                        newStage(if (activity.isLying) LYING_WIDTH else FIGURE_WIDTH).also {
-                            drawPetFrame(it, state.species, state.avatarStyle, frame.pose, state.mood)
+                val bitmap = pictures.getOrPut(frame.pose) {
+                    if (seat != Seat.NONE) {
+                        newStage(SEATED_WIDTH).also {
+                            val canvas = Canvas(it)
+                            canvas.translate(SEATED_WIDTH * 0.5f - middle, 0f)
+                            HomeScene.drawSeated(
+                                canvas, stageWidth.toFloat(), STAGE_HEIGHT.toFloat(), state.species, state.avatarStyle,
+                                frame.pose, state.mood, 0.35f
+                            )
                         }
-                    },
-                    frame.shift
+                    } else {
+                        newStage(if (activity.isLying) LYING_WIDTH else FIGURE_WIDTH).also {
+                            drawPetFrame(it, state.species, state.avatarStyle, frame.pose, state.mood, furniture = false)
+                        }
+                    }
+                }
+                if (seat != Seat.NONE) LiveFrame(bitmap, seatShift, exact = true) else LiveFrame(bitmap, frame.shift)
+            }
+        }
+
+        /** The furniture that stays still behind the moving frames. */
+        private fun emptyRoom(state: PawsyWidgetState.WidgetSnapshot, compact: Boolean): Bitmap {
+            if (state.isVisit || compact) return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            return newStage(stageWidth(false)).also {
+                HomeScene.drawEmptyRoom(
+                    Canvas(it), it.width.toFloat(), it.height.toFloat(), true, state.activity(System.currentTimeMillis()).seat
                 )
             }
         }
@@ -516,16 +564,18 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             message: String,
             frames: List<LiveFrame>,
             stage: StageSize,
-            walks: Boolean
+            walks: Boolean,
+            room: Bitmap
         ): RemoteViews {
-            val views = fullViews(context, compact, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), message)
+            val views = fullViews(context, compact, room, message)
             for (frame in frames) {
                 val child = RemoteViews(context.packageName, R.layout.widget_frame)
                 child.setImageViewBitmap(R.id.widget_frame, frame.bitmap)
                 if (walks) {
                     // Same scale as the wide picture of the tap animations; the side padding moves it.
                     val scale = minOf(stage.width / stageWidth(compact).toFloat(), stage.height / STAGE_HEIGHT.toFloat())
-                    val free = (stage.width - frame.bitmap.width * scale).coerceAtLeast(0f)
+                    val total = if (frame.exact) stageWidth(compact) * scale else stage.width.toFloat()
+                    val free = (total - frame.bitmap.width * scale).coerceAtLeast(0f)
                     val side = (free * abs(frame.shift)).toInt()
                     val above = ((stage.height - STAGE_HEIGHT * scale) / 2f).toInt().coerceAtLeast(0)
                     child.setViewPadding(
@@ -582,7 +632,8 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             val before = state.activity(now)
             val after = settled.activity(now)
             // There is no reaction before resting, so there is time to walk to the side or lie down.
-            val settlePart = if (resting != null) REST_SETTLE_PART else SETTLE_PART
+            val settlePart = if (resting != null) REST_SETTLE_PART else if (after.walksThere) GET_UP_PART else SETTLE_PART
+            val startPart = if (before.walksThere) GET_UP_PART else SETTLE_PART
             val tapReaction = when (mode) {
                 PawsyWidgetState.MODE_KISS -> ReactionType.KISS
                 PawsyWidgetState.MODE_ANGRY -> ReactionType.ANGRY
@@ -593,7 +644,11 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             if (!superseded() && canAnimate(context)) {
                 // One reusable buffer per layout instead of a new bitmap for each frame.
                 val buffers = HashMap<Boolean, Bitmap>(2)
-                val duration = if (mode == PawsyWidgetState.MODE_WALK || resting != null) STROLL_MS else REACTION_MS
+                val duration = when {
+                    mode == PawsyWidgetState.MODE_CLEAN -> CLEAN_MS
+                    mode == PawsyWidgetState.MODE_WALK || resting != null || before.walksThere || after.walksThere -> STROLL_MS
+                    else -> REACTION_MS
+                }
                 // The weather loop of the resting picture goes on around the animation.
                 val clear = state.copy(weatherEffect = WeatherEffect.NONE)
                 val start = SystemClock.uptimeMillis()
@@ -603,8 +658,8 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                     val t = (frameStart - start) / duration.toFloat()
                     if (t >= 1f) break
                     var pose = MoodEffects.applyMoodToPose(state.mood, buildWidgetPose(mode, t), t * 2f * PI.toFloat())
-                    if (t < SETTLE_PART && state.reactionType == null) {
-                        pose = IdleLife.pose(before, 1f - t / SETTLE_PART, pose, IDLE_PHASE, ending = true)
+                    if (t < startPart && state.reactionType == null) {
+                        pose = IdleLife.pose(before, 1f - t / startPart, pose, IDLE_PHASE, ending = true)
                     } else if (t > 1f - settlePart) {
                         pose = IdleLife.pose(after, (t - 1f + settlePart) / settlePart, pose, IDLE_PHASE)
                     }
@@ -705,6 +760,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_btn_knock, reactPendingIntent(context, PawsyWidgetState.MODE_KNOCK, 106))
                 views.setOnClickPendingIntent(R.id.widget_btn_angry, reactPendingIntent(context, PawsyWidgetState.MODE_ANGRY, 103))
                 views.setOnClickPendingIntent(R.id.widget_btn_walk, reactPendingIntent(context, PawsyWidgetState.MODE_WALK, 104))
+                views.setOnClickPendingIntent(R.id.widget_btn_clean, reactPendingIntent(context, PawsyWidgetState.MODE_CLEAN, 109))
                 views.setOnClickPendingIntent(R.id.widget_btn_turn, reactPendingIntent(context, PawsyWidgetState.MODE_TURN, 105))
             }
             return views
@@ -714,6 +770,8 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             val env = sin(t * PI).toFloat().coerceIn(0f, 1f)
             return when (mode) {
                 PawsyWidgetState.MODE_REST, PawsyWidgetState.MODE_SLEEP -> PetPoseState()
+                PawsyWidgetState.MODE_CLEAN ->
+                    IdleLife.pose(IdleActivity.CLEAN_SCREEN, minOf(1f, t * 9f, (1f - t) * 7f), PetPoseState(), t * 4.5f * PI.toFloat())
                 PawsyWidgetState.MODE_KISS -> PetPoseState(
                     yawDeg = sin(t * PI).toFloat() * 20f,
                     lookX = 0.2f * env,
@@ -798,23 +856,16 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             pose: PetPoseState,
             mood: PetMood? = null,
             weatherEffect: WeatherEffect = WeatherEffect.NONE,
-            weatherProgress: Float = 0.35f
+            weatherProgress: Float = 0.35f,
+            furniture: Boolean = true
         ) {
             val canvas = Canvas(bitmap)
             canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
             WeatherOverlayRenderer.drawWeather(canvas, bitmap.width.toFloat(), bitmap.height.toFloat(), weatherEffect, weatherProgress)
-            Pet3DRenderer.drawPet(
-                canvas = canvas,
-                width = bitmap.width.toFloat(),
-                height = bitmap.height.toFloat(),
-                species = species,
-                pose = pose,
-                transparentMode = true,
-                avatarStyle = avatarStyle
+            HomeScene.draw(
+                canvas, bitmap.width.toFloat(), bitmap.height.toFloat(), species, avatarStyle, pose, mood, weatherProgress,
+                transparent = true, furniture = furniture
             )
-            if (mood != null) {
-                MoodEffects.drawMoodBadgeFor(canvas, bitmap.width.toFloat(), bitmap.height.toFloat(), pose, mood, weatherProgress)
-            }
         }
 
         private fun drawDualFrame(
