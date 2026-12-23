@@ -52,6 +52,20 @@ class CharacterSheetTest {
         save("poses", bitmap)
     }
 
+    /** Source of res/drawable-nodpi/widget_preview.png: copy it there after the couple changed. */
+    @Test
+    fun `draw widget preview`() {
+        val bitmap = Bitmap.createBitmap(640, 400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        listOf(PetSpecies.GIRL to 40f, PetSpecies.BOY to -40f).forEachIndexed { index, (species, yaw) ->
+            canvas.save()
+            canvas.translate(20f + index * 200f, 0f)
+            Pet3DRenderer.drawPet(canvas, 400f, 400f, species, PetPoseState(yawDeg = yaw), transparentMode = true)
+            canvas.restore()
+        }
+        save("widget_preview", bitmap)
+    }
+
     /** A full turn may never show a hole in the body or jump from one picture to a different one. */
     @Test
     fun `full turn is solid and smooth`() {
