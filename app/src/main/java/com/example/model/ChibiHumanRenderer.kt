@@ -145,6 +145,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
 
         canvas.save()
         canvas.translate(cx, feetY)
+        rig.restingTransform(length = -headCy + ry, unit = b)
         canvas.rotate(
             when {
                 pose.angryAmount > 0.05f -> sin(pose.walkCycle * 3.5f) * 5.2f * pose.angryAmount
@@ -166,6 +167,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         val leftBehind = rig.sinY + left.z * 0.4f < -0.35f
         val rightBehind = -rig.sinY + right.z * 0.4f < -0.35f
         val rightOverFace = right.raised && right.z > 0.1f && !rightBehind
+        val leftOverFace = left.raised && left.z > 0.1f && !leftBehind
 
         if (shape.curtain) backCurtain()
         if (style.hairStyle == HairStyle.PONYTAIL && rig.cosY > 0f) ponytail()
@@ -173,12 +175,13 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         if (leftBehind) arm(false, left)
         if (rightBehind) arm(true, right)
         torso()
-        if (!leftBehind) arm(false, left)
+        if (!leftBehind && !leftOverFace) arm(false, left)
         if (!rightBehind && !rightOverFace) arm(true, right)
 
         head()
         if (shape.curtain) frontCurtain()
         if (style.hairStyle == HairStyle.PONYTAIL && rig.cosY <= 0f) ponytail()
+        if (leftOverFace) arm(false, left)
         if (rightOverFace) arm(true, right)
         canvas.restore()
 
@@ -291,17 +294,18 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         val far = -side * rig.sinY < -0.35f
         val x0 = side * rig.cosY * bodyRx * 0.80f
         val y0 = shoulderY + u * 0.13f
-        val hand = u * 0.40f
-        val hx = x0 + dir.x * hand
-        val hy = y0 + dir.y * hand
+        val joints = rig.armJoints(isRight, dir, u * 0.40f)
+        val hx = x0 + joints.handX
+        val hy = y0 + joints.handY
         val tone = blend(skin.midHex, skin.darkHex, if (far) 0.5f else 0.08f)
         canvas.drawCircle(hx, hy, u * 0.088f, rig.line(skinInk, ink * 2f))
-        rig.limb(x0, y0, hx, hy, u * (if (isGirl) 0.135f else 0.150f), tone, skinInk, ink)
+        rig.bentLimb(x0, y0, joints, u * (if (isGirl) 0.135f else 0.150f), tone, skinInk, ink)
         canvas.drawCircle(hx, hy, u * 0.088f, rig.fill(tone))
-        if (isGirl) return
-        val sleeve = u * 0.13f
-        val cloth = blend(outfit.hex, outfit.darkHex, if (far) 0.6f else 0.12f)
-        rig.limb(x0, y0, x0 + dir.x * sleeve, y0 + dir.y * sleeve, u * 0.215f, cloth, outfitInk, ink)
+        if (!isGirl) {
+            val cloth = blend(outfit.hex, outfit.darkHex, if (far) 0.6f else 0.12f)
+            rig.limb(x0, y0, x0 + joints.elbowX * 0.65f, y0 + joints.elbowY * 0.65f, u * 0.215f, cloth, outfitInk, ink)
+        }
+        if (rig.holds(isRight)) rig.heldProp(pose.prop, hx, hy, u * 0.92f)
     }
 
     // --- head ------------------------------------------------------------------

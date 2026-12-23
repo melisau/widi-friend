@@ -10,7 +10,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -57,10 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -70,7 +67,9 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.R
+import com.example.model.AvatarStyle
 import com.example.model.PetSpecies
+import com.example.ui.components.AvatarThumbnail
 import com.example.ui.theme.KissColor
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -254,6 +253,7 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .background(
                 Brush.verticalGradient(
                     listOf(
@@ -301,7 +301,7 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 4-Pet Plushie Cluster
+            // The couple in front, the animals around them
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -310,31 +310,45 @@ fun AuthScreen(
             ) {
                 PetBubbleAvatar(
                     species = PetSpecies.PIP,
-                    sizeDp = 104,
+                    sizeDp = 76,
                     modifier = Modifier
-                        .offset(x = (-104).dp, y = (16 + floatB).dp)
+                        .offset(x = (-122).dp, y = (-66 + floatB).dp)
                         .rotate(-8f)
                 )
                 PetBubbleAvatar(
                     species = PetSpecies.LULU,
-                    sizeDp = 104,
+                    sizeDp = 76,
                     modifier = Modifier
-                        .offset(x = 104.dp, y = (18 + floatA).dp)
+                        .offset(x = 122.dp, y = (-66 + floatA).dp)
                         .rotate(8f)
                 )
                 PetBubbleAvatar(
                     species = PetSpecies.BOBA,
-                    sizeDp = 96,
+                    sizeDp = 72,
                     modifier = Modifier
-                        .offset(x = 58.dp, y = (68 + floatB * 0.7f).dp)
+                        .offset(x = 34.dp, y = (-84 + floatB * 0.7f).dp)
                         .rotate(5f)
                 )
                 PetBubbleAvatar(
                     species = PetSpecies.MOCHI,
-                    sizeDp = 152,
+                    sizeDp = 72,
                     modifier = Modifier
-                        .offset(y = (-8 + floatA).dp)
-                        .rotate(-2f)
+                        .offset(x = (-42).dp, y = (-86 + floatA * 0.7f).dp)
+                        .rotate(-4f)
+                )
+                PetBubbleAvatar(
+                    species = PetSpecies.GIRL,
+                    sizeDp = 156,
+                    modifier = Modifier
+                        .offset(x = (-72).dp, y = (28 + floatA).dp)
+                        .rotate(-3f)
+                )
+                PetBubbleAvatar(
+                    species = PetSpecies.BOY,
+                    sizeDp = 156,
+                    modifier = Modifier
+                        .offset(x = 72.dp, y = (28 + floatB).dp)
+                        .rotate(3f)
                 )
             }
 
@@ -452,15 +466,15 @@ private fun PetBubbleAvatar(
     sizeDp: Int,
     modifier: Modifier = Modifier
 ) {
-    Image(
-        painter = painterResource(id = species.drawableRes),
+    AvatarThumbnail(
+        species = species,
+        avatarStyle = AvatarStyle.defaultFor(species),
         contentDescription = species.defaultName,
-        contentScale = ContentScale.Crop,
+        size = sizeDp.dp,
         modifier = modifier
-            .size(sizeDp.dp)
             .shadow(10.dp, CircleShape, clip = false)
-            .clip(CircleShape)
             .border(4.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+            .padding(3.dp)
     )
 }
 

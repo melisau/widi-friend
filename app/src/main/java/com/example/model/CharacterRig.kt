@@ -94,7 +94,7 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
 
     fun groundShadow(cx: Float, groundY: Float, width: Float, transparent: Boolean) {
         val scale = (1f - pose.hopOffset * 0.34f).coerceIn(0.55f, 1f)
-        val rx = width * 0.5f * scale
+        val rx = width * 0.5f * scale * (1f + 0.65f * pose.lieAmount)
         canvas.save()
         canvas.translate(cx, groundY)
         canvas.scale(1f, 0.18f)
@@ -130,6 +130,10 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
         }
         if (pose.angryAmount > 0f) blend(pose.angryAmount, 0.72f, 0.1f, 0.55f + sin(pose.walkCycle * 3f) * 0.25f)
         if (pose.hugAmount > 0f) blend(pose.hugAmount, 0.62f, 0.75f, 0.12f - 0.2f * sin(pose.particleProgress * PI.toFloat()))
+        if (holds(isRight)) {
+            blend(pose.holdAmount, 0.30f, 0.72f, 0.34f)
+            blend(pose.sipAmount, -0.30f, 0.62f, -0.40f)
+        }
         if (isRight) {
             if (pose.kissAmount > 0f) blend(pose.kissAmount, -0.42f, 0.55f, -0.62f)
             if (pose.waveStrength > 0f) {
@@ -146,6 +150,44 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
             z = (-side * out * sinY + ahead * cosY) / length,
             raised = down < 0.1f
         )
+    }
+
+    fun holds(isRight: Boolean) = pose.prop != HeldProp.NONE && pose.holdAmount > 0.15f && isRight != pose.propOnLeft
+
+    /** Elbow and hand, measured from the shoulder. */
+    class ArmJoints(val elbowX: Float, val elbowY: Float, val handX: Float, val handY: Float)
+
+    fun armJoints(isRight: Boolean, dir: ArmDirection, reach: Float): ArmJoints {
+        // An arm that is busy with something else does not go to the hip.
+        val k = if (holds(isRight) || dir.raised) 0f else pose.hipsAmount.coerceIn(0f, 1f)
+        val side = if (isRight) 1f else -1f
+        fun mix(straight: Float, hip: Float) = (straight + (hip - straight) * k) * reach
+        return ArmJoints(
+            elbowX = mix(dir.x * 0.5f, side * 0.66f * cosY - 0.22f * sinY),
+            elbowY = mix(dir.y * 0.5f, 0.50f),
+            handX = mix(dir.x, side * 0.10f * cosY + 0.16f * sinY),
+            handY = mix(dir.y, 0.86f)
+        )
+    }
+
+    fun bentLimb(x: Float, y: Float, joints: ArmJoints, width: Float, color: Int, ink: Int, inkWidth: Float) {
+        path.reset()
+        path.moveTo(x, y)
+        path.lineTo(x + joints.elbowX, y + joints.elbowY)
+        path.lineTo(x + joints.handX, y + joints.handY)
+        canvas.drawPath(path, line(ink, width + inkWidth * 2f))
+        canvas.drawPath(path, line(color, width))
+    }
+
+    /** Leans or lays down the figure that is drawn next, standing with its feet at 0, 0. */
+    fun restingTransform(length: Float, unit: Float) {
+        val lie = pose.lieAmount.coerceIn(0f, 1f)
+        if (lie > 0f) {
+            canvas.translate(length * 0.5f * lie, -unit * 0.20f * lie)
+            // Not quite flat, because the head is thicker than the feet
+            canvas.rotate(-79f * lie)
+        }
+        if (pose.leanAmount != 0f) canvas.rotate(11f * pose.leanAmount)
     }
 
     // --- face ----------------------------------------------------------------
@@ -172,12 +214,13 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
         val outward = if (isLeft) -1f else 1f
         val rx = u * look.rx
         val ry = u * look.ry
-        val closed = pose.blinkAmount > 0.6f || (pose.kissAmount > 0.35f && !isLeft)
+        val lid = if (isLeft) pose.blinkAmount else max(pose.blinkAmount, pose.winkAmount)
+        val closed = lid > 0.6f || (pose.kissAmount > 0.35f && !isLeft)
         if (closed) {
             canvas.drawArc(-rx, -u * 0.02f, rx, u * 0.10f, 195f, 150f, false, line(withAlpha(look.color, a), u * 0.05f))
         } else {
             canvas.save()
-            canvas.scale(1f, 1f - pose.blinkAmount * 0.85f)
+            canvas.scale(1f, 1f - lid * 0.85f)
             oval(0f, 0f, rx, ry, fill(withAlpha(look.color, a)))
             oval(0f, ry * 0.40f, rx * 0.74f, ry * 0.46f, fill(withAlpha(look.iris, a)))
             val gaze = pose.lookX * rx * 0.2f
@@ -191,15 +234,16 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
             }
         }
         // Brows: always for people, for animals only when they are cross.
-        val browAlpha = if (Color.alpha(look.brow) == 0) pose.angryAmount.coerceIn(0f, 1f) else 1f
+        val browAlpha = if (Color.alpha(look.brow) == 0) max(pose.angryAmount, pose.sadAmount).coerceIn(0f, 1f) else 1f
         if (browAlpha > 0.1f) {
             val brow = line(withAlpha(look.brow or OPAQUE, (a * browAlpha * 0.9f).toInt()), u * look.browWidth)
             val frown = pose.angryAmount.coerceIn(0f, 1f)
-            val inner = -ry - u * (0.085f - 0.065f * frown)
-            val outer = -ry - u * (0.060f + 0.045f * frown)
+            val worry = pose.sadAmount.coerceIn(0f, 1f) * (1f - frown)
+            val inner = -ry - u * (0.085f - 0.065f * frown + 0.030f * worry)
+            val outer = -ry - u * (0.060f + 0.045f * frown - 0.045f * worry)
             path.reset()
             path.moveTo(-outward * rx * 0.85f, inner)
-            path.quadTo(0f, min(inner, outer) - u * 0.035f * (1f - frown), outward * rx * 0.95f, outer)
+            path.quadTo(0f, min(inner, outer) - u * 0.035f * (1f - frown) * (1f - worry), outward * rx * 0.95f, outer)
             canvas.drawPath(path, brow)
         }
     }
@@ -231,6 +275,16 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
             }
             pose.angryAmount > 0.2f ->
                 canvas.drawArc(-u * 0.09f, 0f, u * 0.09f, u * 0.11f, 205f, 130f, false, line(withAlpha(ink, a), u * 0.042f))
+            pose.sadAmount > 0.25f ->
+                canvas.drawArc(-u * 0.07f, u * 0.005f, u * 0.07f, u * 0.09f, 205f, 130f, false, line(withAlpha(ink, a), u * 0.036f))
+            pose.winkAmount > 0.25f -> {
+                // Half smile: only the corner under the closed eye goes up
+                path.reset()
+                path.moveTo(-u * 0.065f, u * 0.012f)
+                path.cubicTo(-u * 0.01f, u * 0.045f, u * 0.075f, u * 0.035f, u * 0.115f, -u * 0.045f)
+                canvas.drawPath(path, line(withAlpha(ink, a), u * 0.036f))
+                canvas.drawArc(u * 0.095f, -u * 0.075f, u * 0.145f, -u * 0.025f, 330f, 110f, false, line(withAlpha(ink, a / 2), u * 0.022f))
+            }
             pose.waveStrength > 0.2f || pose.visitAmount > 0.2f || pose.hugAmount > 0.4f -> {
                 path.reset()
                 path.moveTo(-u * 0.095f, -u * 0.03f)

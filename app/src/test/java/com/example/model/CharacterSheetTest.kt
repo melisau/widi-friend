@@ -52,6 +52,38 @@ class CharacterSheetTest {
         save("poses", bitmap)
     }
 
+    @Test
+    fun `draw idle life and gifts`() {
+        val cast = listOf(PetSpecies.GIRL, PetSpecies.BOY, PetSpecies.MOCHI, PetSpecies.LULU)
+        val held = HeldProp.entries.drop(1).map { PetPoseState(yawDeg = 14f, prop = it, holdAmount = 1f) }
+        val idle = IdleActivity.entries.map { IdleLife.pose(it, 1f, PetPoseState(), 0.8f) }
+        val moods = listOf(PetMood.GRUMPY, PetMood.SAD).map { MoodEffects.applyMoodToPose(it, PetPoseState(), 0.8f) }
+        grid("idle", cast, idle + moods, 320, 250)
+        grid("gifts", cast, held, 320, 250)
+
+        val scenes = listOf(
+            ReactionType.CHOCOLATE to "", ReactionType.FLOWER to "",
+            ReactionType.TEA_COFFEE to "Don't forget to drink water!", ReactionType.TEA_COFFEE to "Warm tea?",
+            ReactionType.HUG to "", ReactionType.VISIT to ""
+        )
+        val bitmap = Bitmap.createBitmap(720 * 2, 250 * scenes.size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(150, 170, 190))
+        scenes.forEachIndexed { row, (reaction, note) ->
+            listOf(0.3f, 0.75f).forEachIndexed { column, progress ->
+                canvas.save()
+                canvas.translate(column * 720f, row * 250f)
+                DualSceneRenderer.drawDualScene(
+                    canvas, 720f, 250f, PetSpecies.BOY, AvatarStyle.defaultFor(PetSpecies.BOY),
+                    PetSpecies.GIRL, AvatarStyle.defaultFor(PetSpecies.GIRL), reaction, progress,
+                    transparentMode = true, visitorMood = PetMood.GRUMPY, note = note
+                )
+                canvas.restore()
+            }
+        }
+        save("visits", bitmap)
+    }
+
     /** Source of res/drawable-nodpi/widget_preview.png: copy it there after the couple changed. */
     @Test
     fun `draw widget preview`() {
@@ -106,6 +138,23 @@ class CharacterSheetTest {
         assertEquals(AvatarStyle.defaultFor(PetSpecies.BOY), AvatarStyle.decode("MESSY|BROWN|MEDIUM|MUSTARD|LIGHT", PetSpecies.BOY))
         val chosen = AvatarStyle(HairStyle.MESSY, HairColor.BROWN, HeightType.MEDIUM, OutfitColor.MUSTARD, SkinTone.LIGHT)
         assertEquals(chosen, AvatarStyle.decode(chosen.encode(), PetSpecies.BOY))
+    }
+
+    private fun grid(name: String, cast: List<PetSpecies>, poses: List<PetPoseState>, w: Int, h: Int) {
+        val columns = 7
+        val rowsEach = (poses.size + columns - 1) / columns
+        val bitmap = Bitmap.createBitmap(w * minOf(columns, poses.size), h * cast.size * rowsEach, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(150, 170, 190))
+        cast.forEachIndexed { row, species ->
+            poses.forEachIndexed { index, pose ->
+                canvas.save()
+                canvas.translate((index % columns) * w.toFloat(), (row * rowsEach + index / columns) * h.toFloat())
+                Pet3DRenderer.drawPet(canvas, w.toFloat(), h.toFloat(), species, pose, transparentMode = true)
+                canvas.restore()
+            }
+        }
+        save(name, bitmap)
     }
 
     private fun sheet(name: String, rows: List<Pair<PetSpecies, AvatarStyle>>) {

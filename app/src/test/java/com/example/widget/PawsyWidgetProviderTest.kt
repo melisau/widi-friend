@@ -12,6 +12,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.example.R
+import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import org.junit.Assert.assertEquals
@@ -19,13 +20,16 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // otherwise every picture is empty and all are equal
 class PawsyWidgetProviderTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val manager = AppWidgetManager.getInstance(context)
@@ -62,13 +66,41 @@ class PawsyWidgetProviderTest {
     fun `tap updates the label and does not leave the pet stuck in the reaction`() {
         save("Kiss", ReactionType.KISS)
         waitFor { message() == "Kiss" }
-        PawsyWidgetProvider().onReceive(
-            context,
-            Intent(PawsyWidgetState.ACTION_WIDGET_REACT)
-                .putExtra(PawsyWidgetState.EXTRA_REACTION_TYPE, PawsyWidgetState.MODE_WAVE)
-        )
+        tap(PawsyWidgetState.MODE_WAVE)
         waitFor { message() == "Mochi: Hii!" }
         assertNull(PawsyWidgetState.read(context).reactionType)
+    }
+
+    @Test
+    fun `an angry pet is still angry after a tap`() {
+        save("Angry", mood = PetMood.GRUMPY)
+        waitFor { message() == "Angry" }
+        tap(PawsyWidgetState.MODE_KISS)
+        waitFor { message() == "Mochi: Mwah! Kiss!" }
+        val afterTap = picture()!!
+        PawsyWidgetState.refreshAll(context)
+        waitFor { picture() !== afterTap }
+        // The tap ends in the picture that the mood asks for, not in a neutral one.
+        assertTrue(afterTap.sameAs(picture()))
+
+        save("Mochi: Mwah! Kiss!", mood = null)
+        waitFor { !afterTap.sameAs(picture()) }
+    }
+
+    @Test
+    fun `a tap during a visit keeps the visitor and both moods`() {
+        PawsyWidgetState.saveAndRefresh(
+            context = context, title = "Pip arrived!", message = "Pip: Don't forget to drink water!", badge = "",
+            species = PetSpecies.BOY, reactionType = ReactionType.TEA_COFFEE, isDualScene = true,
+            companionSpecies = PetSpecies.GIRL, mood = PetMood.HAPPY, visitorMood = PetMood.GRUMPY
+        )
+        waitFor { message().startsWith("Pip:") }
+        val visit = PawsyWidgetState.read(context)
+        val before = picture()!!
+        tap(PawsyWidgetState.MODE_WAVE)
+        waitFor { picture() !== before }
+        assertEquals(visit, PawsyWidgetState.read(context))
+        assertTrue(before.sameAs(picture()))
     }
 
     @Test
@@ -83,9 +115,14 @@ class PawsyWidgetProviderTest {
         assertEquals(360, picture()!!.width)
     }
 
-    private fun save(message: String, reaction: ReactionType? = null) = PawsyWidgetState.saveAndRefresh(
+    private fun tap(mode: String) = PawsyWidgetProvider().onReceive(
+        context,
+        Intent(PawsyWidgetState.ACTION_WIDGET_REACT).putExtra(PawsyWidgetState.EXTRA_REACTION_TYPE, mode)
+    )
+
+    private fun save(message: String, reaction: ReactionType? = null, mood: PetMood? = null) = PawsyWidgetState.saveAndRefresh(
         context = context, title = "Mochi", message = message, badge = "", species = PetSpecies.GIRL,
-        reactionType = reaction
+        reactionType = reaction, mood = mood
     )
 
     private fun view(): View = shadowOf(manager).getViewFor(widgetId)

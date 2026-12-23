@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
 import androidx.compose.material.icons.rounded.SentimentVeryDissatisfied
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.WavingHand
 import androidx.compose.material.icons.rounded.Weekend
 import androidx.compose.material3.ButtonDefaults
@@ -97,6 +98,9 @@ import com.example.model.MoodEffects
 import com.example.model.Pet3DRenderer
 import com.example.model.PetMood
 import com.example.model.PetPoseState
+import com.example.model.HeldProp
+import com.example.model.IdleActivity
+import com.example.model.IdleLife
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.WeatherEffect
@@ -113,6 +117,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.random.Random
+import java.util.Calendar
 
 fun ReactionType.icon(): ImageVector = when (this) {
     ReactionType.GREETING -> Icons.Rounded.WavingHand
@@ -141,7 +147,7 @@ fun PetMood.icon(): ImageVector = when (this) {
     PetMood.GRUMPY -> Icons.Rounded.SentimentVeryDissatisfied
     PetMood.LOVED -> Icons.Rounded.Favorite
     PetMood.SLEEPY -> Icons.Rounded.Bedtime
-    PetMood.GREETING -> Icons.Rounded.WavingHand
+    PetMood.GREETING -> Icons.Rounded.Shuffle
 }
 
 @Composable
@@ -253,6 +259,30 @@ fun InteractivePetStage(
             targetYaw = 0f
             targetLookX = 0f
             delay(500)
+        }
+    }
+
+    // By itself it does whatever fits the mood of the day, until somebody asks for something.
+    var idleActivity by remember { mutableStateOf(IdleActivity.STAND) }
+    var idleEnding by remember { mutableStateOf(false) }
+    val idleAmount = remember { Animatable(0f) }
+    val leftAlone = activeEvent == null && !isStrolling && targetYaw == 0f
+    LaunchedEffect(ownMood, leftAlone) {
+        idleEnding = true
+        idleAmount.animateTo(0f, tween(260))
+        if (!leftAlone) return@LaunchedEffect
+        delay(if (ownMood == PetMood.SLEEPY) 600L else 2_200L)
+        while (true) {
+            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            idleActivity = IdleLife.pick(ownMood, Random.Default, hour, idleActivity)
+            val leaning = idleActivity == IdleActivity.LEAN_LEFT || idleActivity == IdleActivity.LEAN_RIGHT
+            val duration = if (leaning) 1_900 else if (idleActivity.isLying) 800 else 380
+            idleEnding = false
+            idleAmount.animateTo(1f, tween(duration, easing = LinearEasing))
+            delay(if (idleActivity.isLying || leaning) 9_000L else if (idleActivity == IdleActivity.WINK) 1_100L else 4_200L)
+            idleEnding = true
+            idleAmount.animateTo(0f, tween(duration, easing = LinearEasing))
+            delay(Random.nextLong(1_500L, 4_000L))
         }
     }
 
@@ -563,7 +593,13 @@ fun InteractivePetStage(
             }
 
             // LIVE 60FPS 3D CHARACTER CANVAS (drag horizontally to rotate 360°, tap for sparkles!)
+            val burst = burstProgress.value
+            val prop = if (activeEvent == null || isDualActive) HeldProp.NONE else HeldProp.forReaction(activeEvent.type, activeEvent.note)
+            val drinks = prop == HeldProp.WATER || prop == HeldProp.TEA
             val rawSoloPose = PetPoseState(
+                prop = prop,
+                holdAmount = if (prop == HeldProp.NONE) 0f else (burst * 7f).coerceAtMost(1f),
+                sipAmount = if (drinks) ((sin(burst * PI).toFloat() - 0.6f) * 4f).coerceIn(0f, 1f) else 0f,
                 yawDeg = wrapYaw(smoothYaw),
                 lookX = smoothLookX,
                 walkX = walkXAnim.value,
@@ -582,10 +618,17 @@ fun InteractivePetStage(
                 blinkAmount = blinkAmount,
                 particleProgress = burstProgress.value
             )
-            val livePose = MoodEffects.applyMoodToPose(
-                mood = if (activeEvent == null) ownMood else activeEvent.visitorMood,
-                base = rawSoloPose,
-                phase = dualProgress * 2f * PI.toFloat()
+            val livePhase = dualProgress * 2f * PI.toFloat()
+            val livePose = IdleLife.pose(
+                activity = idleActivity,
+                amount = idleAmount.value,
+                base = MoodEffects.applyMoodToPose(
+                    mood = if (activeEvent == null) ownMood else activeEvent.visitorMood,
+                    base = rawSoloPose,
+                    phase = livePhase
+                ),
+                phase = livePhase,
+                ending = idleEnding
             )
 
             Box(
@@ -630,7 +673,8 @@ fun InteractivePetStage(
                                 progress = dualProgress,
                                 transparentMode = false,
                                 visitorMood = activeEvent.visitorMood,
-                                hostMood = activeEvent.hostMood
+                                hostMood = activeEvent.hostMood,
+                                note = activeEvent.note
                             )
                         } else {
                             Pet3DRenderer.drawPet(
@@ -642,11 +686,11 @@ fun InteractivePetStage(
                                 transparentMode = false,
                                 avatarStyle = shownAvatarStyle
                             )
-                            MoodEffects.drawMoodBadge(
+                            MoodEffects.drawMoodBadgeFor(
                                 canvas = composeCanvas.nativeCanvas,
-                                centerX = size.width * 0.5f,
-                                topY = size.height * 0.06f,
-                                unit = minOf(size.width, size.height) * 0.14f,
+                                width = size.width,
+                                height = size.height,
+                                pose = livePose,
                                 mood = if (activeEvent == null) ownMood else activeEvent.visitorMood,
                                 progress = dualProgress
                             )
