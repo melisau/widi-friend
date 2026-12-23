@@ -74,6 +74,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import com.example.R
 import com.example.audio.KnockSoundPlayer
 import com.example.model.AvatarStyle
@@ -87,6 +89,7 @@ import com.example.model.PetSpecies
 import com.example.model.SkinTone
 import com.example.model.UserProfile
 import com.example.model.WeatherEffect
+import com.example.model.WeatherLayer
 import com.example.model.WeatherOverlayRenderer
 import com.example.widget.PawsyWidgetState
 import kotlin.math.PI
@@ -233,7 +236,9 @@ fun ProfileWidgetScreen(
                                             width = size.width,
                                             height = size.height,
                                             effect = weatherEffect,
-                                            progress = previewTime
+                                            progress = previewTime,
+                                            loopSeconds = 4.6f,
+                                            layer = WeatherLayer.BACK
                                         )
                                         Pet3DRenderer.drawPet(
                                             canvas = c.nativeCanvas,
@@ -250,23 +255,35 @@ fun ProfileWidgetScreen(
                                             transparentMode = true,
                                             avatarStyle = selectedAvatarStyle
                                         )
+                                        WeatherOverlayRenderer.drawWeather(
+                                            canvas = c.nativeCanvas,
+                                            width = size.width,
+                                            height = size.height,
+                                            effect = weatherEffect,
+                                            progress = previewTime,
+                                            loopSeconds = 4.6f,
+                                            layer = WeatherLayer.FRONT
+                                        )
                                     }
                                 }
 
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    listOf("Wave", "Kiss", "Knock", "Angry", "Walk", "Turn").forEach { label ->
+                                    listOf("Wave", "Kiss", "Knock", "Angry", "Walk", "Turn", "Rest", "Sleep").forEach { label ->
                                         Surface(
+                                            modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(14.dp),
                                             color = Color(0x8C231830)
                                         ) {
                                             Text(
                                                 text = label,
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
                                                 color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                                modifier = Modifier.padding(horizontal = 1.dp, vertical = 4.dp)
                                             )
                                         }
                                     }

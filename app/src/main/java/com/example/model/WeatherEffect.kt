@@ -1,14 +1,24 @@
 package com.example.model
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.tan
 
 /**
  * Optional floating weather overlays drawn directly over a 100% transparent background
@@ -26,114 +36,265 @@ enum class WeatherEffect(val label: String) {
     }
 }
 
+/** Which side of the character a part of the weather is on. */
+enum class WeatherLayer { BACK, FRONT, ALL }
+
+/**
+ * Snow, rain and sun with depth: far parts are small, pale and slow, near ones large and fast.
+ *
+ * The soft shapes are drawn once into tiny pictures and then only copied, so a frame needs no blur
+ * and creates almost nothing. Every loop ends exactly where it starts.
+ */
 object WeatherOverlayRenderer {
 
+    private const val TAU = (2 * PI).toFloat()
+
+    /**
+     * @param progress position in the loop, 0 to 1
+     * @param loopSeconds how long that loop takes, so that things fall equally fast everywhere
+     */
     fun drawWeather(
         canvas: Canvas,
         width: Float,
         height: Float,
         effect: WeatherEffect,
-        progress: Float
+        progress: Float,
+        loopSeconds: Float = 2f,
+        layer: WeatherLayer = WeatherLayer.ALL
     ) {
-        if (effect == WeatherEffect.NONE) return
-        val p = progress % 1f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val unit = min(width, height) * 0.045f
-
+        val p = progress - floor(progress)
         when (effect) {
-            WeatherEffect.SNOW -> {
-                // Soft floating snowflakes drifting across the transparent canvas
-                for (i in 0 until 18) {
-                    val seed = i * 1.618f
-                    val baseX = ((seed * 0.67f) % 1f) * width
-                    val drift = sin(p * PI * 2f + seed * 3f).toFloat() * width * 0.035f
-                    val fy = (((p + seed * 0.43f) % 1f) * (height + unit * 2f)) - unit
-                    val r = unit * (0.42f + (i % 3) * 0.22f)
-                    paint.color = Color.argb(if (i % 2 == 0) 225 else 175, 255, 255, 255)
-                    canvas.drawCircle(baseX + drift, fy, max(2f, r), paint)
-                    // Subtle soft pale-blue core ring for visibility on light wallpapers
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = 1.2f
-                    paint.color = Color.argb(110, 179, 229, 252)
-                    canvas.drawCircle(baseX + drift, fy, max(2f, r), paint)
-                    paint.style = Paint.Style.FILL
-                }
-            }
-            WeatherEffect.RAIN -> {
-                // Gentle diagonal raindrops
-                paint.style = Paint.Style.STROKE
-                paint.strokeCap = Paint.Cap.ROUND
-                paint.strokeWidth = max(1.8f, unit * 0.24f)
-                for (i in 0 until 16) {
-                    val seed = i * 1.37f
-                    val rx = ((seed * 0.71f) % 1f) * width
-                    val ry = (((p * 1.4f + seed * 0.39f) % 1f) * (height + unit * 4f)) - unit * 2f
-                    val len = unit * (2.2f + (i % 3) * 0.6f)
-                    paint.color = Color.argb(if (i % 2 == 0) 195 else 140, 129, 212, 250)
-                    canvas.drawLine(rx, ry, rx - len * 0.25f, ry + len, paint)
-                }
-                paint.style = Paint.Style.FILL
-            }
-            WeatherEffect.SUN -> {
-                // Warm golden sun orb in upper-left corner with softly breathing rays (still 100% transparent!)
-                val sx = width * 0.14f
-                val sy = height * 0.22f
-                val coreR = min(width, height) * 0.11f
-                val pulse = 0.92f + 0.10f * sin(p * PI * 2f).toFloat()
-
-                paint.color = Color.argb(55, 255, 213, 79)
-                canvas.drawCircle(sx, sy, coreR * 1.95f * pulse, paint)
-                paint.color = Color.argb(95, 255, 224, 130)
-                canvas.drawCircle(sx, sy, coreR * 1.35f * pulse, paint)
-                paint.color = Color.argb(235, 255, 213, 79)
-                canvas.drawCircle(sx, sy, coreR * 0.85f, paint)
-
-                // Gently rotating sun rays
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = max(2f, coreR * 0.16f)
-                paint.strokeCap = Paint.Cap.ROUND
-                paint.color = Color.argb(190, 255, 202, 40)
-                val rotOffset = p * 2f * PI.toFloat()
-                for (i in 0 until 8) {
-                    val ang = rotOffset + i * (PI.toFloat() / 4f)
-                    val r1 = coreR * 1.15f
-                    val r2 = coreR * 1.58f * pulse
-                    canvas.drawLine(
-                        sx + cos(ang) * r1,
-                        sy + sin(ang) * r1,
-                        sx + cos(ang) * r2,
-                        sy + sin(ang) * r2,
-                        paint
-                    )
-                }
-                paint.style = Paint.Style.FILL
-
-                // Two floating warm sparkles
-                for (i in 0 until 2) {
-                    val sp = (p + i * 0.5f) % 1f
-                    val fx = width * (0.42f + i * 0.36f)
-                    val fy = height * (0.20f + sin(sp * PI * 2f).toFloat() * 0.08f)
-                    drawSparkle(canvas, fx, fy, coreR * 0.32f, Color.argb(215, 255, 238, 88), paint)
-                }
-            }
+            WeatherEffect.SNOW -> snow(canvas, width, height, p, loopSeconds, layer)
+            WeatherEffect.RAIN -> rain(canvas, width, height, p, loopSeconds, layer)
+            WeatherEffect.SUN -> if (layer != WeatherLayer.FRONT) sun(canvas, width, height, p)
             WeatherEffect.NONE -> Unit
         }
     }
 
-    private fun drawSparkle(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int, paint: Paint) {
-        val inn = r * 0.35f
-        val path = Path().apply {
-            moveTo(cx, cy - r)
-            lineTo(cx + inn, cy - inn)
-            lineTo(cx + r, cy)
-            lineTo(cx + inn, cy + inn)
-            lineTo(cx, cy + r)
-            lineTo(cx - inn, cy + inn)
-            lineTo(cx - r, cy)
-            lineTo(cx - inn, cy - inn)
-            close()
+    /** The same "random" number between 0 and 1 for the same [index] and [salt], in every frame. */
+    private fun random(index: Int, salt: Int): Float {
+        var h = index * 374_761_393 + salt * 668_265_263
+        h = (h xor (h ushr 13)) * 1_274_126_177
+        return ((h xor (h ushr 16)) and 0xFFFF) / 65_536f
+    }
+
+    private fun smooth(from: Float, to: Float, x: Float): Float {
+        val t = ((x - from) / (to - from)).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    private fun shows(layer: WeatherLayer, near: Boolean) =
+        layer == WeatherLayer.ALL || (layer == WeatherLayer.FRONT) == near
+
+    private fun Canvas.sprite(sprite: Bitmap, cx: Float, cy: Float, halfW: Float, halfH: Float, alpha: Float, paint: Paint, box: RectF) {
+        if (alpha <= 0.01f) return
+        paint.alpha = (alpha.coerceAtMost(1f) * 255).toInt()
+        box.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
+        drawBitmap(sprite, null, box, paint)
+    }
+
+    // --- Snow ---
+
+    /** Flakes in one lane follow each other at this distance, so a loop only has to move them that far. */
+    private const val FLAKES_PER_LANE = 3
+
+    private fun snow(canvas: Canvas, w: Float, h: Float, p: Float, seconds: Float, layer: WeatherLayer) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val box = RectF()
+        val unit = min(w, h)
+        val lanes = (w / h * 9f).roundToInt().coerceIn(9, 30)
+        for (lane in 0 until lanes) {
+            val depth = random(lane, 1) // 0 is far away, 1 is close
+            val near = depth > 0.72f
+            if (!shows(layer, near)) continue
+            val steps = max(1, (seconds / (3.1f - 1.5f * depth)).roundToInt())
+            val radius = unit * (0.011f + 0.026f * depth * depth)
+            for (flake in 0 until FLAKES_PER_LANE) {
+                val fall = (random(lane, 2) + (flake + p * steps) / FLAKES_PER_LANE) % 1f
+                // The way sideways depends only on the height: the next flake in the lane takes over.
+                val sway = sin(fall * TAU * 1.0f + random(lane, 3) * TAU) * 0.045f +
+                    sin(fall * TAU * 2f + random(lane, 4) * TAU) * 0.018f
+                val x = w * (0.03f + 0.94f * (lane + random(lane, 5)) / lanes) + sway * unit
+                val alpha = (0.55f + 0.45f * depth) * smooth(0f, 0.14f, fall) * (1f - smooth(0.86f, 1f, fall))
+                val sprite = if (depth > 0.9f) blurredFlake else softFlake
+                canvas.sprite(sprite, x, fall * h, radius * 1.7f, radius * 1.7f, alpha, paint, box)
+            }
         }
-        paint.color = color
-        canvas.drawPath(path, paint)
+    }
+
+    private val softFlake by lazy {
+        disc(48, floatArrayOf(0f, 0.42f, 0.60f, 0.76f, 1f), intArrayOf(
+            Color.WHITE, Color.argb(250, 255, 255, 255), Color.argb(165, 236, 243, 251),
+            Color.argb(42, 160, 184, 212), Color.argb(0, 160, 184, 212)
+        ))
+    }
+
+    /** Very close to the eye, so out of focus. */
+    private val blurredFlake by lazy {
+        disc(64, floatArrayOf(0f, 0.35f, 0.70f, 1f), intArrayOf(
+            Color.argb(215, 255, 255, 255), Color.argb(175, 250, 253, 255),
+            Color.argb(70, 205, 222, 240), Color.argb(0, 170, 195, 222)
+        ))
+    }
+
+    private fun disc(size: Int, stops: FloatArray, colors: IntArray): Bitmap {
+        val half = size / 2f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = RadialGradient(half, half, half, colors, stops, Shader.TileMode.CLAMP)
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { Canvas(it).drawCircle(half, half, half, paint) }
+    }
+
+    // --- Rain ---
+
+    private const val RAIN_TILT_DEG = 9f
+
+    private fun rain(canvas: Canvas, w: Float, h: Float, p: Float, seconds: Float, layer: WeatherLayer) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val box = RectF()
+        val unit = min(w, h)
+        val drops = (w / h * 20f).roundToInt().coerceIn(18, 64)
+        val lean = tan(RAIN_TILT_DEG * PI.toFloat() / 180f)
+        for (drop in 0 until drops) {
+            val depth = random(drop, 11)
+            if (!shows(layer, depth > 0.7f)) continue
+            val falls = max(1, (seconds / (0.95f - 0.4f * depth)).roundToInt())
+            val fall = (random(drop, 12) + p * falls) % 1f
+            val length = unit * (0.09f + 0.15f * depth)
+            val ground = h * (0.86f + 0.10f * depth)
+            val y = -length + fall * (ground + length)
+            val x = w * (0.04f + 0.92f * (drop + random(drop, 13)) / drops) + (h * 0.5f - y) * lean
+            val alpha = (0.42f + 0.55f * depth) * smooth(0f, h * 0.26f, y) * (1f - smooth(0.95f, 1f, fall))
+            canvas.save()
+            canvas.rotate(RAIN_TILT_DEG, x, y)
+            canvas.sprite(streak, x, y, max(1.1f, unit * (0.006f + 0.007f * depth)), length / 2f, alpha, paint, box)
+            canvas.restore()
+        }
+        ripples(canvas, w, h, p, seconds, layer, unit)
+    }
+
+    /** Where drops hit the ground: a flat ring that widens, and two tiny drops that jump up. */
+    private fun ripples(canvas: Canvas, w: Float, h: Float, p: Float, seconds: Float, layer: WeatherLayer, unit: Float) {
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        val box = RectF()
+        val count = (w / h * 6f).roundToInt().coerceIn(6, 18)
+        val times = max(1, (seconds / 0.7f).roundToInt())
+        for (i in 0 until count) {
+            val depth = random(i, 21)
+            if (!shows(layer, depth > 0.6f)) continue
+            val age = (random(i, 22) + p * times) % 1f
+            val x = w * (0.06f + 0.88f * (i + random(i, 23)) / count)
+            val y = h * (0.88f + 0.08f * depth)
+            val r = unit * (0.012f + 0.050f * age) * (0.7f + 0.5f * depth)
+            val alpha = (1f - age) * (1f - age) * (0.45f + 0.4f * depth)
+            line.strokeWidth = max(0.8f, unit * 0.006f)
+            line.color = Color.argb((alpha * 255).toInt(), 156, 194, 228)
+            box.set(x - r, y - r * 0.32f, x + r, y + r * 0.32f)
+            canvas.drawOval(box, line)
+            if (age < 0.5f) {
+                val jump = age * 2f
+                val up = unit * 0.055f * 4f * jump * (1f - jump) * (0.6f + 0.6f * depth)
+                fill.color = Color.argb(((1f - jump) * 190).toInt(), 205, 226, 245)
+                val drop = max(0.8f, unit * 0.0065f)
+                canvas.drawCircle(x - unit * 0.03f * jump, y - up, drop, fill)
+                canvas.drawCircle(x + unit * 0.022f * jump, y - up * 0.7f, drop, fill)
+            }
+        }
+    }
+
+    /** One falling drop: invisible at its tail, bright at its head, with soft sides. */
+    private val streak by lazy {
+        val width = 12
+        val height = 128
+        val along = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, height.toFloat(),
+                intArrayOf(Color.argb(0, 120, 165, 208), Color.argb(150, 132, 176, 216), Color.argb(255, 190, 219, 244), Color.argb(0, 190, 219, 244)),
+                floatArrayOf(0f, 0.55f, 0.95f, 1f), Shader.TileMode.CLAMP
+            )
+        }
+        val across = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, width.toFloat(), 0f,
+                intArrayOf(Color.TRANSPARENT, Color.BLACK, Color.BLACK, Color.TRANSPARENT),
+                floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP
+            )
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        }
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+            val canvas = Canvas(it)
+            canvas.drawPaint(along)
+            canvas.drawPaint(across)
+        }
+    }
+
+    // --- Sun ---
+
+    private fun sun(canvas: Canvas, w: Float, h: Float, p: Float) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val box = RectF()
+        val unit = min(w, h)
+        val cx = max(w * 0.13f, unit * 0.33f)
+        val cy = h * 0.5f - unit * 0.5f + unit * 0.33f
+
+        // Beams of light that slowly get stronger and weaker, each at its own moment
+        val reach = unit * 1.35f
+        val beam = Paint(Paint.ANTI_ALIAS_FLAG)
+        val path = Path()
+        for (i in 0 until 6) {
+            val angle = (4f + i * 14.5f + random(i, 31) * 5f) * PI.toFloat() / 180f
+            val half = (2.2f + random(i, 32) * 2.6f) * PI.toFloat() / 180f
+            // Fades out inside the picture: a beam that is cut off by the edge looks like a sticker
+            val length = min(reach, (h - cy) * 0.98f / max(0.05f, sin(angle + half)))
+            beam.shader = RadialGradient(
+                cx, cy, length * 0.97f,
+                intArrayOf(Color.argb(150, 255, 226, 140), Color.argb(84, 255, 222, 130), Color.argb(0, 255, 215, 120)),
+                floatArrayOf(0.08f, 0.5f, 1f), Shader.TileMode.CLAMP
+            )
+            val light = 0.62f + 0.38f * sin(p * TAU + random(i, 33) * TAU)
+            for (soft in 1..3) {
+                val spread = half * soft / 2f
+                path.reset()
+                path.moveTo(cx, cy)
+                path.lineTo(cx + cos(angle - spread) * length, cy + sin(angle - spread) * length)
+                path.lineTo(cx + cos(angle + spread) * length, cy + sin(angle + spread) * length)
+                path.close()
+                beam.alpha = (light * 72).toInt()
+                canvas.drawPath(path, beam)
+            }
+        }
+
+        val breath = 1f + 0.035f * sin(p * TAU)
+        canvas.sprite(sunGlow, cx, cy, unit * 0.32f * breath, unit * 0.32f * breath, 1f, paint, box)
+        canvas.sprite(sunDisc, cx, cy, unit * 0.125f, unit * 0.125f, 1f, paint, box)
+
+        // Dust that lights up while it floats through the beams
+        for (i in 0 until 9) {
+            val life = (random(i, 41) + p) % 1f
+            val x = cx + unit * 0.35f + (w * 0.92f - cx - unit * 0.35f) * (i + random(i, 42)) / 9f + unit * 0.05f * life
+            val y = h * (0.18f + 0.62f * random(i, 43)) - unit * 0.07f * life
+            val r = unit * (0.010f + 0.014f * random(i, 44))
+            canvas.sprite(mote, x, y, r, r, sin(life * PI.toFloat()) * 0.85f, paint, box)
+        }
+    }
+
+    private val sunGlow by lazy {
+        disc(160, floatArrayOf(0f, 0.30f, 0.52f, 0.76f, 1f), intArrayOf(
+            Color.argb(235, 255, 232, 150), Color.argb(190, 255, 220, 120), Color.argb(92, 255, 204, 96),
+            Color.argb(28, 255, 192, 84), Color.argb(0, 255, 186, 80)
+        ))
+    }
+
+    private val sunDisc by lazy {
+        disc(96, floatArrayOf(0f, 0.55f, 0.82f, 0.93f, 1f), intArrayOf(
+            Color.rgb(255, 254, 242), Color.rgb(255, 247, 208), Color.rgb(255, 228, 134),
+            Color.argb(200, 255, 214, 106), Color.argb(0, 255, 206, 96)
+        ))
+    }
+
+    private val mote by lazy {
+        disc(32, floatArrayOf(0f, 0.35f, 1f), intArrayOf(
+            Color.argb(255, 255, 250, 220), Color.argb(200, 255, 226, 140), Color.argb(0, 255, 205, 100)
+        ))
     }
 }

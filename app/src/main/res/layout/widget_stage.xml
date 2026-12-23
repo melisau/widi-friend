@@ -1,9 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The transparent stage on the wallpaper: one picture, and the frames that the launcher plays by itself. -->
+<!-- The transparent stage on the wallpaper: one picture, and the frames that the launcher plays by itself.
+     An empty loop keeps its timer, and new frames start only when that runs out: keep the intervals short. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="0dp"
     android:layout_weight="1">
+
+    <!-- Moving sun, behind the character -->
+    <ViewFlipper
+        android:id="@+id/widget_weather_back"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:animateFirstView="false"
+        android:autoStart="true"
+        android:flipInterval="1000"
+        android:importantForAccessibility="noHideDescendants"
+        android:measureAllChildren="false"
+        android:visibility="gone" />
 
     <ImageView
         android:id="@+id/widget_pet_image"
@@ -19,6 +32,18 @@
         android:animateFirstView="false"
         android:autoStart="true"
         android:flipInterval="160"
+        android:importantForAccessibility="noHideDescendants"
+        android:measureAllChildren="false"
+        android:visibility="gone" />
+
+    <!-- Moving snow or rain, in front of it -->
+    <ViewFlipper
+        android:id="@+id/widget_weather_front"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:animateFirstView="false"
+        android:autoStart="true"
+        android:flipInterval="1000"
         android:importantForAccessibility="noHideDescendants"
         android:measureAllChildren="false"
         android:visibility="gone" />
