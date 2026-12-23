@@ -10,8 +10,10 @@ import android.os.PowerManager
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.ViewFlipper
 import androidx.test.core.app.ApplicationProvider
 import com.example.R
+import com.example.model.IdleActivity
 import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
@@ -114,6 +116,52 @@ class PawsyWidgetProviderTest {
         assertNull(view().findViewById<View>(R.id.widget_btn_turn))
         assertEquals(360, picture()!!.width)
     }
+
+    @Test
+    fun `the resting pet moves by itself and stays small in memory`() {
+        assertEquals(0, live().childCount) // power saving: one still picture
+        shadowOf(context.getSystemService(Context.POWER_SERVICE) as PowerManager).setIsPowerSaveMode(false)
+        for (mood in PetMood.selectableMoods) {
+            save("Live $mood", mood = mood)
+            waitFor { message() == "Live $mood" }
+            Thread.sleep(300) // the label is set first, the frames follow one by one
+            val pictures = List(live().childCount) { (live().getChildAt(it) as ImageView).drawable as BitmapDrawable }.map { it.bitmap }
+            assertTrue("$mood: ${pictures.size} frames", pictures.size in 20..80)
+            assertTrue("$mood moves", pictures.any { !it.sameAs(pictures[0]) })
+            assertEquals(View.VISIBLE, live().visibility)
+        }
+    }
+
+    @Test
+    fun `a visit moves by itself too`() {
+        shadowOf(context.getSystemService(Context.POWER_SERVICE) as PowerManager).setIsPowerSaveMode(false)
+        PawsyWidgetState.saveAndRefresh(
+            context = context, title = "Pip arrived!", message = "Pip: Hi!", badge = "",
+            species = PetSpecies.BOY, reactionType = ReactionType.TEA_COFFEE, isDualScene = true,
+            companionSpecies = PetSpecies.GIRL, mood = PetMood.HAPPY, visitorMood = PetMood.LOVED
+        )
+        waitFor { message() == "Pip: Hi!" }
+        Thread.sleep(300) // the label is set first, the frames follow one by one
+        val pictures = List(live().childCount) { ((live().getChildAt(it) as ImageView).drawable as BitmapDrawable).bitmap }
+        assertEquals(20, pictures.size)
+        assertTrue(pictures.any { !it.sameAs(pictures[0]) })
+        assertEquals(View.VISIBLE, live().visibility)
+    }
+
+    @Test
+    fun `an awake pet walks to both edges, a sleepy one stays`() {
+        val walk = LiveScript.frames(IdleActivity.WINK, PetMood.HAPPY, compact = false)
+        assertEquals(1f, walk.maxOf { it.shift })
+        assertEquals(-1f, walk.minOf { it.shift })
+        assertEquals(walk.first().shift, walk.last().shift)
+        for (activity in IdleActivity.entries) for (mood in PetMood.entries) {
+            val pictures = LiveScript.frames(activity, mood, compact = false).map { it.pose }.toSet().size
+            assertTrue("$activity $mood: $pictures pictures", pictures <= 18)
+        }
+        assertEquals(1, LiveScript.frames(IdleActivity.LIE_ON_SIDE, PetMood.SLEEPY, compact = false).map { it.shift }.toSet().size)
+    }
+
+    private fun live(): ViewFlipper = view().findViewById(R.id.widget_live)
 
     private fun tap(mode: String) = PawsyWidgetProvider().onReceive(
         context,
