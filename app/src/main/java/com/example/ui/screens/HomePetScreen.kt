@@ -234,7 +234,7 @@ fun HomePetScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "My Mood Today (carried when visiting)",
+                        text = "My Mood Today (at home and when visiting)",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onBackground
                     )

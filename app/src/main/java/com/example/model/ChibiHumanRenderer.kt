@@ -127,7 +127,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         b = min(width * 0.42f, height * 0.34f).coerceAtLeast(16f)
         u = b * style.height.heightScale
         ink = max(0.7f, b * 0.024f)
-        val cx = width * 0.5f + pose.walkX.coerceIn(-1f, 1f) * max(0f, width * 0.5f - b * 1.1f)
+        val cx = width * 0.5f + pose.walkX.coerceIn(-1.6f, 1.6f) * max(0f, width * 0.5f - b * 1.1f)
         val groundY = height * (if (transparentMode) 0.91f else 0.89f)
         val feetY = groundY - pose.hopOffset * u * 0.40f
 
@@ -136,7 +136,8 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         rx = b * 0.59f
         ry = b * 0.54f
         bodyRx = u * 0.42f * style.height.widthScale
-        hipY = -legH - abs(sin(pose.walkCycle)) * u * 0.05f
+        val standing = -legH - abs(sin(pose.walkCycle)) * u * 0.05f
+        hipY = standing + (-b * (RoomPainter.SEAT + 0.07f) - standing) * pose.sitAmount
         shoulderY = hipY - bodyH + u * 0.06f
         headCy = shoulderY - b * 0.03f - ry * 0.80f
 
@@ -145,13 +146,17 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
 
         canvas.save()
         canvas.translate(cx, feetY)
-        rig.restingTransform(length = -headCy + ry, unit = b)
+        val length = -headCy + ry
+        rig.bed(length, b)
+        canvas.save()
+        rig.hideUnderBlanket(length, -shoulderY, b)
+        rig.restingTransform(length, b)
         canvas.rotate(
             when {
                 pose.angryAmount > 0.05f -> sin(pose.walkCycle * 3.5f) * 5.2f * pose.angryAmount
                 pose.kissAmount > 0.05f -> 5.5f * pose.kissAmount * (if (rig.sinY >= 0f) 1f else -1f)
                 pose.waveStrength > 0.05f -> -3f * pose.waveStrength
-                else -> sin(pose.walkCycle) * 1.8f
+                else -> sin(pose.walkCycle) * 1.8f + sin(pose.busyPhase) * 6f * pose.danceAmount
             }
         )
         canvas.scale(pose.squashX, pose.squashY)
@@ -171,10 +176,13 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
 
         if (shape.curtain) backCurtain()
         if (style.hairStyle == HairStyle.PONYTAIL && rig.cosY > 0f) ponytail()
-        legs()
+        // Somebody who sits has the thighs in front of the body
+        val legsInFront = pose.sitAmount > 0.4f && rig.cosY > -0.2f
+        if (!legsInFront) legs()
         if (leftBehind) arm(false, left)
         if (rightBehind) arm(true, right)
         torso()
+        if (legsInFront) legs()
         if (!leftBehind && !leftOverFace) arm(false, left)
         if (!rightBehind && !rightOverFace) arm(true, right)
 
@@ -183,6 +191,8 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         if (style.hairStyle == HairStyle.PONYTAIL && rig.cosY <= 0f) ponytail()
         if (leftOverFace) arm(false, left)
         if (rightOverFace) arm(true, right)
+        canvas.restore()
+        rig.blanket(length, -shoulderY, b, skin.midHex, skinInk)
         canvas.restore()
 
         val handReach = u * 0.44f
@@ -211,10 +221,15 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             val step = -sin(pose.walkCycle) * side
             val lift = max(0f, cos(pose.walkCycle) * side) * abs(sin(pose.walkCycle)) * u * 0.10f
             val hipX = side * bodyRx * 0.46f * rig.cosY
-            val footX = hipX + step * rig.sinY * u * 0.22f
+            val sit = pose.sitAmount
+            val kneeOut = (rig.sinY * u * 0.34f + side * rig.cosY * u * 0.05f) * sit
+            val footX = hipX + step * rig.sinY * u * 0.22f + kneeOut
             val footY = -u * 0.07f - lift - max(0f, step * rig.cosY) * u * 0.03f
             val shade = if (far) 0.28f else 0f
-            rig.limb(hipX, hipY, footX, footY - u * 0.07f, w, blend(pants, Color.BLACK, shade), INK, ink)
+            val ankle = footY - u * 0.07f
+            val kneeY = (hipY + ankle) * 0.5f + (hipY + u * 0.07f - (hipY + ankle) * 0.5f) * sit
+            val knee = CharacterRig.ArmJoints((footX - hipX) * (0.5f + 0.5f * sit), kneeY - hipY, footX - hipX, ankle - hipY)
+            rig.bentLimb(hipX, hipY, knee, w, blend(pants, Color.BLACK, shade), INK, ink)
 
             val toe = rig.sinY * u * 0.055f
             val shoeRx = u * (0.135f + 0.045f * abs(rig.sinY))
@@ -306,6 +321,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             rig.limb(x0, y0, x0 + joints.elbowX * 0.65f, y0 + joints.elbowY * 0.65f, u * 0.215f, cloth, outfitInk, ink)
         }
         if (rig.holds(isRight)) rig.heldProp(pose.prop, hx, hy, u * 0.92f)
+        if (isRight && pose.wipeAmount > 0.3f) rig.cloth(hx, hy, u)
     }
 
     // --- head ------------------------------------------------------------------

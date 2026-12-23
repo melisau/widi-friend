@@ -59,6 +59,9 @@ import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
 import androidx.compose.material.icons.rounded.SentimentVeryDissatisfied
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.LaptopMac
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.WavingHand
 import androidx.compose.material.icons.rounded.Weekend
@@ -73,6 +76,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,10 +99,10 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AvatarStyle
 import com.example.model.DualSceneRenderer
 import com.example.model.MoodEffects
-import com.example.model.Pet3DRenderer
 import com.example.model.PetMood
 import com.example.model.PetPoseState
 import com.example.model.HeldProp
+import com.example.model.HomeScene
 import com.example.model.IdleActivity
 import com.example.model.IdleLife
 import com.example.model.PetSpecies
@@ -149,6 +153,8 @@ fun PetMood.icon(): ImageVector = when (this) {
     PetMood.LOVED -> Icons.Rounded.Favorite
     PetMood.SLEEPY -> Icons.Rounded.Bedtime
     PetMood.GREETING -> Icons.Rounded.Shuffle
+    PetMood.WORKING -> Icons.Rounded.LaptopMac
+    PetMood.DANCING -> Icons.Rounded.MusicNote
 }
 
 @Composable
@@ -268,23 +274,43 @@ fun InteractivePetStage(
     var idleEnding by remember { mutableStateOf(false) }
     val idleAmount = remember { Animatable(0f) }
     val leftAlone = activeEvent == null && !isStrolling && targetYaw == 0f
-    LaunchedEffect(ownMood, leftAlone) {
+    // Counts the taps on "Clean"
+    var cleanRequest by remember { mutableIntStateOf(0) }
+    var cleanDone by remember { mutableIntStateOf(0) }
+    LaunchedEffect(ownMood, leftAlone, cleanRequest) {
         idleEnding = true
         idleAmount.animateTo(0f, tween(260))
         if (!leftAlone) return@LaunchedEffect
-        delay(if (ownMood == PetMood.SLEEPY) 600L else 2_200L)
+        fun hour() = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        // A chosen mood starts at once with what is most typical for it.
+        var next = IdleLife.typical(ownMood)
+        if (cleanRequest != cleanDone) {
+            cleanDone = cleanRequest
+            next = IdleActivity.CLEAN_SCREEN
+        } else {
+            delay(350L)
+        }
         while (true) {
-            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            idleActivity = IdleLife.pick(ownMood, Random.Default, hour, idleActivity)
-            val leaning = idleActivity == IdleActivity.LEAN_LEFT || idleActivity == IdleActivity.LEAN_RIGHT
-            val duration = if (leaning) 1_900 else if (idleActivity.isLying) 800 else 380
+            idleActivity = next
+            val duration = if (next.walksThere) 1_900 else if (next.isLying) 1_100 else 380
             idleEnding = false
             idleAmount.animateTo(1f, tween(duration, easing = LinearEasing))
-            delay(if (idleActivity.isLying || leaning) 9_000L else if (idleActivity == IdleActivity.WINK) 1_100L else 4_200L)
+            while (next == idleActivity) {
+                delay(if (next.isLying || next.walksThere) 12_000L else if (next == IdleActivity.WINK) 1_100L else 5_600L)
+                next = IdleLife.pick(ownMood, Random.Default, hour(), idleActivity)
+            }
             idleEnding = true
             idleAmount.animateTo(0f, tween(duration, easing = LinearEasing))
-            delay(Random.nextLong(1_500L, 4_000L))
+            delay(Random.nextLong(700L, 1_800L))
         }
+    }
+
+    // The own reaction is over after a moment, then the mood of the day is back. Visitors stay.
+    LaunchedEffect(activeEvent?.id) {
+        val event = activeEvent ?: return@LaunchedEffect
+        if (event.isVisitor) return@LaunchedEffect
+        delay(if (event.isDualScene) 12_000L else 4_500L)
+        onDismissVisitor()
     }
 
     // Play 3D reaction choreography immediately on every reaction event!
@@ -680,22 +706,17 @@ fun InteractivePetStage(
                                 note = activeEvent.note
                             )
                         } else {
-                            Pet3DRenderer.drawPet(
+                            HomeScene.draw(
                                 canvas = composeCanvas.nativeCanvas,
                                 width = size.width,
                                 height = size.height,
                                 species = shownSpecies,
-                                pose = livePose,
-                                transparentMode = false,
-                                avatarStyle = shownAvatarStyle
-                            )
-                            MoodEffects.drawMoodBadgeFor(
-                                canvas = composeCanvas.nativeCanvas,
-                                width = size.width,
-                                height = size.height,
+                                style = shownAvatarStyle,
                                 pose = livePose,
                                 mood = if (activeEvent == null) ownMood else activeEvent.visitorMood,
-                                progress = dualProgress
+                                progress = dualProgress,
+                                transparent = false,
+                                furniture = activeEvent?.isVisitor != true
                             )
                         }
                         WeatherOverlayRenderer.drawWeather(
@@ -777,6 +798,19 @@ fun InteractivePetStage(
                         onClick = { isStrolling = !isStrolling },
                         modifier = Modifier.weight(1f),
                         testTag = "pose_walk_btn"
+                    )
+                    StagePoseChip(
+                        icon = Icons.Rounded.CleaningServices,
+                        label = "Clean",
+                        isActive = idleActivity == IdleActivity.CLEAN_SCREEN,
+                        onClick = {
+                            isStrolling = false
+                            targetYaw = 0f
+                            targetLookX = 0f
+                            cleanRequest++
+                        },
+                        modifier = Modifier.weight(1f),
+                        testTag = "pose_clean_btn"
                     )
                 }
             } else {

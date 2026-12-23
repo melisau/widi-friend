@@ -2,11 +2,9 @@ package com.example.model
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -20,15 +18,6 @@ import kotlin.math.sin
  * Supports preserved daily moods (`visitorMood`, `hostMood`) and all 14 dual choreographies.
  */
 object DualSceneRenderer {
-
-    private val SOFA_LIGHT = Color.parseColor("#9AD0F5")
-    private val SOFA_MID = Color.parseColor("#73B3E6")
-    private val SOFA_DARK = Color.parseColor("#4C88B8")
-    private val SOFA_INK = Color.parseColor("#355C7D")
-    private val PILLOW_LIGHT = Color.parseColor("#DEF0FC")
-    private val PILLOW_MID = Color.parseColor("#B8DCF5")
-    private val STAR_GOLD = Color.parseColor("#FFD166")
-    private val WOOD_LEG = Color.parseColor("#8C5D43")
 
     fun drawDualScene(
         canvas: Canvas,
@@ -50,14 +39,16 @@ object DualSceneRenderer {
         val phase = p * 2f * PI.toFloat()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Draw cute star sofa behind both characters when sitting together!
-        if (reaction == ReactionType.SIT) {
-            drawCozyStarSofa(canvas, width, height, transparentMode, paint)
-        }
+        // The furniture of the home stays where it is. To sit together both go to the sofa.
+        val sitting = reaction == ReactionType.SIT
+        val layout = RoomLayout(width, height, transparentMode)
+        RoomPainter(canvas, layout).behind(if (sitting) Seat.SOFA else Seat.NONE)
+        canvas.save()
+        if (sitting) canvas.translate(layout.sofaX - width * 0.5f, 0f)
 
-        val charW = width * 0.54f
-        val charH = if (reaction == ReactionType.SIT) height * 0.86f else height * 0.96f
-        val baseTopY = if (reaction == ReactionType.SIT) height * 0.04f else height * 0.02f
+        val charW = if (sitting) width else width * 0.54f
+        val charH = if (sitting) height else height * 0.96f
+        val baseTopY = if (sitting) 0f else height * 0.02f
 
         // Close enough for a gift to pass from hand to hand, also on a wide widget
         val body = min(charW * 0.42f, charH * 0.34f)
@@ -68,10 +59,10 @@ object DualSceneRenderer {
             ReactionType.SIT -> {
                 val sway = sin(phase).toFloat() * 0.06f
                 Quad(
-                    -width * 0.145f,
-                    PetPoseState(yawDeg = 22f + sway * 16f, lookX = 0.45f, squashX = 1.04f, squashY = 0.92f, blinkAmount = if (p in 0.42f..0.48f) 1f else 0f, tailWag = p * 8f),
-                    width * 0.145f,
-                    PetPoseState(yawDeg = -22f - sway * 16f, lookX = -0.45f, squashX = 1.04f, squashY = 0.92f, blinkAmount = if (p in 0.72f..0.78f) 1f else 0f, tailWag = p * 8f + 1.2f)
+                    -layout.unit * 0.55f,
+                    PetPoseState(yawDeg = 22f + sway * 16f, lookX = 0.45f, sitAmount = 1f, blinkAmount = if (p in 0.42f..0.48f) 1f else 0f, tailWag = p * 8f),
+                    layout.unit * 0.55f,
+                    PetPoseState(yawDeg = -22f - sway * 16f, lookX = -0.45f, sitAmount = 1f, blinkAmount = if (p in 0.72f..0.78f) 1f else 0f, tailWag = p * 8f + 1.2f)
                 )
             }
             ReactionType.HUG -> {
@@ -194,10 +185,6 @@ object DualSceneRenderer {
         Pet3DRenderer.drawPet(canvas, charW, charH, hostSpecies, hostPose, transparentMode, hostStyle)
         canvas.restore()
 
-        if (reaction == ReactionType.SIT) {
-            drawSofaFrontLip(canvas, width, height, paint)
-        }
-
         // Subtle ambient mood badges above visitor & host when they carry a mood!
         val badgeUnit = min(width, height) * 0.14f
         if (visitorMood != null) {
@@ -210,74 +197,7 @@ object DualSceneRenderer {
         // Draw gift/scene props & shared heart/steam FX
         DualPropsRenderer.drawReactionProp(canvas, width, height, reaction, p, paint)
         drawSharedDualEffects(canvas, width, height, reaction, p, paint)
-    }
-
-    private fun drawCozyStarSofa(canvas: Canvas, width: Float, height: Float, transparentMode: Boolean, paint: Paint) {
-        val unit = min(width * 0.34f, height * 0.42f)
-        val cx = width * 0.5f
-        val baseY = height * (if (transparentMode) 0.90f else 0.89f)
-        val sofaW = min(width * 0.88f, unit * 2.55f)
-        val left = cx - sofaW * 0.5f
-        val right = cx + sofaW * 0.5f
-        val seatY = baseY - unit * 0.44f
-        val backTopY = baseY - unit * 1.18f
-        val inkW = max(1.4f, unit * 0.036f)
-
-        paint.color = WOOD_LEG
-        val footW = sofaW * 0.07f
-        val footH = unit * 0.14f
-        canvas.drawRoundRect(RectF(left + sofaW * 0.08f, baseY - footH, left + sofaW * 0.08f + footW, baseY), footW * 0.3f, footW * 0.3f, paint)
-        canvas.drawRoundRect(RectF(right - sofaW * 0.08f - footW, baseY - footH, right - sofaW * 0.08f, baseY), footW * 0.3f, footW * 0.3f, paint)
-
-        val backRect = RectF(left + sofaW * 0.05f, backTopY, right - sofaW * 0.05f, seatY + unit * 0.18f)
-        paint.shader = LinearGradient(cx, backTopY, cx, seatY, SOFA_LIGHT, SOFA_MID, Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(backRect, unit * 0.24f, unit * 0.24f, paint)
-        paint.shader = null
-        strokeRoundRect(canvas, backRect, unit * 0.24f, SOFA_INK, inkW, paint)
-
-        for (side in listOf(-1f, 1f)) {
-            canvas.save()
-            canvas.translate(cx + side * sofaW * 0.30f, seatY - unit * 0.10f)
-            canvas.rotate(side * 12f)
-            val pillRect = RectF(-sofaW * 0.13f, -unit * 0.26f, sofaW * 0.13f, unit * 0.26f)
-            paint.shader = LinearGradient(0f, -unit * 0.26f, 0f, unit * 0.26f, PILLOW_LIGHT, PILLOW_MID, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(pillRect, unit * 0.18f, unit * 0.18f, paint)
-            paint.shader = null
-            strokeRoundRect(canvas, pillRect, unit * 0.18f, SOFA_INK, inkW * 0.8f, paint)
-            canvas.restore()
-        }
-
-        val baseRect = RectF(left + sofaW * 0.03f, seatY - unit * 0.08f, right - sofaW * 0.03f, baseY - footH * 0.72f)
-        paint.color = SOFA_MID
-        canvas.drawRoundRect(baseRect, unit * 0.18f, unit * 0.18f, paint)
-        strokeRoundRect(canvas, baseRect, unit * 0.18f, SOFA_INK, inkW, paint)
-
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = inkW * 0.65f
-        paint.color = withAlpha(SOFA_DARK, 175)
-        canvas.drawLine(cx, seatY - unit * 0.06f, cx, baseY - footH * 0.8f, paint)
-        paint.style = Paint.Style.FILL
-
-        val armW = sofaW * 0.11f
-        for (side in listOf(-1f, 1f)) {
-            val ax = if (side < 0f) left else right - armW
-            val armRect = RectF(ax, seatY - unit * 0.28f, ax + armW, baseY - footH * 0.6f)
-            paint.shader = LinearGradient(ax, armRect.top, ax + armW, armRect.bottom, SOFA_LIGHT, SOFA_DARK, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(armRect, armW * 0.45f, armW * 0.45f, paint)
-            paint.shader = null
-            strokeRoundRect(canvas, armRect, armW * 0.45f, SOFA_INK, inkW, paint)
-            MoodEffects.drawFourStar(canvas, armRect.centerX(), armRect.centerY() - unit * 0.02f, armW * 0.29f, STAR_GOLD, paint)
-        }
-    }
-
-    private fun drawSofaFrontLip(canvas: Canvas, width: Float, height: Float, paint: Paint) {
-        val unit = min(width * 0.34f, height * 0.42f)
-        val cx = width * 0.5f
-        val baseY = height * 0.89f
-        val sofaW = min(width * 0.88f, unit * 2.55f)
-        val lipH = unit * 0.09f
-        paint.color = withAlpha(SOFA_DARK, 110)
-        canvas.drawRoundRect(RectF(cx - sofaW * 0.38f, baseY - unit * 0.15f, cx + sofaW * 0.38f, baseY - unit * 0.15f + lipH), lipH * 0.5f, lipH * 0.5f, paint)
+        canvas.restore()
     }
 
     private fun drawSharedDualEffects(canvas: Canvas, width: Float, height: Float, reaction: ReactionType, p: Float, paint: Paint) {
@@ -331,14 +251,6 @@ object DualSceneRenderer {
             }
             else -> Unit
         }
-    }
-
-    private fun strokeRoundRect(canvas: Canvas, rect: RectF, radius: Float, color: Int, width: Float, paint: Paint) {
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = width
-        paint.color = color
-        canvas.drawRoundRect(rect, radius, radius, paint)
-        paint.style = Paint.Style.FILL
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int =

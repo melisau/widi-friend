@@ -83,6 +83,7 @@ import com.example.model.HairColor
 import com.example.model.HairStyle
 import com.example.model.HeightType
 import com.example.model.OutfitColor
+import com.example.model.HomeScene
 import com.example.model.Pet3DRenderer
 import com.example.model.PetPoseState
 import com.example.model.PetSpecies
@@ -240,7 +241,7 @@ fun ProfileWidgetScreen(
                                             loopSeconds = 4.6f,
                                             layer = WeatherLayer.BACK
                                         )
-                                        Pet3DRenderer.drawPet(
+                                        HomeScene.draw(
                                             canvas = c.nativeCanvas,
                                             width = size.width,
                                             height = size.height,
@@ -252,8 +253,10 @@ fun ProfileWidgetScreen(
                                                 tailWag = previewTime * 18f,
                                                 lookX = if (previewYaw > 0f) 0.4f else -0.4f
                                             ),
-                                            transparentMode = true,
-                                            avatarStyle = selectedAvatarStyle
+                                            mood = null,
+                                            progress = previewTime,
+                                            transparent = true,
+                                            style = selectedAvatarStyle
                                         )
                                         WeatherOverlayRenderer.drawWeather(
                                             canvas = c.nativeCanvas,
@@ -271,7 +274,7 @@ fun ProfileWidgetScreen(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    listOf("Wave", "Kiss", "Knock", "Angry", "Walk", "Turn", "Rest", "Sleep").forEach { label ->
+                                    listOf("Wave", "Kiss", "Knock", "Angry", "Walk", "Turn", "Rest", "Sleep", "Clean").forEach { label ->
                                         Surface(
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(14.dp),

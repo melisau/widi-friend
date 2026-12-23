@@ -74,7 +74,7 @@ object MoodEffects {
                 blinkAmount = max(base.blinkAmount, 0.85f * weight),
                 squashY = base.squashY * (1f - 0.03f * sin(phase) * weight)
             )
-            PetMood.GREETING -> base // free: IdleLife decides
+            PetMood.GREETING, PetMood.WORKING, PetMood.DANCING -> base // IdleLife decides
         }
     }
 
@@ -203,7 +203,38 @@ object MoodEffects {
                 val sy = topY + unit * 0.20f + sin(p * PI * 2f).toFloat() * unit * 0.06f
                 drawFourStar(canvas, sx, sy, unit * 0.13f, Color.parseColor("#FFD166"), paint)
             }
+            PetMood.WORKING -> {
+                // Thinking: three dots in a small bubble
+                val x = centerX + unit * 0.62f
+                val y = topY + unit * 0.16f
+                paint.color = Color.WHITE
+                canvas.drawRoundRect(x - unit * 0.34f, y - unit * 0.17f, x + unit * 0.34f, y + unit * 0.17f, unit * 0.17f, unit * 0.17f, paint)
+                canvas.drawCircle(x - unit * 0.30f, y + unit * 0.24f, unit * 0.06f, paint)
+                for (i in 0..2) {
+                    paint.color = withAlpha(Color.parseColor("#3F7CAC"), if ((p * 3f).toInt() == i) 255 else 110)
+                    canvas.drawCircle(x + (i - 1) * unit * 0.18f, y, unit * 0.055f, paint)
+                }
+            }
+            PetMood.DANCING -> {
+                for (i in 0 until 3) {
+                    val np = (p + i / 3f) % 1f
+                    val x = centerX + unit * (if (i == 1) -0.72f else 0.55f + i * 0.14f) + sin(np * PI * 2f).toFloat() * unit * 0.08f
+                    drawNote(canvas, x, topY + unit * (0.62f - np * 0.62f), unit * 0.24f, withAlpha(NOTES[i], ((1f - np * 0.75f) * 255).toInt()), paint)
+                }
+            }
             PetMood.GREETING -> Unit
+        }
+    }
+
+    private val NOTES = intArrayOf(0xFFE255A1.toInt(), 0xFF7C6BE8.toInt(), 0xFF2EC4B6.toInt())
+
+    private fun drawNote(canvas: Canvas, x: Float, y: Float, s: Float, color: Int, paint: Paint) {
+        for (pass in 0..1) { // a light edge keeps it readable on every wallpaper
+            paint.color = if (pass == 0) withAlpha(Color.WHITE, Color.alpha(color)) else color
+            val more = if (pass == 0) s * 0.11f else 0f
+            canvas.drawOval(x - s * 0.36f - more, y + s * 0.12f - more, x + s * 0.16f + more, y + s * 0.50f + more, paint)
+            canvas.drawRect(x + s * 0.04f - more, y - s * 0.72f - more, x + s * 0.16f + more, y + s * 0.32f, paint)
+            canvas.drawRoundRect(x + s * 0.04f - more, y - s * 0.72f - more, x + s * 0.52f + more, y - s * 0.50f + more, s * 0.1f, s * 0.1f, paint)
         }
     }
 
