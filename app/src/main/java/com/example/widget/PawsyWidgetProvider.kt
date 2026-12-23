@@ -28,6 +28,8 @@ import com.example.model.DualSceneRenderer
 import com.example.model.HeldProp
 import com.example.model.HomeScene
 import com.example.model.IdleActivity
+import com.example.model.PetInteraction
+import com.example.visits.VisitChecks
 import com.example.model.IdleLife
 import com.example.model.MoodEffects
 import com.example.model.Pet3DRenderer
@@ -66,6 +68,14 @@ object PawsyWidgetState {
     private const val KEY_TAPS = "widget_taps"
     private const val KEY_RESTING = "widget_resting"
     private const val KEY_NEW_MOOD = "widget_new_mood"
+    private const val KEY_HOME_TITLE = "widget_home_title"
+    private const val KEY_HOME_SPECIES = "widget_home_species"
+    private const val KEY_HOME_STYLE = "widget_home_style"
+    private const val KEY_HOME_MOOD = "widget_home_mood"
+    private const val KEY_VISIT_SEEN = "widget_visit_seen"
+
+    /** A visitor leaves this long after the owner had the screen on. */
+    private const val VISIT_MS = 60 * 60 * 1000L
 
     const val ACTION_WIDGET_REACT = "com.example.widget.ACTION_WIDGET_REACT"
     const val EXTRA_REACTION_TYPE = "extra_reaction_type"
@@ -100,7 +110,14 @@ object PawsyWidgetState {
         val encodedCompanionStyle = companionSpecies?.let {
             (companionStyle ?: AvatarStyle.defaultFor(it)).encode()
         } ?: ""
-        prefs.edit()
+        val edit = prefs.edit()
+        if (reactionType == null && !isDualScene) {
+            edit.putString(KEY_HOME_TITLE, title)
+                .putString(KEY_HOME_SPECIES, species.name)
+                .putString(KEY_HOME_STYLE, encodedStyle)
+                .putString(KEY_HOME_MOOD, mood?.name ?: "")
+        }
+        edit.putLong(KEY_VISIT_SEEN, 0L)
             .putString(KEY_TITLE, title)
             .putString(KEY_MESSAGE, message)
             .putString(KEY_BADGE, badge)
@@ -118,6 +135,69 @@ object PawsyWidgetState {
             .apply()
         // Firestore streams often re-emit the same profile; don't redraw the widget for nothing.
         if (read(context) != before) refreshAll(context)
+    }
+
+    /** The owner's character, also while a visitor is there. */
+    data class Home(val name: String, val species: PetSpecies, val style: AvatarStyle, val mood: PetMood?)
+
+    fun home(context: Context): Home? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val name = prefs.getString(KEY_HOME_TITLE, null)
+        if (name == null) {
+            // Saved by a version before 0.0.0.11
+            val now = read(context)
+            return if (now.isVisit || now.reactionType != null || now.mood == null) null
+            else Home(now.title, now.species, now.avatarStyle, now.mood)
+        }
+        val species = PetSpecies.fromRaw(prefs.getString(KEY_HOME_SPECIES, null))
+        val mood = prefs.getString(KEY_HOME_MOOD, "")?.takeIf { it.isNotBlank() }?.let { PetMood.fromRaw(it) }
+        return Home(name, species, AvatarStyle.decode(prefs.getString(KEY_HOME_STYLE, null), species), mood)
+    }
+
+    /** A friend's character arrives; [host] is the owner's one. */
+    fun saveVisit(context: Context, visit: PetInteraction, host: Home?) {
+        val type = visit.typeEnum
+        val home = host ?: home(context)
+        saveAndRefresh(
+            context = context,
+            title = "${visit.senderPetName} arrived!",
+            message = "${visit.senderPetName}: ${visit.note.ifBlank { type.defaultNote }}",
+            badge = type.label.uppercase(),
+            species = visit.senderSpeciesEnum,
+            avatarStyle = visit.senderAvatarStyleObj,
+            reactionType = type,
+            isDualScene = home != null,
+            companionSpecies = home?.species,
+            companionStyle = home?.style,
+            mood = home?.mood,
+            visitorMood = visit.senderMoodEnum
+        )
+    }
+
+    /**
+     * Called now and then while a visitor is there. The time counts from the first moment with the
+     * screen on, so a visit in the night is still there in the morning.
+     */
+    fun endVisitWhenDue(context: Context, screenOn: Boolean, now: Long) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val seen = prefs.getLong(KEY_VISIT_SEEN, 0L)
+        if (seen == 0L) {
+            if (screenOn) prefs.edit().putLong(KEY_VISIT_SEEN, now).apply()
+            return
+        }
+        // Not before the owner's character is known
+        val home = home(context) ?: return
+        if (now - seen < VISIT_MS) return
+        saveAndRefresh(
+            context = context,
+            title = home.name,
+            message = home.mood?.let { "${home.name} ${it.status}" } ?: home.name,
+            badge = home.mood?.label?.uppercase() ?: "",
+            species = home.species,
+            avatarStyle = home.style,
+            reactionType = null,
+            mood = home.mood
+        )
     }
 
     /** Changes with the next quarter of an hour and with the next tap. */
@@ -234,6 +314,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
     ) {
         renderInBackground(context, appWidgetManager, appWidgetIds)
         scheduleIdle(context)
+        VisitChecks.startIfSignedIn(context.applicationContext)
     }
 
     override fun onDisabled(context: Context) {
@@ -253,8 +334,13 @@ class PawsyWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_IDLE) {
-            // During a visit the picture stays as it is.
-            if (!PawsyWidgetState.read(context).isVisit) PawsyWidgetState.refreshAll(context)
+            // During a visit the picture stays as it is, until the visitor leaves.
+            if (PawsyWidgetState.read(context).isVisit) {
+                val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                PawsyWidgetState.endVisitWhenDue(context, power.isInteractive, System.currentTimeMillis())
+            } else {
+                PawsyWidgetState.refreshAll(context)
+            }
             return
         }
         if (intent.action != PawsyWidgetState.ACTION_WIDGET_REACT) return
@@ -263,6 +349,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         val manager = AppWidgetManager.getInstance(appContext)
         val ids = manager.getAppWidgetIds(ComponentName(appContext, PawsyWidgetProvider::class.java))
         if (ids.isEmpty()) return
+        VisitChecks.checkNow(appContext)
 
         val mode = intent.getStringExtra(PawsyWidgetState.EXTRA_REACTION_TYPE) ?: PawsyWidgetState.MODE_WAVE
         val current = PawsyWidgetState.read(appContext)

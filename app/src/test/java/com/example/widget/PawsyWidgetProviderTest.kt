@@ -12,8 +12,12 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.ViewFlipper
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.example.R
 import com.example.model.IdleActivity
+import com.example.model.PetInteraction
 import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
@@ -43,6 +47,7 @@ class PawsyWidgetProviderTest {
 
     @Before
     fun placeWidget() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
         // Power saving skips the motion, so a tap goes straight to its resting picture.
         shadowOf(context.getSystemService(Context.POWER_SERVICE) as PowerManager).setIsPowerSaveMode(true)
         widgetId = shadowOf(manager).createWidget(PawsyWidgetProvider::class.java, R.layout.widget_pawsy)
@@ -226,6 +231,38 @@ class PawsyWidgetProviderTest {
         waitFor { message() == "Mochi cleans your screen!" }
         assertNotNull(view().findViewById<View>(R.id.widget_btn_clean))
         assertEquals(1, LiveScript.frames(IdleActivity.WORK_AT_DESK, PetMood.WORKING, compact = false).map { it.shift }.toSet().size)
+    }
+
+    @Test
+    fun `visits are looked for regularly until the owner signs out`() {
+        fun states(name: String) = WorkManager.getInstance(context).getWorkInfosForUniqueWork(name).get().map { it.state }
+        com.example.visits.VisitChecks.start(context)
+        com.example.visits.VisitChecks.start(context)
+        assertEquals(listOf(WorkInfo.State.ENQUEUED), states("visit_check"))
+        com.example.visits.VisitChecks.stop(context)
+        assertEquals(listOf(WorkInfo.State.CANCELLED), states("visit_check"))
+    }
+
+    @Test
+    fun `a visitor leaves an hour after the screen was on`() {
+        val hour = 60 * 60 * 1000L
+        save("At home", mood = PetMood.WORKING)
+        val home = PawsyWidgetState.home(context)!!
+        val visit = PetInteraction(id = "v", senderPetName = "Pip", senderPetSpecies = "BOY", type = "HUG", note = "Hi!")
+        PawsyWidgetState.saveVisit(context, visit, host = null)
+        assertTrue(PawsyWidgetState.read(context).isVisit)
+        assertEquals(PetSpecies.GIRL, PawsyWidgetState.read(context).companionSpecies)
+        assertEquals(home, PawsyWidgetState.home(context))
+        PawsyWidgetState.endVisitWhenDue(context, screenOn = false, now = 1 * hour)
+        PawsyWidgetState.endVisitWhenDue(context, screenOn = false, now = 9 * hour)
+        PawsyWidgetState.endVisitWhenDue(context, screenOn = true, now = 10 * hour)
+        PawsyWidgetState.endVisitWhenDue(context, screenOn = true, now = 10 * hour + hour / 2)
+        assertTrue(PawsyWidgetState.read(context).isVisit)
+        PawsyWidgetState.endVisitWhenDue(context, screenOn = false, now = 11 * hour)
+        val after = PawsyWidgetState.read(context)
+        assertTrue(!after.isVisit)
+        assertEquals("Mochi", after.title)
+        assertEquals(PetMood.WORKING, after.mood)
     }
 
     @Test
