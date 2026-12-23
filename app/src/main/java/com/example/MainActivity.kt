@@ -24,11 +24,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -87,7 +87,7 @@ private enum class PawsyTab(
     val unselectedIcon: ImageVector,
     val testTag: String
 ) {
-    PET(R.string.nav_pet, Icons.Rounded.Pets, Icons.Outlined.Pets, "nav_tab_pet"),
+    PET(R.string.nav_pet, Icons.Rounded.EmojiEmotions, Icons.Outlined.EmojiEmotions, "nav_tab_pet"),
     FRIENDS(R.string.nav_friends, Icons.Rounded.Group, Icons.Outlined.Group, "nav_tab_friends"),
     FEED(R.string.nav_feed, Icons.Rounded.Bolt, Icons.Outlined.Bolt, "nav_tab_feed"),
     WIDGET(R.string.nav_profile, Icons.Rounded.Widgets, Icons.Outlined.Widgets, "nav_tab_widget")

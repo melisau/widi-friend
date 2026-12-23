@@ -763,7 +763,7 @@ fun InteractivePetStage(
                     ) {
                         Icon(Icons.Rounded.Favorite, null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("Pücük", style = MaterialTheme.typography.labelMedium)
+                        Text("Kiss", style = MaterialTheme.typography.labelMedium)
                     }
                     TextButton(
                         onClick = { onReplyVisitor(ReactionType.GREETING) },
