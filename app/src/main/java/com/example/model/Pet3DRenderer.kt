@@ -35,7 +35,16 @@ data class PetPoseState(
     val squashY: Float = 1f,
     val tailWag: Float = 0f,        // radians
     val blinkAmount: Float = 0f,    // 0..1 eyelid closed
-    val particleProgress: Float = 0f // 0..1 timeline for floating hearts/steam/confetti
+    val particleProgress: Float = 0f, // 0..1 timeline for floating hearts/steam/confetti
+    val winkAmount: Float = 0f,     // 0..1 one eye closed with a half smile
+    val sadAmount: Float = 0f,      // 0..1 corners of the mouth down, worried brows
+    val hipsAmount: Float = 0f,     // 0..1 both hands on the hips
+    val leanAmount: Float = 0f,     // -1..1 leaning against the left or right edge
+    val lieAmount: Float = 0f,      // 0..1 lying down with the head to the left
+    val prop: HeldProp = HeldProp.NONE,
+    val propOnLeft: Boolean = false, // hand that holds the prop, as seen on screen
+    val holdAmount: Float = 0f,     // 0..1 holding the prop out in front
+    val sipAmount: Float = 0f       // 0..1 lifting the prop to the mouth
 )
 
 private data class SpeciesPalette(
@@ -159,6 +168,7 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
 
         canvas.save()
         canvas.translate(cx, feetY)
+        rig.restingTransform(length = -headCy + u * HEAD_RY, unit = u)
         canvas.rotate(
             when {
                 pose.angryAmount > 0.05f -> sin(pose.walkCycle * 3.5f) * 6f * pose.angryAmount
@@ -174,6 +184,7 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
         val leftBehind = rig.sinY + left.z * 0.4f < -0.35f
         val rightBehind = -rig.sinY + right.z * 0.4f < -0.35f
         val rightOverFace = right.raised && right.z > 0.1f && !rightBehind
+        val leftOverFace = left.raised && left.z > 0.1f && !leftBehind
 
         if (rig.cosY > 0f) tail()
         val leftFootOver = rig.cosY * 0.10f + rig.sinY * 0.23f > 0f
@@ -188,7 +199,7 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
         if (rightFootOver) foot(1f, false)
         if (rig.cosY <= 0f) tail()
         neck()
-        if (!leftBehind) arm(false, left)
+        if (!leftBehind && !leftOverFace) arm(false, left)
         if (!rightBehind && !rightOverFace) arm(true, right)
 
         // Ears beside or behind the head go under it, the one turned to the viewer goes over it.
@@ -204,6 +215,7 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
         if (species == PetSpecies.PIP) daisy()
         if (!muzzleBehind) muzzle()
         face()
+        if (leftOverFace) arm(false, left)
         if (rightOverFace) arm(true, right)
         canvas.restore()
 
@@ -238,7 +250,9 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
         val x = side * rig.cosY * u * 0.38f
         val y = bodyCy - u * 0.12f
         val color = if (far) blend(pal.bodyMid, pal.bodyDark, 0.35f) else blend(pal.bodyMid, pal.bodyLight, 0.25f)
-        rig.limb(x, y, x + dir.x * u * 0.25f, y + dir.y * u * 0.25f, u * 0.20f, color, line, ink)
+        val joints = rig.armJoints(isRight, dir, u * 0.25f)
+        rig.bentLimb(x, y, joints, u * 0.20f, color, line, ink)
+        if (rig.holds(isRight)) rig.heldProp(pose.prop, x + joints.handX * 1.25f, y + joints.handY * 1.25f, u * 0.92f)
     }
 
     private fun neck() {
@@ -315,6 +329,7 @@ private class AnimalDrawing(private val rig: CharacterRig, private val species: 
     }
 
     private fun tail() {
+        if (pose.lieAmount > 0.5f && rig.sinY > 0.5f) return // lying on it
         canvas.save()
         canvas.translate(-rig.sinY * u * 0.42f, bodyCy + u * 0.14f)
         val wag = sin(pose.tailWag)

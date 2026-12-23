@@ -9,6 +9,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -49,11 +50,13 @@ object MoodEffects {
             )
             PetMood.UNHAPPY -> base.copy(
                 squashY = base.squashY * (1f - 0.04f * weight),
+                sadAmount = 0.6f,
                 lookY = base.lookY + 0.35f * weight,
                 blinkAmount = max(base.blinkAmount, 0.22f * weight)
             )
             PetMood.SAD -> base.copy(
                 squashY = base.squashY * (1f - 0.06f * weight),
+                sadAmount = 1f,
                 lookY = base.lookY + 0.48f * weight,
                 blinkAmount = max(base.blinkAmount, 0.34f * weight)
             )
@@ -63,18 +66,29 @@ object MoodEffects {
                 hopOffset = base.hopOffset + abs(sin(phase * 4f)) * 0.04f * weight
             )
             PetMood.GRUMPY -> base.copy(
-                angryAmount = max(base.angryAmount, 0.52f * weight),
+                // Stays angry whatever it does: whoever gets the visit has to see it.
+                angryAmount = max(base.angryAmount, 0.55f),
                 yawDeg = base.yawDeg + sin(phase * 2f) * 5f * weight
             )
             PetMood.SLEEPY -> base.copy(
                 blinkAmount = max(base.blinkAmount, 0.85f * weight),
                 squashY = base.squashY * (1f - 0.03f * sin(phase) * weight)
             )
-            PetMood.GREETING -> base.copy(
-                waveStrength = max(base.waveStrength, 0.45f * weight),
-                wavePhase = base.wavePhase + phase * 2f
-            )
+            PetMood.GREETING -> base // free: IdleLife decides
         }
+    }
+
+    /**
+     * The badge of a character drawn alone with [pose] on a [width] x [height] stage. It follows the
+     * head to the side or down to the floor, and somebody asleep gets the "Z".
+     */
+    fun drawMoodBadgeFor(canvas: Canvas, width: Float, height: Float, pose: PetPoseState, mood: PetMood?, progress: Float) {
+        val body = min(width * 0.42f, height * 0.34f)
+        val lying = pose.lieAmount
+        val x = width * 0.5f + pose.walkX * max(0f, width * 0.5f - body * 1.1f) - body * 0.95f * lying - pose.leanAmount * body * 0.15f
+        val y = height * 0.08f + (height * 0.80f - body * 1.75f) * lying
+        val shown = if (lying > 0.6f && pose.blinkAmount > 0.6f) PetMood.SLEEPY else mood
+        drawMoodBadge(canvas, x, y, min(width, height) * 0.14f, shown, progress)
     }
 
     /**

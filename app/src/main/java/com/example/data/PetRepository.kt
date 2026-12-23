@@ -223,9 +223,9 @@ class PetRepository(
         }
     }
 
+    /** Remembers the reaction. The mood stays what the user chose for the day. */
     suspend fun recordLocalReaction(
         userId: String,
-        mood: PetMood,
         reactionType: ReactionType,
         visitorName: String?,
         visitorSpecies: PetSpecies?,
@@ -236,7 +236,6 @@ class PetRepository(
             val uid = requireUserId()
             check(uid == userId) { "Account changed; please retry." }
             val updates = mutableMapOf<String, Any>(
-                "petMood" to mood.name,
                 "lastReactionType" to reactionType.name,
                 "lastReactionNote" to note.take(100),
                 "updatedAt" to FieldValue.serverTimestamp()
@@ -343,7 +342,8 @@ class PetRepository(
                     recipientUid = target.ownerUid,
                     recipientPetName = target.petName,
                     type = ReactionType.VISIT,
-                    note = "${myProfile.petName} knocked on your screen!"
+                    note = "${myProfile.petName} knocked on your screen!",
+                    senderMood = myProfile.moodEnum
                 ).getOrThrow()
             }
             Result.success(Unit)

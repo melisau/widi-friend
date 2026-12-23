@@ -207,7 +207,8 @@ fun VisitPickerSheet(
                                     reaction = selectedAttitude,
                                     progress = progress,
                                     transparentMode = false,
-                                    visitorMood = if (keepMyMood) profile.moodEnum else null
+                                    visitorMood = if (keepMyMood) profile.moodEnum else null,
+                                    note = note
                                 )
                             }
                         }

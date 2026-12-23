@@ -214,14 +214,18 @@ enum class PetMood(
     GRUMPY("Angry", Color(0xFFE55353)),
     LOVED("In Love", Color(0xFFEC407A)),
     SLEEPY("Sleepy", Color(0xFF5C6BC0)),
-    GREETING("Waving", Color(0xFF66BB6A));
+    /**
+     * Free: does whatever it likes, see [IdleLife]. Keeps the stored name of the former "Waving"
+     * mood, which the server rules and older app versions already accept.
+     */
+    GREETING("Free", Color(0xFF66BB6A));
 
     companion object {
         fun fromRaw(raw: String?): PetMood =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: HAPPY
 
         val selectableMoods: List<PetMood> = listOf(
-            HAPPY, MOTIVATED, EXCITED, LOVED, UNHAPPY, NERVOUS, SAD, GRUMPY, SLEEPY
+            HAPPY, MOTIVATED, EXCITED, LOVED, UNHAPPY, NERVOUS, SAD, GRUMPY, SLEEPY, GREETING
         )
     }
 }
@@ -230,105 +234,90 @@ enum class ReactionType(
     val label: String,
     val verb: String,
     val defaultNote: String,
-    val resultingMood: PetMood,
     val badgeColor: Color
 ) {
     GREETING(
         label = "Greet",
         verb = "waved hello!",
         defaultNote = "Hii! Thinking of you!",
-        resultingMood = PetMood.GREETING,
         badgeColor = GreetingColor
     ),
     KISS(
         label = "Kiss",
         verb = "blew a kiss!",
         defaultNote = "Mwah! Big kiss for you!",
-        resultingMood = PetMood.LOVED,
         badgeColor = KissColor
     ),
     ANGRY(
         label = "Angry",
         verb = "got super grumpy!",
         defaultNote = "Hmph! Pay attention to me!",
-        resultingMood = PetMood.GRUMPY,
         badgeColor = AngryColor
     ),
     VISIT(
         label = "Knock",
         verb = "knocked on your screen!",
         defaultNote = "Knock knock! Open up!",
-        resultingMood = PetMood.EXCITED,
         badgeColor = VisitColor
     ),
     HUG(
         label = "Hug",
         verb = "came to hug you!",
         defaultNote = "I'm here! Big warm hug!",
-        resultingMood = PetMood.LOVED,
         badgeColor = HugColor
     ),
     SIT(
         label = "Sit",
         verb = "sat down with you!",
         defaultNote = "Came to sit beside you!",
-        resultingMood = PetMood.HAPPY,
         badgeColor = Color(0xFF4A90D9)
     ),
     FLOWER(
         label = "Flowers",
         verb = "brought you flowers!",
         defaultNote = "Picked fresh flowers for you!",
-        resultingMood = PetMood.LOVED,
         badgeColor = Color(0xFFE06D94)
     ),
     CHOCOLATE(
         label = "Chocolate",
         verb = "brought you chocolate!",
         defaultNote = "Sweet chocolate treat for you!",
-        resultingMood = PetMood.HAPPY,
         badgeColor = Color(0xFF8D5B4C)
     ),
     TEA_COFFEE(
         label = "Tea/Coffee",
         verb = "brought tea & coffee!",
         defaultNote = "Warm drink break together!",
-        resultingMood = PetMood.HAPPY,
         badgeColor = Color(0xFFB07D56)
     ),
     BACK_TO_BACK(
         label = "Sulking",
         verb = "is sitting back-to-back!",
         defaultNote = "Hmph... sitting in my corner!",
-        resultingMood = PetMood.GRUMPY,
         badgeColor = Color(0xFF607D8B)
     ),
     MAKE_UP(
         label = "Make Up",
         verb = "came to make up!",
         defaultNote = "Let's make up! Peace & hugs!",
-        resultingMood = PetMood.LOVED,
         badgeColor = Color(0xFF39A388)
     ),
     SELFIE(
         label = "Selfie",
         verb = "took a selfie with you!",
         defaultNote = "Say cheese! Selfie time!",
-        resultingMood = PetMood.EXCITED,
         badgeColor = Color(0xFF7B61FF)
     ),
     GOOD_NIGHT_KISS(
         label = "GN Kiss",
         verb = "sent a good night kiss!",
         defaultNote = "Good night kiss! Sweet dreams!",
-        resultingMood = PetMood.SLEEPY,
         badgeColor = Color(0xFF5C6BC0)
     ),
     SPARKLE(
         label = "Sparkle",
         verb = "sent happy sparkles!",
         defaultNote = "You're glowing today!",
-        resultingMood = PetMood.EXCITED,
         badgeColor = SparkleColor
     );
 

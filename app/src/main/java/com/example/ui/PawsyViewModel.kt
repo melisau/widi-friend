@@ -296,6 +296,7 @@ class PawsyViewModel(
                 if (type == ReactionType.VISIT) "Knocked on ${targetFriend.petName}'s screen!" else "Sent to ${targetFriend.petName}: $note"
             } else note,
             avatarStyle = profile.avatarStyleObj,
+            visitorMood = profile.moodEnum,
             fromFriendLabel = if (targetFriend != null) "To ${targetFriend.petName}" else null,
             isVisitor = false
         )
@@ -307,13 +308,13 @@ class PawsyViewModel(
             badge = type.label.uppercase(),
             species = profile.speciesEnum,
             avatarStyle = profile.avatarStyleObj,
-            reactionType = type
+            reactionType = type,
+            mood = profile.moodEnum
         )
 
         viewModelScope.launch {
             repository.recordLocalReaction(
                 userId = currentUserId,
-                mood = type.resultingMood,
                 reactionType = type,
                 visitorName = null,
                 visitorSpecies = null,
@@ -325,7 +326,8 @@ class PawsyViewModel(
                     recipientUid = targetFriend.friendUid,
                     recipientPetName = targetFriend.petName,
                     type = type,
-                    note = note
+                    note = note,
+                    senderMood = profile.moodEnum
                 ).onSuccess {
                     _events.tryEmit("Sent ${type.label} to ${targetFriend.petName}!")
                 }.onFailure { err ->
@@ -376,7 +378,7 @@ class PawsyViewModel(
             isDualScene = true,
             companionSpecies = friend.speciesEnum,
             companionStyle = friend.avatarStyleObj,
-            mood = profile.moodEnum,
+            mood = null, // the friend's own mood is not known here
             visitorMood = carriedMood
         )
         viewModelScope.launch {
@@ -418,6 +420,7 @@ class PawsyViewModel(
             displayPetName = profile.petName,
             note = "Replied to $replyTargetName: ${replyType.defaultNote}",
             avatarStyle = profile.avatarStyleObj,
+            visitorMood = profile.moodEnum,
             fromFriendLabel = "To $replyTargetName",
             isVisitor = false
         )
@@ -428,7 +431,8 @@ class PawsyViewModel(
                 recipientUid = replyTargetUid,
                 recipientPetName = replyTargetName,
                 type = replyType,
-                note = replyType.defaultNote
+                note = replyType.defaultNote,
+                senderMood = profile.moodEnum
             ).onSuccess {
                 _events.tryEmit("Sent ${replyType.label} back to $replyTargetName!")
                 if (interaction.recipientUid == currentUserId) {
@@ -522,7 +526,8 @@ class PawsyViewModel(
                         badge = profile.moodEnum.label.uppercase(),
                         species = newSpecies,
                         avatarStyle = newAvatarStyle,
-                        reactionType = null
+                        reactionType = null,
+                        mood = profile.moodEnum
                     )
                     _events.tryEmit("Saved your character profile!")
                 }

@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.model.PetInteraction
+import com.example.model.HeldProp
 import com.example.model.ReactionType
 
 /**
@@ -52,7 +53,9 @@ object VisitNotificationHelper {
             ReactionType.SIT -> "$sender came to sit with you!"
             ReactionType.FLOWER -> "$sender brought you flowers!"
             ReactionType.CHOCOLATE -> "$sender brought you chocolate!"
-            ReactionType.TEA_COFFEE -> "$sender brought tea & coffee!"
+            ReactionType.TEA_COFFEE ->
+                if (HeldProp.forReaction(ReactionType.TEA_COFFEE, interaction.note) == HeldProp.WATER) "$sender brought you water!"
+                else "$sender brought tea & coffee!"
             ReactionType.BACK_TO_BACK -> "$sender is sulking back-to-back!"
             ReactionType.MAKE_UP -> "$sender came to make up!"
             ReactionType.SELFIE -> "$sender wants a selfie with you!"

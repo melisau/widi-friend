@@ -42,7 +42,8 @@ object DualSceneRenderer {
         progress: Float,
         transparentMode: Boolean = false,
         visitorMood: PetMood? = null,
-        hostMood: PetMood? = null
+        hostMood: PetMood? = null,
+        note: String? = null
     ) {
         val p = progress.coerceIn(0f, 1f)
         val env = sin(p * PI).toFloat().coerceIn(0f, 1f)
@@ -57,6 +58,11 @@ object DualSceneRenderer {
         val charW = width * 0.54f
         val charH = if (reaction == ReactionType.SIT) height * 0.86f else height * 0.96f
         val baseTopY = if (reaction == ReactionType.SIT) height * 0.04f else height * 0.02f
+
+        // Close enough for a gift to pass from hand to hand, also on a wide widget
+        val body = min(charW * 0.42f, charH * 0.34f)
+        val giftSpread = min(width * 0.20f, body * 1.02f)
+        val brought = HeldProp.forReaction(reaction, note)
 
         val (visitorXOffset, rawVisitorPose, hostXOffset, rawHostPose) = when (reaction) {
             ReactionType.SIT -> {
@@ -92,18 +98,19 @@ object DualSceneRenderer {
             ReactionType.FLOWER, ReactionType.CHOCOLATE -> {
                 val offer = sin(min(1f, p * 1.4f) * PI).toFloat().coerceIn(0f, 1f)
                 Quad(
-                    -width * (0.21f - offer * 0.03f),
-                    PetPoseState(yawDeg = 36f, hugAmount = offer * 0.45f, hopOffset = abs(sin(phase)) * 0.08f, lookX = 0.45f),
-                    width * (0.21f - offer * 0.02f),
-                    PetPoseState(yawDeg = -32f, waveStrength = max(0.35f, offer * 0.7f), wavePhase = p * 16f, hopOffset = abs(cos(phase)) * 0.14f, sparkleAmount = offer * 0.4f)
+                    -giftSpread,
+                    PetPoseState(yawDeg = 36f, prop = if (p < 0.6f) brought else HeldProp.NONE, holdAmount = 1f, hopOffset = abs(sin(phase)) * 0.08f, lookX = 0.45f),
+                    giftSpread,
+                    PetPoseState(yawDeg = -32f, prop = if (p < 0.6f) HeldProp.NONE else brought, propOnLeft = true, holdAmount = 1f, waveStrength = max(0.35f, offer * 0.7f), wavePhase = p * 16f, hopOffset = abs(cos(phase)) * 0.14f, sparkleAmount = offer * 0.4f)
                 )
             }
             ReactionType.TEA_COFFEE -> {
+                val sip = ((sin(phase - 0.6f) - 0.35f) / 0.4f).coerceIn(0f, 1f)
                 Quad(
-                    -width * 0.21f,
-                    PetPoseState(yawDeg = 28f, hopOffset = abs(sin(phase)) * 0.06f, squashX = 1.03f, squashY = 0.96f, lookX = 0.35f),
-                    width * 0.21f,
-                    PetPoseState(yawDeg = -28f, hopOffset = abs(cos(phase)) * 0.06f, squashX = 1.03f, squashY = 0.96f, lookX = -0.35f)
+                    -giftSpread,
+                    PetPoseState(yawDeg = 28f, prop = brought, holdAmount = 1f, sipAmount = sip, hopOffset = abs(sin(phase)) * 0.06f, squashX = 1.03f, squashY = 0.96f, lookX = 0.35f),
+                    giftSpread,
+                    PetPoseState(yawDeg = -28f, prop = if (brought == HeldProp.TEA) HeldProp.COFFEE else brought, propOnLeft = true, holdAmount = 1f, sipAmount = sip, hopOffset = abs(cos(phase)) * 0.06f, squashX = 1.03f, squashY = 0.96f, lookX = -0.35f)
                 )
             }
             ReactionType.BACK_TO_BACK -> {
