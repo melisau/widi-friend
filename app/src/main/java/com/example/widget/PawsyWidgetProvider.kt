@@ -47,7 +47,7 @@ object PawsyWidgetState {
     private const val KEY_VISITOR_MOOD = "widget_visitor_mood"
     private const val KEY_WEATHER_EFFECT = "widget_weather_effect"
 
-    const val ACTION_WIDGET_REACT = "com.aistudio.pawsypet.ACTION_WIDGET_REACT"
+    const val ACTION_WIDGET_REACT = "com.example.widget.ACTION_WIDGET_REACT"
     const val EXTRA_REACTION_TYPE = "extra_reaction_type"
 
     const val MODE_WAVE = "WAVE"
