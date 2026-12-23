@@ -17,6 +17,8 @@ import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
+import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
@@ -271,6 +273,11 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         private const val WIDE_STAGE_WIDTH = 720
         private const val COMPACT_STAGE_WIDTH = 360
 
+        /** Width of the pictures in the live loop: just the character, so they stay small. */
+        private const val FIGURE_WIDTH = 212
+        private const val LYING_WIDTH = 290
+        private const val VISIT_PICTURES = 10
+
         /** Below this width the six reaction pills don't fit, so the compact layout is used. */
         private const val WIDE_MIN_WIDTH_DP = 250
 
@@ -346,8 +353,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                     val state = PawsyWidgetState.read(appContext)
                     val message = state.message.ifBlank { state.title }
                     forEachStage(appWidgetManager, appWidgetIds) { ids, compact ->
-                        val bitmap = renderResting(state, stageWidth(compact))
-                        appWidgetManager.updateAppWidget(ids, fullViews(appContext, compact, bitmap, message))
+                        showResting(appContext, appWidgetManager, ids, compact, state, message)
                     }
                 } finally {
                     onDone()
@@ -376,10 +382,130 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         private fun canAnimate(context: Context): Boolean {
             val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
             if (!power.isInteractive || power.isPowerSaveMode) return false
+            return motionAllowed(context)
+        }
+
+        private fun motionAllowed(context: Context): Boolean {
+            val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
             val animatorScale = Settings.Global.getFloat(
                 context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
             )
-            return animatorScale > 0f
+            return !power.isPowerSaveMode && animatorScale > 0f
+        }
+
+        /** Shows [state] at rest: as a loop that the launcher plays, or as one still picture. */
+        private fun showResting(
+            context: Context,
+            manager: AppWidgetManager,
+            ids: IntArray,
+            compact: Boolean,
+            state: PawsyWidgetState.WidgetSnapshot,
+            message: String
+        ) {
+            if (motionAllowed(context)) {
+                try {
+                    if (state.isVisit) {
+                        val frames = visitFrames(state, compact)
+                        manager.updateAppWidget(ids, liveViews(context, compact, state, message, frames))
+                        return
+                    }
+                    if (state.reactionType == null) {
+                        val frames = soloFrames(state, compact)
+                        ids.forEach { id ->
+                            val stage = StageSize.of(context, manager, id, compact)
+                            manager.updateAppWidget(id, liveViews(context, compact, state, message, frames, stage))
+                        }
+                        return
+                    }
+                } catch (e: IllegalArgumentException) {
+                    // The system refuses pictures that are too large for a very small screen.
+                    Log.w("PawsyWidget", "No live widget, showing a still picture", e)
+                }
+            }
+            manager.updateAppWidget(ids, fullViews(context, compact, renderResting(state, stageWidth(compact)), message))
+        }
+
+        private class LiveFrame(val bitmap: Bitmap, val shift: Float)
+
+        /** Estimated size in pixels of the stage inside a placed widget. */
+        private class StageSize(val width: Int, val height: Int) {
+            companion object {
+                fun of(context: Context, manager: AppWidgetManager, id: Int, compact: Boolean): StageSize {
+                    val options = manager.getAppWidgetOptions(id)
+                    val density = context.resources.displayMetrics.density
+                    // Upright phones use the smallest width together with the largest height.
+                    val width = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)?.takeIf { it > 0 }
+                        ?: if (compact) 150 else 300
+                    val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)?.takeIf { it > 0 } ?: 180
+                    return StageSize(
+                        ((width - 8) * density).toInt().coerceAtLeast(1),
+                        ((height - 58) * density).toInt().coerceAtLeast(1)
+                    )
+                }
+            }
+        }
+
+        private fun soloFrames(state: PawsyWidgetState.WidgetSnapshot, compact: Boolean): List<LiveFrame> {
+            val activity = IdleLife.current(state.mood, System.currentTimeMillis(), state.taps)
+            val pictures = HashMap<PetPoseState, Bitmap>()
+            return LiveScript.frames(activity, state.mood, compact).map { frame ->
+                LiveFrame(
+                    pictures.getOrPut(frame.pose) {
+                        newStage(if (activity.isLying) LYING_WIDTH else FIGURE_WIDTH).also {
+                            drawPetFrame(it, state.species, state.avatarStyle, frame.pose, state.mood)
+                        }
+                    },
+                    frame.shift
+                )
+            }
+        }
+
+        private fun visitFrames(state: PawsyWidgetState.WidgetSnapshot, compact: Boolean): List<LiveFrame> {
+            val scene = List(VISIT_PICTURES) { index ->
+                val bitmap = Bitmap.createBitmap(
+                    (stageWidth(compact) * MOTION_SCALE).toInt(), (STAGE_HEIGHT * MOTION_SCALE).toInt(), Bitmap.Config.ARGB_8888
+                )
+                drawDualFrame(bitmap, state, state.reactionType ?: ReactionType.GREETING, (index + 0.5f) / VISIT_PICTURES)
+                LiveFrame(bitmap, 0f)
+            }
+            return scene.flatMap { listOf(it, it) }
+        }
+
+        private fun liveViews(
+            context: Context,
+            compact: Boolean,
+            state: PawsyWidgetState.WidgetSnapshot,
+            message: String,
+            frames: List<LiveFrame>,
+            stage: StageSize? = null
+        ): RemoteViews {
+            // The weather of a visit is already part of its pictures.
+            val behind = if (stage != null && state.weatherEffect != WeatherEffect.NONE) {
+                newStage(stageWidth(compact)).also {
+                    WeatherOverlayRenderer.drawWeather(Canvas(it), it.width.toFloat(), it.height.toFloat(), state.weatherEffect, 0.35f)
+                }
+            } else {
+                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            }
+            val views = fullViews(context, compact, behind, message)
+            for (frame in frames) {
+                val child = RemoteViews(context.packageName, R.layout.widget_frame)
+                child.setImageViewBitmap(R.id.widget_frame, frame.bitmap)
+                if (stage != null) {
+                    // Same scale as the wide picture of the tap animations; the side padding moves it.
+                    val scale = minOf(stage.width / stageWidth(compact).toFloat(), stage.height / STAGE_HEIGHT.toFloat())
+                    val free = (stage.width - frame.bitmap.width * scale).coerceAtLeast(0f)
+                    val side = (free * abs(frame.shift)).toInt()
+                    val above = ((stage.height - STAGE_HEIGHT * scale) / 2f).toInt().coerceAtLeast(0)
+                    child.setViewPadding(
+                        R.id.widget_frame,
+                        if (frame.shift > 0f) side else 0, above, if (frame.shift < 0f) side else 0, above
+                    )
+                }
+                views.addView(R.id.widget_live, child)
+            }
+            views.setViewVisibility(R.id.widget_live, View.VISIBLE)
+            return views
         }
 
         private fun playReaction(
@@ -434,6 +560,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                         // Only the picture and the label change, the click handlers stay in place.
                         val views = RemoteViews(context.packageName, layoutFor(compact))
                         views.setTextViewText(R.id.widget_message, label)
+                        views.setViewVisibility(R.id.widget_live, View.GONE)
                         views.setImageViewBitmap(R.id.widget_pet_image, buffer)
                         manager.partiallyUpdateAppWidget(stageIds, views)
                     }
@@ -446,8 +573,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             if (superseded()) return
             val settled = if (state.isVisit) state else state.copy(reactionType = null, taps = state.taps + 1)
             forEachStage(manager, ids) { stageIds, compact ->
-                val bitmap = renderResting(settled, stageWidth(compact))
-                manager.updateAppWidget(stageIds, fullViews(context, compact, bitmap, label))
+                showResting(context, manager, stageIds, compact, settled, label)
             }
         }
 
@@ -493,6 +619,8 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, layoutFor(compact))
             views.setTextViewText(R.id.widget_message, message)
             views.setImageViewBitmap(R.id.widget_pet_image, bitmap)
+            views.removeAllViews(R.id.widget_live)
+            views.setViewVisibility(R.id.widget_live, View.GONE)
 
             val openApp = PendingIntent.getActivity(
                 context,

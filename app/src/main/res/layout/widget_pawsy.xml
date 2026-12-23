@@ -30,14 +30,11 @@
         android:textStyle="bold" />
 
     <!-- Wide transparent walking stage where the 3D character walks directly on the phone wallpaper -->
-    <ImageView
-        android:id="@+id/widget_pet_image"
+    <include
+        layout="@layout/widget_stage"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="@android:color/transparent"
-        android:contentDescription="@string/app_name"
-        android:scaleType="fitCenter" />
+        android:layout_weight="1" />
 
     <!-- Floating translucent reaction pills — animate the pet RIGHT ON the home screen! -->
     <LinearLayout
