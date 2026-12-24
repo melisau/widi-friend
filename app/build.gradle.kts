@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.pawsypet.kqxmzp"
     minSdk = 24
     targetSdk = 37
-    versionCode = 15
-    versionName = "0.0.0.15"
+    versionCode = 13
+    versionName = "13.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
