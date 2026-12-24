@@ -12,10 +12,12 @@ import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.UserProfile
+import com.example.visits.VisitReply
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -533,27 +535,7 @@ class PetRepository(
         val docRef = db.collection("interactions").document()
         return try {
             val uid = requireUserId()
-            require(recipientUid.isNotBlank() && recipientUid != uid) { "Choose a friend phone first." }
-            val cleanNote = note.trim().ifBlank { type.defaultNote }.take(100)
-            val payload = mutableMapOf<String, Any>(
-                "senderUid" to uid,
-                "recipientUid" to recipientUid,
-                "participantUids" to listOf(uid, recipientUid),
-                "senderPetName" to sanitizeLabel(myProfile.petName, 24, "Pet"),
-                "senderPetSpecies" to myProfile.speciesEnum.name,
-                "senderOwnerLabel" to sanitizeLabel(myProfile.displayName, 40, "Friend"),
-                "senderFriendCode" to myProfile.friendCode.uppercase().take(6),
-                "senderAvatarStyle" to myProfile.avatarStyleObj.encode().take(80),
-                "recipientPetName" to sanitizeLabel(recipientPetName, 24, "Pet"),
-                "type" to type.name,
-                "note" to cleanNote,
-                "status" to InteractionStatus.SENT.name,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            if (senderMood != null) {
-                payload["senderMood"] = senderMood.serverName
-            }
+            val payload = interactionDocument(uid, myProfile, recipientUid, recipientPetName, type, note, senderMood)
             docRef.set(payload).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -563,6 +545,91 @@ class PetRepository(
             Result.failure(e)
         }
     }
+
+    private fun interactionDocument(
+        uid: String,
+        myProfile: UserProfile,
+        recipientUid: String,
+        recipientPetName: String,
+        type: ReactionType,
+        note: String,
+        senderMood: PetMood?
+    ): Map<String, Any> {
+        require(recipientUid.isNotBlank() && recipientUid != uid) { "Choose a friend phone first." }
+        val document = mutableMapOf<String, Any>(
+            "senderUid" to uid,
+            "recipientUid" to recipientUid,
+            "participantUids" to listOf(uid, recipientUid),
+            "senderPetName" to sanitizeLabel(myProfile.petName, 24, "Pet"),
+            "senderPetSpecies" to myProfile.speciesEnum.name,
+            "senderOwnerLabel" to sanitizeLabel(myProfile.displayName, 40, "Friend"),
+            "senderFriendCode" to myProfile.friendCode.uppercase().take(6),
+            "senderAvatarStyle" to myProfile.avatarStyleObj.encode().take(80),
+            "recipientPetName" to sanitizeLabel(recipientPetName, 24, "Pet"),
+            "type" to type.name,
+            "note" to note.trim().ifBlank { type.defaultNote }.take(100),
+            "status" to InteractionStatus.SENT.name,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (senderMood != null) document["senderMood"] = senderMood.serverName
+        return document
+    }
+
+    /**
+     * Answers a visit from the widget. Safe to call again with the same [VisitReply.id] when nobody
+     * knows whether the last try arrived: the friend gets it once. Nothing waits in the offline
+     * queue of Firestore, because the caller tries again itself.
+     */
+    suspend fun sendVisitReply(reply: VisitReply): Result<Unit> {
+        val interactions = db.collection("interactions")
+        val docRef = interactions.document(reply.id)
+        return try {
+            val uid = requireUserId()
+            check(uid == reply.ownUid) { "Account changed; please retry." }
+            val profile = db.collection("users").document(uid).get(Source.SERVER).await()
+                .toObject(UserProfile::class.java)
+            checkNotNull(profile) { "No profile yet." }
+            val document = interactionDocument(
+                uid, profile, reply.friendUid, reply.friendPetName, reply.type, reply.type.defaultNote, profile.moodEnum
+            )
+            try {
+                db.runTransaction { it.set(docRef, document) }.await()
+            } catch (e: Exception) {
+                // The rules let nobody write it twice, so a refusal may mean that it is there already
+                if (!isRefused(e) || !canRead(docRef)) throw e
+            }
+            answered(interactions.document(reply.visitId))
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docRef.path)
+            Result.failure(e)
+        }
+    }
+
+    /** The friend sees that their visit was answered. It may have been answered or deleted before. */
+    private suspend fun answered(visitRef: DocumentReference) {
+        val visit = try {
+            visitRef.get(Source.SERVER).await().toObject(PetInteraction::class.java) ?: return
+        } catch (e: FirebaseFirestoreException) {
+            if (isRefused(e)) return
+            throw e
+        }
+        markInteractionStatus(visit, InteractionStatus.REPLIED).onFailure { if (!isRefused(it)) throw it }
+    }
+
+    /** The rules refuse to read an interaction that does not exist. */
+    private suspend fun canRead(ref: DocumentReference): Boolean = try {
+        ref.get(Source.SERVER).await().exists()
+    } catch (e: FirebaseFirestoreException) {
+        if (!isRefused(e)) throw e
+        false
+    }
+
+    private fun isRefused(error: Throwable) =
+        unwrapFirestoreError(error)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
 
     /** Asks the server only for visits that are still unseen, so a check costs next to nothing. */
     suspend fun unseenVisits(userId: String): List<PetInteraction> {
