@@ -33,6 +33,7 @@ import com.example.model.HomeScene
 import com.example.model.IdleActivity
 import com.example.model.PetInteraction
 import com.example.visits.VisitChecks
+import com.example.visits.VisitReplies
 import com.example.model.IdleLife
 import com.example.model.MoodEffects
 import com.example.model.Pet3DRenderer
@@ -84,12 +85,19 @@ object PawsyWidgetState {
     private const val KEY_TAPPED_AT = "widget_tapped_at"
     private const val KEY_VISIT_OVER = "widget_visit_over"
     private const val KEY_OWN_IS_VISITOR = "widget_own_is_visitor"
+    private const val KEY_VISIT_ID = "widget_visit_id"
+    private const val KEY_VISITOR_UID = "widget_visitor_uid"
+    private const val KEY_VISITOR_NAME = "widget_visitor_name"
+    private const val KEY_VISITED_UID = "widget_visited_uid"
 
     /** A visitor leaves this long after the owner had the screen on. */
     private const val VISIT_MS = 60 * 60 * 1000L
 
     const val ACTION_WIDGET_REACT = "com.example.widget.ACTION_WIDGET_REACT"
     const val EXTRA_REACTION_TYPE = "extra_reaction_type"
+
+    /** The character was touched, not a button. */
+    const val EXTRA_FROM_PICTURE = "extra_from_picture"
 
     const val MODE_WAVE = "WAVE"
     const val MODE_KISS = "KISS"
@@ -117,7 +125,9 @@ object PawsyWidgetState {
         /** The owner has just picked [mood], maybe the same one again to wake the pet up. */
         chosenNow: Boolean = false,
         /** The owner's character is away on a visit, so it is [species] and stands on the left. */
-        ownIsVisitor: Boolean = false
+        ownIsVisitor: Boolean = false,
+        /** Who came, if the widget shows a visit that a friend has sent. */
+        visitor: Visitor? = null
     ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val before = read(context)
@@ -138,6 +148,10 @@ object PawsyWidgetState {
         edit.putLong(KEY_VISIT_SEEN, 0L)
             .putBoolean(KEY_VISIT_OVER, false)
             .putBoolean(KEY_OWN_IS_VISITOR, ownIsVisitor)
+            .putString(KEY_VISIT_ID, visitor?.visitId ?: "")
+            .putString(KEY_VISITOR_UID, visitor?.uid ?: "")
+            .putString(KEY_VISITOR_NAME, visitor?.petName ?: "")
+            .putString(KEY_VISITED_UID, visitor?.ownUid ?: "")
             .putString(KEY_TITLE, title)
             .putString(KEY_MESSAGE, message)
             .putString(KEY_BADGE, badge)
@@ -155,6 +169,15 @@ object PawsyWidgetState {
             .apply()
         // Firestore streams often re-emit the same profile; don't redraw the widget for nothing.
         if (read(context) != before) refreshAll(context)
+    }
+
+    /** The friend [uid] sent the visit [visitId] to the account [ownUid]. */
+    data class Visitor(val visitId: String, val uid: String, val petName: String, val ownUid: String)
+
+    private fun visitor(prefs: SharedPreferences): Visitor? {
+        fun saved(key: String) = prefs.getString(key, "").orEmpty()
+        return Visitor(saved(KEY_VISIT_ID), saved(KEY_VISITOR_UID), saved(KEY_VISITOR_NAME), saved(KEY_VISITED_UID))
+            .takeIf { it.visitId.isNotBlank() && it.uid.isNotBlank() && it.ownUid.isNotBlank() }
     }
 
     /** The owner's character, also while a visitor is there. */
@@ -190,7 +213,8 @@ object PawsyWidgetState {
             companionSpecies = home?.species,
             companionStyle = home?.style,
             mood = home?.mood,
-            visitorMood = visit.senderMoodEnum
+            visitorMood = visit.senderMoodEnum,
+            visitor = Visitor(visit.id, visit.senderUid, visit.senderPetName, visit.recipientUid)
         )
     }
 
@@ -264,6 +288,7 @@ object PawsyWidgetState {
             visitOver = prefs.getBoolean(KEY_VISIT_OVER, false),
             ownIsVisitor = prefs.getBoolean(KEY_OWN_IS_VISITOR, false),
             homeName = prefs.getString(KEY_HOME_TITLE, null),
+            visitor = visitor(prefs),
             reminder = Reminders.current(context)
         )
     }
@@ -357,6 +382,7 @@ object PawsyWidgetState {
         val visitOver: Boolean = false,
         val ownIsVisitor: Boolean = false,
         val homeName: String? = null,
+        val visitor: Visitor? = null,
         /** What the character has to say now, until the owner answers. */
         val reminder: Reminder? = null
     ) {
@@ -468,6 +494,9 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         }
         PawsyWidgetState.saveTap(appContext, label, resting)
         if (mode == PawsyWidgetState.MODE_KNOCK) KnockSoundPlayer.playKnock(3)
+        if (!intent.getBooleanExtra(PawsyWidgetState.EXTRA_FROM_PICTURE, false)) {
+            VisitReplies.of(current, mode)?.let { VisitReplies.send(appContext, it) }
+        }
 
         val generation = animationGeneration.incrementAndGet()
         val pendingResult: PendingResult? = goAsync()
@@ -956,7 +985,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_message, openApp)
-            views.setOnClickPendingIntent(R.id.widget_pet_image, reactPendingIntent(context, PawsyWidgetState.MODE_KNOCK, 201))
+            views.setOnClickPendingIntent(R.id.widget_pet_image, reactPendingIntent(context, PawsyWidgetState.MODE_KNOCK, 201, fromPicture = true))
             views.setOnClickPendingIntent(R.id.widget_btn_wave, reactPendingIntent(context, PawsyWidgetState.MODE_WAVE, 101))
             views.setOnClickPendingIntent(R.id.widget_btn_kiss, reactPendingIntent(context, PawsyWidgetState.MODE_KISS, 102))
             views.setOnClickPendingIntent(R.id.widget_btn_rest, reactPendingIntent(context, PawsyWidgetState.MODE_REST, 107))
@@ -1127,11 +1156,13 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         private fun reactPendingIntent(
             context: Context,
             mode: String,
-            requestCode: Int
+            requestCode: Int,
+            fromPicture: Boolean = false
         ): PendingIntent {
             val intent = Intent(context, PawsyWidgetProvider::class.java).apply {
                 action = PawsyWidgetState.ACTION_WIDGET_REACT
                 putExtra(PawsyWidgetState.EXTRA_REACTION_TYPE, mode)
+                putExtra(PawsyWidgetState.EXTRA_FROM_PICTURE, fromPicture)
             }
             return PendingIntent.getBroadcast(
                 context,

@@ -4,6 +4,7 @@ const {
   assertSucceeds,
 } = require("@firebase/rules-unit-testing");
 const { test, before, after, beforeEach } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 let testEnv;
@@ -463,6 +464,43 @@ test("A home is written by its owner only and holds nothing but the allowed fiel
   await assertFails(mine.set(withoutMood));
 
   await assertSucceeds(mine.delete());
+});
+
+test("A visitor is answered from the widget once, also when the phone tries again", async () => {
+  await seedFriends(ALICE_UID, BOB_UID);
+  const alice = dbOf(ALICE_UID).collection("interactions");
+  const bob = dbOf(BOB_UID).collection("interactions");
+  await assertSucceeds(alice.doc("visit_1").set(visit(ALICE_UID, BOB_UID)));
+
+  // Like PetRepository.sendVisitReply: a transaction that only writes, with an id chosen on the phone
+  const answer = (from, to, id, type) => {
+    const db = dbOf(from);
+    return db.runTransaction(async (t) => {
+      t.set(db.collection("interactions").doc(id), { ...visit(from, to), type });
+    });
+  };
+  const id = "0b54a7de-6f0c-4c0e-9d57-3f1a2b4c5d6e";
+  await assertFails(bob.doc(id).get()); // not there yet
+  await assertSucceeds(answer(BOB_UID, ALICE_UID, id, "KISS"));
+  await assertFails(answer(BOB_UID, ALICE_UID, id, "KISS"));
+  await assertSucceeds(bob.doc(id).get()); // so the phone knows that the first try arrived
+  const received = await alice.where("participantUids", "array-contains", ALICE_UID).where("recipientUid", "==", ALICE_UID).get();
+  assert.equal(received.size, 1);
+
+  // The four buttons
+  for (const type of ["GREETING", "VISIT", "ANGRY"]) await assertSucceeds(answer(BOB_UID, ALICE_UID, `answer_${type}`, type));
+
+  // Only the one who was visited can mark the visit as answered
+  const replied = { status: "REPLIED", updatedAt: new Date(Date.now() - 1000) };
+  await assertFails(alice.doc("visit_1").update(replied));
+  await assertSucceeds(bob.doc("visit_1").update(replied));
+  await assertFails(bob.doc("visit_1").update(replied));
+
+  // An answer that waited for the internet comes too late after a block, and never from strangers
+  await blockUser(ALICE_UID, BOB_UID);
+  await assertFails(answer(BOB_UID, ALICE_UID, "too_late", "KISS"));
+  await assertFails(bob.doc("too_late").get());
+  await assertFails(answer(CHARLIE_UID, ALICE_UID, "stranger", "KISS"));
 });
 
 test("Interactions enforce participant isolation, valid types, status lock, and query alignment", async () => {

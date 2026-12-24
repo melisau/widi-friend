@@ -12,6 +12,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.ViewFlipper
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -25,6 +26,7 @@ import com.example.model.WeatherEffect
 import com.example.reminders.Reminder
 import com.example.reminders.ReminderKind
 import com.example.reminders.Reminders
+import com.example.visits.VisitReplies
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -139,6 +141,55 @@ class PawsyWidgetProviderTest {
         tap(PawsyWidgetState.MODE_WALK)
         waitFor { picture() !== asleep }
         assertTrue(calm.sameAs(picture()))
+    }
+
+    @Test
+    fun `the four buttons answer the visitor, once for quick taps`() {
+        val visit = PetInteraction(
+            id = "v1", senderUid = "pip_uid", recipientUid = "me_uid", senderPetName = "Pip", senderPetSpecies = "BOY", type = "TEA_COFFEE"
+        )
+        PawsyWidgetState.saveVisit(context, visit, host = null)
+        for (local in listOf(PawsyWidgetState.MODE_REST, PawsyWidgetState.MODE_SLEEP, PawsyWidgetState.MODE_WALK, PawsyWidgetState.MODE_TURN, PawsyWidgetState.MODE_CLEAN)) tap(local)
+        // Touching the characters knocks on this phone only
+        tap(PawsyWidgetState.MODE_KNOCK, fromPicture = true)
+        assertEquals(emptyList<WorkInfo>(), replies("pip_uid"))
+
+        tap(PawsyWidgetState.MODE_WAVE)
+        tap(PawsyWidgetState.MODE_WAVE)
+        tap(PawsyWidgetState.MODE_KISS)
+        val waiting = replies("pip_uid").filter { !it.state.isFinished }
+        assertEquals(1, waiting.size)
+        assertEquals(NetworkType.CONNECTED, waiting[0].constraints.requiredNetworkType)
+        assertEquals(VisitReplies.SETTLE_MS, waiting[0].initialDelayMillis)
+        assertTrue("The visitor stays", PawsyWidgetState.read(context).run { isVisit && visitOver })
+
+        val sent = listOf(PawsyWidgetState.MODE_WAVE, PawsyWidgetState.MODE_KISS, PawsyWidgetState.MODE_KNOCK, PawsyWidgetState.MODE_ANGRY)
+            .map { VisitReplies.of(PawsyWidgetState.read(context), it)!! }
+        assertEquals(listOf(ReactionType.GREETING, ReactionType.KISS, ReactionType.VISIT, ReactionType.ANGRY), sent.map { it.type })
+        assertEquals(setOf(listOf("v1", "pip_uid", "Pip", "me_uid")), sent.map { listOf(it.visitId, it.friendUid, it.friendPetName, it.ownUid) }.toSet())
+    }
+
+    @Test
+    fun `without a visitor the buttons stay on this phone`() {
+        fun nothingLeaves() {
+            tap(PawsyWidgetState.MODE_KISS)
+            assertNull(PawsyWidgetState.read(context).visitor)
+            assertNull(VisitReplies.of(PawsyWidgetState.read(context), PawsyWidgetState.MODE_KISS))
+            assertEquals(emptyList<WorkInfo>(), replies("pip_uid"))
+        }
+        nothingLeaves()
+        // The visit is over
+        val visit = PetInteraction(id = "v1", senderUid = "pip_uid", recipientUid = "me_uid", senderPetName = "Pip")
+        PawsyWidgetState.saveVisit(context, visit, host = null)
+        assertEquals("v1", PawsyWidgetState.read(context).visitor?.visitId)
+        save("Home again")
+        nothingLeaves()
+        // The own character is away
+        PawsyWidgetState.saveAndRefresh(
+            context = context, title = "Mochi → Pip", message = "Hi", badge = "", species = PetSpecies.GIRL,
+            reactionType = ReactionType.HUG, isDualScene = true, companionSpecies = PetSpecies.BOY, ownIsVisitor = true
+        )
+        nothingLeaves()
     }
 
     @Test
@@ -352,10 +403,15 @@ class PawsyWidgetProviderTest {
 
     private fun live(): ViewFlipper = view().findViewById(R.id.widget_live)
 
-    private fun tap(mode: String) = PawsyWidgetProvider().onReceive(
+    private fun tap(mode: String, fromPicture: Boolean = false) = PawsyWidgetProvider().onReceive(
         context,
-        Intent(PawsyWidgetState.ACTION_WIDGET_REACT).putExtra(PawsyWidgetState.EXTRA_REACTION_TYPE, mode)
+        Intent(PawsyWidgetState.ACTION_WIDGET_REACT)
+            .putExtra(PawsyWidgetState.EXTRA_REACTION_TYPE, mode)
+            .putExtra(PawsyWidgetState.EXTRA_FROM_PICTURE, fromPicture)
     )
+
+    private fun replies(friendUid: String): List<WorkInfo> =
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork(VisitReplies.workName(friendUid)).get()
 
     private fun save(message: String, reaction: ReactionType? = null, mood: PetMood? = null) = PawsyWidgetState.saveAndRefresh(
         context = context, title = "Mochi", message = message, badge = "", species = PetSpecies.GIRL,
