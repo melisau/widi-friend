@@ -229,6 +229,42 @@
       },
       "required": ["blockedUid", "petName", "petSpecies", "ownerLabel", "createdAt"]
     },
+    "PetHome": {
+      "title": "PetHome",
+      "description": "The little that approved friends see of a home, live. Never contains a location.",
+      "type": "object",
+      "properties": {
+        "petName": {
+          "type": "string",
+          "description": "Pet name (1-24 chars)."
+        },
+        "petSpecies": {
+          "type": "string",
+          "enum": ["GIRL", "BOY", "MOCHI", "PIP", "BOBA", "LULU"],
+          "description": "Character species."
+        },
+        "avatarStyle": {
+          "type": "string",
+          "description": "Pipe-encoded chibi customization."
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["HAPPY", "MOTIVATED", "UNHAPPY", "EXCITED", "NERVOUS", "SAD", "GRUMPY", "LOVED", "SLEEPY", "GREETING", "WORKING", "DANCING", "WAKING"],
+          "description": "Mood shown on the owner's screen right now."
+        },
+        "weatherEffect": {
+          "type": "string",
+          "enum": ["NONE", "SNOW", "RAIN", "SUN", "CLOUDS", "MOON"],
+          "description": "Weather effect shown on the owner's screen right now."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on updates."
+        }
+      },
+      "required": ["petName", "petSpecies", "avatarStyle", "mood", "weatherEffect", "updatedAt"]
+    },
     "PetInteraction": {
       "title": "PetInteraction",
       "description": "Live animated greeting, kiss, angry reaction, visit, hug, or sparkle exchanged between two phones.",
@@ -322,6 +358,10 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Private pet profile and home widget state owned strictly by userId."
+    },
+    "/homes/{userId}": {
+      "schema": { "$ref": "#/entities/PetHome" },
+      "description": "What approved friends see of userId's home, written by userId only."
     },
     "/friendCodes/{code}": {
       "schema": { "$ref": "#/entities/FriendCodeEntry" },

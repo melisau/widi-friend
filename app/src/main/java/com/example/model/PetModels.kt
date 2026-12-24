@@ -430,6 +430,30 @@ data class FriendLink(
 ) {
     val speciesEnum: PetSpecies get() = PetSpecies.fromRaw(petSpecies)
     val avatarStyleObj: AvatarStyle get() = AvatarStyle.decode(avatarStyle, speciesEnum)
+
+    /** The friend as they look today; without a shared [home] as they looked when they were saved. */
+    fun lookingLike(home: PetHome?): FriendLink = if (home == null) this else copy(
+        petName = home.petName.ifBlank { petName },
+        petSpecies = home.petSpecies,
+        avatarStyle = home.avatarStyle
+    )
+}
+
+/** What approved friends see of somebody's home. Never holds a place or anything else private. */
+@Keep
+@IgnoreExtraProperties
+data class PetHome(
+    val petName: String = "",
+    val petSpecies: String = PetSpecies.GIRL.name,
+    val avatarStyle: String? = null,
+    /** What the character shows now, by its real name and not by [PetMood.serverName]. */
+    val mood: String = PetMood.HAPPY.name,
+    val weatherEffect: String = WeatherEffect.NONE.name,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val speciesEnum: PetSpecies get() = PetSpecies.fromRaw(petSpecies)
+    val moodEnum: PetMood get() = PetMood.fromRaw(mood)
+    val weatherEnum: WeatherEffect get() = WeatherEffect.fromRaw(weatherEffect)
 }
 
 /** A friend request that waits in the inbox of the person it was sent to. */

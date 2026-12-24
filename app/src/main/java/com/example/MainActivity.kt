@@ -67,12 +67,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.PetRepository
+import com.example.model.DayRhythm
 import com.example.model.UserProfile
 import com.example.ui.PawsyViewModel
 import com.example.ui.UiState
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOut
 import com.example.ui.components.VisitPickerSheet
+import com.example.ui.components.rememberNow
+import com.example.ui.components.rememberWidgetState
+import com.example.ui.screens.FriendHomeScreen
 import com.example.ui.screens.FriendsScreen
 import com.example.ui.screens.HomePetScreen
 import com.example.ui.screens.LiveFeedScreen
@@ -191,6 +195,7 @@ private fun PawsyAppContent(
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     val friendsState by viewModel.friendsState.collectAsStateWithLifecycle()
     val friendStatuses by viewModel.friendStatuses.collectAsStateWithLifecycle()
+    val friendHomes by viewModel.friendHomes.collectAsStateWithLifecycle()
     val friendRequests by viewModel.friendRequests.collectAsStateWithLifecycle()
     val blockedUsers by viewModel.blockedUsers.collectAsStateWithLifecycle()
     val interactionsState by viewModel.interactionsState.collectAsStateWithLifecycle()
@@ -200,6 +205,7 @@ private fun PawsyAppContent(
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(PawsyTab.PET) }
+    var openHomeUid by remember { mutableStateOf<String?>(null) }
     var showVisitSheet by remember { mutableStateOf(false) }
     var visitInitialFriendUid by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -254,6 +260,17 @@ private fun PawsyAppContent(
     // Visits only reach friends who approved the friendship
     val visitableFriends = friends.filter { friendStatuses[it.friendUid]?.needsApproval != true }
     val interactions = (interactionsState as? UiState.Success)?.data.orEmpty()
+    // Closes by itself when the friendship ends
+    val openHome = visitableFriends.firstOrNull { it.friendUid == openHomeUid }?.takeIf { currentTab == PawsyTab.FRIENDS }
+
+    fun openTab(tab: PawsyTab) {
+        currentTab = tab
+        openHomeUid = null
+    }
+
+    BackHandler(enabled = openHome != null) { openHomeUid = null }
+
+    if (profile != null) KeepHomeShared(profile, viewModel::shareHome)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -271,7 +288,7 @@ private fun PawsyAppContent(
                             val selected = currentTab == tab
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { currentTab = tab },
+                                onClick = { openTab(tab) },
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
@@ -305,7 +322,7 @@ private fun PawsyAppContent(
                             val selected = currentTab == tab
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = { currentTab = tab },
+                                onClick = { openTab(tab) },
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
@@ -374,7 +391,23 @@ private fun PawsyAppContent(
                                     },
                                     onGoToFriends = { currentTab = PawsyTab.FRIENDS }
                                 )
-                                PawsyTab.FRIENDS -> FriendsScreen(
+                                PawsyTab.FRIENDS -> if (openHome != null) FriendHomeScreen(
+                                    friend = openHome,
+                                    home = friendHomes[openHome.friendUid],
+                                    activeEvent = activeAnimation?.takeIf { it.isWith(openHome.friendUid) },
+                                    onBack = { openHomeUid = null },
+                                    onSend = { type -> viewModel.sendDualVisit(openHome, type, "") },
+                                    onOpenVisitPicker = {
+                                        visitInitialFriendUid = openHome.friendUid
+                                        showVisitSheet = true
+                                    },
+                                    onDismissEvent = viewModel::clearActiveAnimation,
+                                    onReplyVisitor = { type ->
+                                        viewModel.sendDualVisit(
+                                            openHome, type, "", replyTo = activeAnimation?.incomingInteraction
+                                        )
+                                    }
+                                ) else FriendsScreen(
                                     profile = profile,
                                     friends = friends,
                                     friendStatuses = friendStatuses,
@@ -385,6 +418,7 @@ private fun PawsyAppContent(
                                     onLookupCode = viewModel::lookupFriend,
                                     onConfirmAddFriend = viewModel::confirmAddFriend,
                                     onDismissPreview = viewModel::dismissLookupPreview,
+                                    onOpenHome = { friend -> openHomeUid = friend.friendUid },
                                     onOpenVisitForFriend = { friend ->
                                         visitInitialFriendUid = friend.friendUid
                                         showVisitSheet = true
@@ -437,9 +471,21 @@ private fun PawsyAppContent(
                 onConfirmVisit = { friend, attitude, note, keepMood ->
                     showVisitSheet = false
                     viewModel.sendDualVisit(friend, attitude, note, keepMood)
-                    currentTab = PawsyTab.PET
+                    // In the friend's home the visit plays right there
+                    if (openHome?.friendUid != friend.friendUid) currentTab = PawsyTab.PET
                 }
             )
         }
+    }
+}
+
+/** Shares the home whenever friends would see something else: character, mood, hour or weather. */
+@Composable
+private fun KeepHomeShared(profile: UserProfile, onShare: (UserProfile) -> Unit) {
+    val widget by rememberWidgetState()
+    val now by rememberNow()
+    val mood = DayRhythm.shownMood(profile.moodEnum, widget.moodAt, now)
+    LaunchedEffect(profile.petName, profile.petSpecies, profile.avatarStyle, mood, widget.weatherEffect) {
+        onShare(profile)
     }
 }

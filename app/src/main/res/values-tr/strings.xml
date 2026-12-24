@@ -26,4 +26,15 @@
     <string name="friend_cancel">Vazgeç</string>
     <string name="friend_action_failed">İşlem tamamlanamadı. Lütfen tekrar dene.</string>
     <string name="visit_needs_friendship">Yalnızca isteğini kabul eden arkadaşlarını ziyaret edebilirsin.</string>
+    <string name="friend_home_open">%1$s için evi aç</string>
+    <string name="friend_home_title">%1$s evinde</string>
+    <string name="friend_home_back">Arkadaşlara dön</string>
+    <string name="friend_home_updated">Güncelleme: %1$s</string>
+    <string name="friend_home_updated_now">Az önce güncellendi</string>
+    <string name="friend_home_not_shared">Bilinen son hali. Arkadaşın yeni sürümü kullanınca canlı görünür.</string>
+    <string name="friend_home_actions">Birlikte bir şey yapın</string>
+    <string name="friend_home_with_note">Notla ziyaret et</string>
+    <string name="visit_status_sent">Gönderildi</string>
+    <string name="visit_status_seen">Görüldü</string>
+    <string name="visit_status_replied">Yanıtlandı</string>
 </resources>

@@ -44,6 +44,7 @@ class FriendsScreenTest {
             onLookupCode = {},
             onConfirmAddFriend = {},
             onDismissPreview = {},
+            onOpenHome = { calls += "home ${it.friendUid}" },
             onOpenVisitForFriend = { calls += "visit ${it.friendUid}" },
             onSendToFriend = { friend, _ -> calls += "send ${friend.friendUid}" },
             onRemoveFriend = { calls += "remove ${it.friendUid}" },
@@ -86,6 +87,18 @@ class FriendsScreenTest {
         click("friend_visit_btn_leo")
         compose.onNodeWithTag("friend_request_btn_leo").assertDoesNotExist()
         assertEquals(listOf("visit leo"), calls)
+    }
+
+    @Test
+    fun `tapping the card opens the home of an approved friend only`() {
+        val mia = FriendLink(friendUid = "mia", petName = "Mia", ownerLabel = "Eve")
+        show(
+            friends = listOf(leo, mia),
+            statuses = mapOf("leo" to FriendStatus.MUTUAL, "mia" to FriendStatus.ONE_SIDED)
+        )
+        compose.onNodeWithText("Leo").performClick()
+        compose.onNodeWithText("Mia").performClick()
+        assertEquals(listOf("home leo"), calls)
     }
 
     @Test

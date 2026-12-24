@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,6 +86,7 @@ fun FriendsScreen(
     onLookupCode: (String) -> Unit,
     onConfirmAddFriend: (FriendCodeEntry) -> Unit,
     onDismissPreview: () -> Unit,
+    onOpenHome: (FriendLink) -> Unit,
     onOpenVisitForFriend: (FriendLink) -> Unit,
     onSendToFriend: (FriendLink, ReactionType) -> Unit,
     onRemoveFriend: (FriendLink) -> Unit,
@@ -397,6 +399,7 @@ fun FriendsScreen(
                         friend = friend,
                         status = friendStatuses[friend.friendUid] ?: FriendStatus.UNKNOWN,
                         isBusy = isBusy,
+                        onOpenHome = { onOpenHome(friend) },
                         onVisit = { onOpenVisitForFriend(friend) },
                         onKiss = { onSendToFriend(friend, ReactionType.KISS) },
                         onRemove = { friendToRemove = friend },
@@ -579,6 +582,7 @@ private fun FriendCard(
     friend: FriendLink,
     status: FriendStatus,
     isBusy: Boolean,
+    onOpenHome: () -> Unit,
     onVisit: () -> Unit,
     onKiss: () -> Unit,
     onRemove: () -> Unit,
@@ -593,7 +597,13 @@ private fun FriendCard(
             .fillMaxWidth()
             .testTag("friend_card_${friend.friendUid}")
     ) {
-        Column {
+        Column(
+            modifier = Modifier.clickable(
+                enabled = !status.needsApproval,
+                onClickLabel = stringResource(R.string.friend_home_open, friend.petName),
+                onClick = onOpenHome
+            )
+        ) {
             Row(
                 modifier = Modifier.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,

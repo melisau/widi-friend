@@ -6,6 +6,7 @@ import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
 import com.example.model.FriendRequest
 import com.example.model.InteractionStatus
+import com.example.model.PetHome
 import com.example.model.PetInteraction
 import com.example.model.PetMood
 import com.example.model.PetSpecies
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 import kotlin.random.Random
 
@@ -49,6 +52,8 @@ class PetRepository(
 
     private fun blockRef(ownerUid: String, blockedUid: String) =
         db.collection("users").document(ownerUid).collection("blocks").document(blockedUid)
+
+    private fun homeRef(ownerUid: String) = db.collection("homes").document(ownerUid)
 
     fun observeProfile(userId: String): Flow<UserProfile?> = flow {
         val path = "users/$userId"
@@ -116,6 +121,35 @@ class PetRepository(
                     DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                 ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
             }
+
+    /**
+     * The home that [friendUid] shares with friends, null if they share none yet. A friendship that
+     * was approved a moment ago may not be on the server yet, so a refusal is tried again.
+     */
+    fun observeHome(friendUid: String): Flow<PetHome?> =
+        homeRef(friendUid).snapshots()
+            .map { it.toObject(PetHome::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+            .retryWhen { error, attempt ->
+                if (unwrapFirestoreError(error) == null) return@retryWhen false
+                delay((HOME_RETRY_MS shl attempt.coerceAtMost(6).toInt()).coerceAtMost(HOME_RETRY_MAX_MS))
+                true
+            }
+
+    /** Shows [home] to approved friends. */
+    suspend fun shareHome(userId: String, home: PetHome): Result<Unit> {
+        val path = "homes/$userId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Account changed; please retry." }
+            homeRef(uid).set(OwnHome.asDocument(home)).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
 
     /** Whether a saved friend has saved me too, or at least has a request of mine. */
     suspend fun friendStatus(userId: String, friendUid: String): FriendStatus = try {
@@ -590,4 +624,9 @@ class PetRepository(
         generateSequence(error) { it.cause }
             .filterIsInstance<FirebaseFirestoreException>()
             .firstOrNull()
+
+    private companion object {
+        const val HOME_RETRY_MS = 5_000L
+        const val HOME_RETRY_MAX_MS = 5 * 60_000L
+    }
 }

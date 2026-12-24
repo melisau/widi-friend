@@ -260,71 +260,13 @@ fun VisitPickerSheet(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                val rowOne = listOf(
-                    ReactionType.HUG,
-                    ReactionType.SIT,
-                    ReactionType.FLOWER,
-                    ReactionType.CHOCOLATE,
-                    ReactionType.TEA_COFFEE,
-                    ReactionType.SELFIE,
-                    ReactionType.MAKE_UP
-                )
-                val rowTwo = listOf(
-                    ReactionType.BACK_TO_BACK,
-                    ReactionType.GOOD_NIGHT_KISS,
-                    ReactionType.KISS,
-                    ReactionType.VISIT,
-                    ReactionType.ANGRY,
-                    ReactionType.GREETING,
-                    ReactionType.SPARKLE
-                )
-                listOf(rowOne, rowTwo).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowItems.forEach { attitude ->
-                            val isSelected = selectedAttitude == attitude
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = if (isSelected) attitude.badgeColor else MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .border(
-                                        width = if (isSelected) 2.dp else 1.dp,
-                                        color = if (isSelected) attitude.badgeColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                                        shape = RoundedCornerShape(18.dp)
-                                    )
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable {
-                                        selectedAttitude = attitude
-                                        note = attitude.defaultNote
-                                    }
-                                    .testTag("visit_attitude_${attitude.name.lowercase()}")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 13.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = attitude.icon(),
-                                        contentDescription = attitude.label,
-                                        tint = if (isSelected) Color.White else attitude.badgeColor,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = attitude.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
+                AttitudeRows(
+                    selected = selectedAttitude,
+                    onSelect = { attitude ->
+                        selectedAttitude = attitude
+                        note = attitude.defaultNote
                     }
-                }
+                )
 
                 // Quick Care & Good Wishes Strip
                 Text(
@@ -399,6 +341,79 @@ fun VisitPickerSheet(
                         text = selectedFriend?.let { "Go Visit ${it.petName} (${selectedAttitude.label})" } ?: "Go Visit",
                         style = MaterialTheme.typography.labelLarge
                     )
+                }
+            }
+        }
+    }
+}
+
+/** All behaviors and gifts for two, in two scrollable rows. */
+@Composable
+fun AttitudeRows(
+    selected: ReactionType?,
+    onSelect: (ReactionType) -> Unit,
+    tagPrefix: String = "visit_attitude"
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val rowOne = listOf(
+            ReactionType.HUG,
+            ReactionType.SIT,
+            ReactionType.FLOWER,
+            ReactionType.CHOCOLATE,
+            ReactionType.TEA_COFFEE,
+            ReactionType.SELFIE,
+            ReactionType.MAKE_UP
+        )
+        val rowTwo = listOf(
+            ReactionType.BACK_TO_BACK,
+            ReactionType.GOOD_NIGHT_KISS,
+            ReactionType.KISS,
+            ReactionType.VISIT,
+            ReactionType.ANGRY,
+            ReactionType.GREETING,
+            ReactionType.SPARKLE
+        )
+        listOf(rowOne, rowTwo).forEach { rowItems ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowItems.forEach { attitude ->
+                    val isSelected = selected == attitude
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (isSelected) attitude.badgeColor else MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) attitude.badgeColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onSelect(attitude) }
+                            .testTag("${tagPrefix}_${attitude.name.lowercase()}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = attitude.icon(),
+                                contentDescription = attitude.label,
+                                tint = if (isSelected) Color.White else attitude.badgeColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = attitude.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
         }
