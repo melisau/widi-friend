@@ -11,4 +11,5 @@
    <exclude domain="sharedpref" path="device.xml"/>
 -->
     <exclude domain="sharedpref" path="local_weather.xml"/>
+    <exclude domain="sharedpref" path="reminders.xml"/>
 </full-backup-content>

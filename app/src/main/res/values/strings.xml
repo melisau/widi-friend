@@ -10,6 +10,8 @@
     <string name="widget_action_rest">Rest</string>
     <string name="widget_action_sleep">Sleep</string>
     <string name="widget_action_clean">Clean</string>
+    <string name="widget_action_done">Done</string>
+    <string name="widget_action_later">Later</string>
     <string name="auth_title">Meet widifriend</string>
     <string name="auth_subtitle">Create your tiny 3D friend character and visit your partner or best friend\'s phone screen live. Carry your daily mood, send gifts, knock with sound, and add snow, rain, or sun over a transparent widget.</string>
     <string name="auth_sign_in">Sign in with Google</string>

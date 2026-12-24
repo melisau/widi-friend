@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.example.reminders.Reminder
+import com.example.reminders.Reminders
 import com.example.widget.PawsyWidgetState
 import kotlinx.coroutines.delay
 
@@ -22,6 +24,21 @@ fun rememberWidgetState(): State<PawsyWidgetState.WidgetSnapshot> {
         stores.forEach { it.registerOnSharedPreferenceChangeListener(listener) }
         state.value = PawsyWidgetState.read(context)
         onDispose { stores.forEach { it.unregisterOnSharedPreferenceChangeListener(listener) } }
+    }
+    return state
+}
+
+/** All reminders, also when one is changed somewhere else. */
+@Composable
+fun rememberReminders(): State<List<Reminder>> {
+    val context = LocalContext.current
+    val state = remember { mutableStateOf(Reminders.all(context)) }
+    DisposableEffect(context) {
+        val listener = OnSharedPreferenceChangeListener { _, _ -> state.value = Reminders.all(context) }
+        val store = Reminders.prefs(context)
+        store.registerOnSharedPreferenceChangeListener(listener)
+        state.value = Reminders.all(context)
+        onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     return state
 }

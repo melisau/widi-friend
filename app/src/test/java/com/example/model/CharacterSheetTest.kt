@@ -85,6 +85,34 @@ class CharacterSheetTest {
     }
 
     @Test
+    fun `draw company and reminders`() {
+        val poses = listOf(
+            IdleActivity.STAND to 0.6f, IdleActivity.LIE_ON_SIDE to 0.6f, IdleActivity.LEAN_RIGHT to 0.6f, IdleActivity.CLEAN_SCREEN to 0.6f
+        ).map { (activity, phase) -> IdleLife.pose(activity, 1f, Company.calm(1f, phase), phase) } +
+            listOf(HeldProp.WATER to 0.2f, HeldProp.WATER to 1.5f, HeldProp.PILLS to 0.2f, HeldProp.CLOCK to 0.4f).map { (prop, phase) -> IdleLife.remindPose(prop, phase) }
+        val bitmap = Bitmap.createBitmap(720 + 360 + 720, 250 * poses.size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(150, 170, 190))
+        poses.forEachIndexed { row, pose ->
+            for ((x, width) in listOf(0f to 720f, 720f to 360f)) {
+                canvas.save()
+                canvas.translate(x, row * 250f)
+                DualSceneRenderer.drawDualScene(
+                    canvas, width, 250f, PetSpecies.BOY, AvatarStyle.defaultFor(PetSpecies.BOY),
+                    PetSpecies.GIRL, AvatarStyle.defaultFor(PetSpecies.GIRL), ReactionType.TEA_COFFEE, 0.3f,
+                    transparentMode = true, visitorMood = PetMood.HAPPY, company = Company(Company.calm(-1f, 0.6f), pose)
+                )
+                canvas.restore()
+            }
+            canvas.save()
+            canvas.translate(1080f, row * 250f)
+            HomeScene.draw(canvas, 720f, 250f, PetSpecies.MOCHI, null, pose, null, 0.35f, transparent = true)
+            canvas.restore()
+        }
+        save("company", bitmap)
+    }
+
+    @Test
     fun `draw the room`() {
         val shown = listOf(
             IdleActivity.STAND to PetMood.HAPPY, IdleActivity.SIT_ON_SOFA to PetMood.LOVED, IdleActivity.WORK_AT_DESK to PetMood.WORKING,

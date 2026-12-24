@@ -10,6 +10,7 @@
         <exclude .../>
         -->
         <exclude domain="sharedpref" path="local_weather.xml"/>
+        <exclude domain="sharedpref" path="reminders.xml"/>
     </cloud-backup>
     <!--
     <device-transfer>
