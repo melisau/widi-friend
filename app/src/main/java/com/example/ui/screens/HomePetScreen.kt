@@ -55,6 +55,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AvatarStyle
+import com.example.model.DayRhythm
 import com.example.model.FriendLink
 import com.example.model.PetMood
 import com.example.model.PetSpecies
@@ -65,7 +66,8 @@ import com.example.ui.StageAnimationEvent
 import com.example.ui.components.AvatarThumbnail
 import com.example.ui.components.InteractivePetStage
 import com.example.ui.components.icon
-import com.example.widget.PawsyWidgetState
+import com.example.ui.components.rememberNow
+import com.example.ui.components.rememberWidgetState
 
 @Composable
 fun HomePetScreen(
@@ -84,6 +86,10 @@ fun HomePetScreen(
     onGoToFriends: () -> Unit
 ) {
     val context = LocalContext.current
+    val widget by rememberWidgetState()
+    val now by rememberNow()
+    // At night and in the morning it follows the hour, until a mood is picked
+    val shownMood = DayRhythm.shownMood(profile.moodEnum, widget.moodAt, now)
     var customNote by remember { mutableStateOf("") }
     val selectedFriend = friends.firstOrNull { it.friendUid == selectedFriendUid }
     val isVisitorFriend = activeEvent?.incomingInteraction?.senderUid?.let { senderUid ->
@@ -217,16 +223,14 @@ fun HomePetScreen(
                     ownSpecies = profile.speciesEnum,
                     ownAvatarStyle = profile.avatarStyleObj,
                     ownPetName = profile.petName,
-                    ownMood = profile.moodEnum,
+                    ownMood = shownMood,
                     activeEvent = activeEvent,
                     isSenderAlreadyFriend = isVisitorFriend,
                     onPetTapped = onPetTapped,
                     onDismissVisitor = onDismissVisitor,
                     onAddVisitorAsFriend = onAddVisitorAsFriend,
                     onReplyVisitor = onReplyVisitor,
-                    weatherEffect = remember(profile.moodEnum, activeEvent?.id) {
-                        PawsyWidgetState.read(context).weatherEffect
-                    }
+                    weatherEffect = widget.weatherEffect
                 )
             }
 
@@ -238,9 +242,21 @@ fun HomePetScreen(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onBackground
                     )
+                    if (shownMood != profile.moodEnum) {
+                        Text(
+                            text = if (shownMood == PetMood.WAKING) {
+                                "${profile.petName} just woke up. Pick a mood to start the day."
+                            } else {
+                                "${profile.petName} sleeps until ${DayRhythm.Part.MORNING.startHour}:00. Pick a mood to wake up."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("day_rhythm_note")
+                        )
+                    }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(PetMood.selectableMoods, key = { it.name }) { mood ->
-                            val isSelected = profile.moodEnum == mood
+                            val isSelected = shownMood == mood
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
                                 color = if (isSelected) mood.badgeColor else MaterialTheme.colorScheme.surfaceContainerLowest,

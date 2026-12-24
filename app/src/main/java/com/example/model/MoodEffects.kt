@@ -74,6 +74,7 @@ object MoodEffects {
                 blinkAmount = max(base.blinkAmount, 0.85f * weight),
                 squashY = base.squashY * (1f - 0.03f * sin(phase) * weight)
             )
+            PetMood.WAKING -> base.copy(blinkAmount = max(base.blinkAmount, 0.40f * weight))
             PetMood.GREETING, PetMood.WORKING, PetMood.DANCING -> base // IdleLife decides
         }
     }
@@ -221,6 +222,23 @@ object MoodEffects {
                     val x = centerX + unit * (if (i == 1) -0.72f else 0.55f + i * 0.14f) + sin(np * PI * 2f).toFloat() * unit * 0.08f
                     drawNote(canvas, x, topY + unit * (0.62f - np * 0.62f), unit * 0.24f, withAlpha(NOTES[i], ((1f - np * 0.75f) * 255).toInt()), paint)
                 }
+            }
+            PetMood.WAKING -> {
+                // A small rising sun
+                val x = centerX + unit * 0.62f
+                val y = topY + unit * (0.20f - 0.05f * sin(p * PI * 2f).toFloat())
+                paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeWidth = unit * 0.05f
+                paint.color = Color.parseColor("#FFB347")
+                for (i in 0 until 8) {
+                    val angle = (i / 8f + p / 8f) * 2f * PI.toFloat()
+                    canvas.drawLine(
+                        x + cos(angle) * unit * 0.19f, y + sin(angle) * unit * 0.19f,
+                        x + cos(angle) * unit * 0.26f, y + sin(angle) * unit * 0.26f, paint
+                    )
+                }
+                paint.color = Color.parseColor("#FFD166")
+                canvas.drawCircle(x, y, unit * 0.14f, paint)
             }
             PetMood.GREETING -> Unit
         }

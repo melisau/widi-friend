@@ -139,6 +139,7 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
             val up = sin(pose.busyPhase) * (if (isRight) 1f else -1f)
             blend(pose.danceAmount, 0.80f, 0.16f, 0.08f - 0.72f * up)
         }
+        if (pose.stretchAmount > 0f) blend(pose.stretchAmount, 0.92f, 0.02f, -0.72f)
         if (isRight) {
             // The hand is close to the glass and goes from side to side
             if (pose.wipeAmount > 0f) blend(pose.wipeAmount, 0.18f + 0.95f * sin(pose.busyPhase), 0.42f, -0.72f + 0.22f * kotlin.math.cos(pose.busyPhase * 2f))
@@ -165,8 +166,8 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
     class ArmJoints(val elbowX: Float, val elbowY: Float, val handX: Float, val handY: Float)
 
     fun armJoints(isRight: Boolean, dir: ArmDirection, length: Float): ArmJoints {
-        // Stretched towards the viewer it looks longer
-        val reach = if (isRight) length * (1f + 0.45f * pose.wipeAmount) else length
+        // Stretched out, or towards the viewer, it looks longer
+        val reach = length * (1f + (if (isRight) 0.45f * pose.wipeAmount else 0f) + 0.40f * pose.stretchAmount)
         // An arm that is busy with something else does not go to the hip.
         val k = if (holds(isRight) || dir.raised) 0f else pose.hipsAmount.coerceIn(0f, 1f)
         val side = if (isRight) 1f else -1f

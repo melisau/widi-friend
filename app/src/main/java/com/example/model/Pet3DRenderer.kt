@@ -49,6 +49,7 @@ data class PetPoseState(
     val seatPull: Float = 0f,       // 0..1 way from walkX to the seat
     val sitAmount: Float = 0f,      // 0..1 sitting
     val typeAmount: Float = 0f,     // 0..1 hands on the keyboard
+    val stretchAmount: Float = 0f,  // 0..1 both arms up, as after waking up
     val danceAmount: Float = 0f,    // 0..1 arms up in turn, swaying
     val singAmount: Float = 0f,     // 0..1 mouth open
     val wipeAmount: Float = 0f,     // 0..1 wiping the inside of the screen with a cloth

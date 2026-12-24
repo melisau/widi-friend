@@ -28,7 +28,12 @@ enum class WeatherEffect(val label: String) {
     NONE("Clear"),
     SNOW("Snow"),
     RAIN("Rain"),
-    SUN("Sun");
+    SUN("Sun"),
+    CLOUDS("Clouds"),
+    MOON("Night");
+
+    /** Everything of it is behind the character. */
+    val isSky: Boolean get() = this == SUN || this == CLOUDS || this == MOON
 
     companion object {
         fun fromRaw(raw: String?): WeatherEffect =
@@ -67,6 +72,8 @@ object WeatherOverlayRenderer {
             WeatherEffect.SNOW -> snow(canvas, width, height, p, loopSeconds, layer)
             WeatherEffect.RAIN -> rain(canvas, width, height, p, loopSeconds, layer)
             WeatherEffect.SUN -> if (layer != WeatherLayer.FRONT) sun(canvas, width, height, p)
+            WeatherEffect.CLOUDS -> if (layer != WeatherLayer.FRONT) clouds(canvas, width, height, p)
+            WeatherEffect.MOON -> if (layer != WeatherLayer.FRONT) moon(canvas, width, height, p)
             WeatherEffect.NONE -> Unit
         }
     }
@@ -295,6 +302,102 @@ object WeatherOverlayRenderer {
     private val mote by lazy {
         disc(32, floatArrayOf(0f, 0.35f, 1f), intArrayOf(
             Color.argb(255, 255, 250, 220), Color.argb(200, 255, 226, 140), Color.argb(0, 255, 205, 100)
+        ))
+    }
+
+    // --- Clouds ---
+
+    private fun clouds(canvas: Canvas, w: Float, h: Float, p: Float) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val box = RectF()
+        val unit = min(w, h)
+        val count = (w / unit * 1.3f).roundToInt().coerceIn(2, 5)
+        for (far in listOf(true, false)) for (i in 0 until count) {
+            // Far ones are smaller, paler and slower
+            if ((i % 2 == 1) != far) continue
+            val half = unit * (if (far) 0.27f else 0.36f) * (0.9f + 0.2f * random(i, 51))
+            val drift = sin(p * TAU + random(i, 52) * TAU) * unit * (if (far) 0.025f else 0.05f)
+            val x = w * (i + 0.5f) / count + drift
+            val y = (h - unit) * 0.5f + unit * (if (far) 0.21f else 0.29f) + unit * 0.05f * random(i, 53)
+            canvas.sprite(cloud, x, y, half, half * 0.5f, if (far) 0.62f else 0.92f, paint, box)
+        }
+    }
+
+    /** Puffs with light from above and a grey belly, flat underneath. */
+    private val cloud by lazy {
+        val puffs = floatArrayOf(
+            0.22f, 0.62f, 0.13f, 0.38f, 0.44f, 0.17f, 0.57f, 0.36f, 0.19f, 0.75f, 0.52f, 0.15f, 0.86f, 0.66f, 0.10f, 0.50f, 0.62f, 0.18f
+        )
+        val width = 256f
+        val bitmap = Bitmap.createBitmap(256, 128, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (i in puffs.indices step 3) {
+            val x = puffs[i] * width
+            val y = puffs[i + 1] * width * 0.5f
+            val r = puffs[i + 2] * width * 0.92f
+            paint.shader = RadialGradient(
+                x, y, r, intArrayOf(Color.WHITE, Color.WHITE, Color.argb(0, 255, 255, 255)), floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(x, y, r, paint)
+        }
+        // Colour only what is there already, then let the lower edge fade out
+        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+        paint.shader = LinearGradient(
+            0f, 14f, 0f, 112f, intArrayOf(Color.WHITE, Color.rgb(240, 244, 250), Color.rgb(178, 192, 212)),
+            floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawPaint(paint)
+        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        paint.shader = LinearGradient(0f, 84f, 0f, 112f, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        canvas.drawPaint(paint)
+        bitmap
+    }
+
+    // --- Clear night ---
+
+    private fun moon(canvas: Canvas, w: Float, h: Float, p: Float) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val box = RectF()
+        val unit = min(w, h)
+        val top = (h - unit) * 0.5f
+        val cx = max(w * 0.13f, unit * 0.33f)
+        val cy = top + unit * 0.31f
+        val breath = 1f + 0.04f * sin(p * TAU)
+        canvas.sprite(moonGlow, cx, cy, unit * 0.29f * breath, unit * 0.29f * breath, 1f, paint, box)
+        canvas.sprite(crescent, cx, cy, unit * 0.125f, unit * 0.125f, 1f, paint, box)
+        val stars = (w / unit * 5f).roundToInt().coerceIn(6, 16)
+        for (i in 0 until stars) {
+            val x = w * (0.04f + 0.92f * (i + 0.2f + 0.6f * random(i, 61)) / stars)
+            val y = top + unit * (0.08f + 0.42f * random(i, 62))
+            val dx = (x - cx) / unit
+            val dy = (y - cy) / unit
+            if (dx * dx + dy * dy < 0.05f) continue
+            val light = 0.62f + 0.38f * sin(p * TAU * (1 + i % 2) + random(i, 63) * TAU)
+            val r = unit * (0.014f + 0.016f * random(i, 64))
+            canvas.sprite(star, x, y, r, r, light, paint, box)
+        }
+    }
+
+    private val moonGlow by lazy {
+        disc(128, floatArrayOf(0f, 0.40f, 0.70f, 1f), intArrayOf(
+            Color.argb(120, 214, 226, 255), Color.argb(74, 196, 212, 250), Color.argb(22, 180, 200, 245), Color.argb(0, 176, 196, 242)
+        ))
+    }
+
+    private val crescent by lazy {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        disc(128, floatArrayOf(0f, 0.75f, 0.95f, 1f), intArrayOf(
+            Color.rgb(255, 250, 226), Color.rgb(255, 243, 200), Color.rgb(244, 224, 164), Color.argb(0, 244, 224, 164)
+        )).also {
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            Canvas(it).drawCircle(88f, 50f, 50f, paint)
+        }
+    }
+
+    private val star by lazy {
+        disc(32, floatArrayOf(0f, 0.30f, 0.55f, 1f), intArrayOf(
+            Color.WHITE, Color.argb(240, 255, 250, 226), Color.argb(80, 226, 234, 255), Color.argb(0, 200, 214, 255)
         ))
     }
 }

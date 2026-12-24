@@ -1,7 +1,6 @@
 package com.example.model
 
 import com.example.model.CharacterRig.Companion.smooth
-import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -10,7 +9,7 @@ import kotlin.random.Random
 /** What a character does by itself while nobody asks it for anything. */
 enum class IdleActivity {
     STAND, LOOK_AROUND, WINK, WAVE, HANDS_ON_HIPS, LEAN_LEFT, LEAN_RIGHT, TURN_AWAY, DRINK_WATER,
-    LIE_ON_BACK, LIE_ON_FRONT, LIE_ON_SIDE, SIT_ON_SOFA, WORK_AT_DESK, DANCE, SING, CLEAN_SCREEN;
+    LIE_ON_BACK, LIE_ON_FRONT, LIE_ON_SIDE, SIT_ON_SOFA, WORK_AT_DESK, DANCE, SING, CLEAN_SCREEN, STRETCH;
 
     /** Goes to a fixed place first, which takes a moment. */
     val walksThere: Boolean get() = this == LEAN_LEFT || this == LEAN_RIGHT || seat != Seat.NONE
@@ -43,16 +42,15 @@ object IdleLife {
         PetMood.LOVED -> listOf(IdleActivity.SIT_ON_SOFA, IdleActivity.WINK, IdleActivity.WAVE, IdleActivity.STAND, IdleActivity.LEAN_LEFT, IdleActivity.LEAN_RIGHT)
         PetMood.WORKING -> listOf(IdleActivity.WORK_AT_DESK)
         PetMood.DANCING -> listOf(IdleActivity.DANCE, IdleActivity.SING)
+        PetMood.WAKING -> listOf(IdleActivity.STRETCH, IdleActivity.STRETCH, IdleActivity.SIT_ON_SOFA, IdleActivity.DRINK_WATER)
         PetMood.HAPPY, null -> listOf(IdleActivity.WAVE, IdleActivity.STAND, IdleActivity.WINK, IdleActivity.HANDS_ON_HIPS, IdleActivity.LOOK_AROUND, IdleActivity.LEAN_LEFT, IdleActivity.LEAN_RIGHT, IdleActivity.DRINK_WATER, IdleActivity.SIT_ON_SOFA, IdleActivity.CLEAN_SCREEN)
         PetMood.GREETING -> IdleActivity.entries
     }
 
     fun typical(mood: PetMood?): IdleActivity = choicesFor(mood).first()
 
-    fun pick(mood: PetMood?, random: Random, hour: Int, previous: IdleActivity? = null): IdleActivity {
-        var choices = choicesFor(mood)
-        // Somebody who may do anything gets tired at night.
-        if (mood == PetMood.GREETING && (hour >= 23 || hour < 7)) choices = choices.filter { it.isLying }
+    fun pick(mood: PetMood?, random: Random, previous: IdleActivity? = null): IdleActivity {
+        val choices = choicesFor(mood)
         return choices.filter { it != previous }.ifEmpty { choices }.random(random)
     }
 
@@ -60,10 +58,8 @@ object IdleLife {
      * The widget's activity: the same one for every redraw within a quarter of an hour, until
      * [taps] changes.
      */
-    fun current(mood: PetMood?, now: Long, taps: Int): IdleActivity {
-        val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
-        return pick(mood, Random(now / SLOT_MS * 1_009 + taps), hour)
-    }
+    fun current(mood: PetMood?, now: Long, taps: Int): IdleActivity =
+        pick(mood, Random(now / SLOT_MS * 1_009 + taps))
 
     /**
      * [base] while it is doing [activity]. [amount] runs 0..1 while it begins and 1..0 while it ends
@@ -128,6 +124,15 @@ object IdleLife {
                     prop = HeldProp.MICROPHONE, holdAmount = a, sipAmount = 0.55f * a,
                     singAmount = (0.25f + 0.75f * abs(beat)) * a, yawDeg = base.yawDeg + (10f + beat * 12f) * a,
                     hopOffset = base.hopOffset * (1f - a), blinkAmount = maxOf(base.blinkAmount, if (beat > 0.8f) a else 0f)
+                )
+            }
+            IdleActivity.STRETCH -> {
+                // The arms go up with a yawn and come down again
+                val up = smooth(0.5f + 0.5f * sin(phase)) * a
+                base.copy(
+                    stretchAmount = up, singAmount = up, blinkAmount = maxOf(base.blinkAmount, up),
+                    squashY = base.squashY * (1f + 0.035f * up), squashX = base.squashX * (1f - 0.02f * up),
+                    hopOffset = base.hopOffset * (1f - a)
                 )
             }
             IdleActivity.CLEAN_SCREEN -> base.copy(

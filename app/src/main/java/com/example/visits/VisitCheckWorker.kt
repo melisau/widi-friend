@@ -16,6 +16,7 @@ import com.example.R
 import com.example.data.PetRepository
 import com.example.model.PetInteraction
 import com.example.notifications.VisitNotificationHelper
+import com.example.weather.LocalWeather
 import com.example.widget.PawsyWidgetState
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -35,6 +36,7 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             VisitChecks.stop(applicationContext)
             return Result.success()
         }
+        LocalWeather.refreshIfDue(applicationContext)
         return try {
             val db = FirebaseFirestore.getInstance(applicationContext.getString(R.string.firestore_database_id))
             val unseen = withTimeout(TIMEOUT_MS) { PetRepository(db).unseenVisits(userId) }

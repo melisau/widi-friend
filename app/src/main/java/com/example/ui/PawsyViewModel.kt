@@ -267,7 +267,8 @@ class PawsyViewModel(
             species = profile.speciesEnum,
             avatarStyle = profile.avatarStyleObj,
             reactionType = null,
-            mood = mood
+            mood = mood,
+            chosenNow = true
         )
         viewModelScope.launch {
             repository.updateMood(currentUserId, mood)

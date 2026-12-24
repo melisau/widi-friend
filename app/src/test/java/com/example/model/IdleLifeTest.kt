@@ -24,17 +24,16 @@ class IdleLifeTest {
     }
 
     @Test
-    fun `a free pet does everything, and rests at night`() {
+    fun `a free pet does everything`() {
         val random = Random(1)
-        assertEquals(IdleActivity.entries.toSet(), List(500) { IdleLife.pick(PetMood.GREETING, random, 14) }.toSet())
-        assertTrue(List(50) { IdleLife.pick(PetMood.GREETING, random, 2) }.all { it.isLying })
+        assertEquals(IdleActivity.entries.toSet(), List(500) { IdleLife.pick(PetMood.GREETING, random) }.toSet())
     }
 
     @Test
     fun `working stays at the desk and dancing goes on`() {
         val random = Random(2)
-        assertEquals(setOf(IdleActivity.WORK_AT_DESK), List(30) { IdleLife.pick(PetMood.WORKING, random, 14, IdleActivity.WORK_AT_DESK) }.toSet())
-        assertEquals(setOf(IdleActivity.DANCE, IdleActivity.SING), List(50) { IdleLife.pick(PetMood.DANCING, random, 14) }.toSet())
+        assertEquals(setOf(IdleActivity.WORK_AT_DESK), List(30) { IdleLife.pick(PetMood.WORKING, random, IdleActivity.WORK_AT_DESK) }.toSet())
+        assertEquals(setOf(IdleActivity.DANCE, IdleActivity.SING), List(50) { IdleLife.pick(PetMood.DANCING, random) }.toSet())
         val pose = IdleLife.pose(IdleActivity.WORK_AT_DESK, 1f, PetPoseState(), 0.3f)
         assertEquals(Seat.DESK, pose.seat)
         assertTrue(pose.sitAmount > 0.99f && pose.typeAmount > 0.99f)

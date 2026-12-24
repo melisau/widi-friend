@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.WavingHand
+import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.Weekend
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -123,7 +124,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
-import java.util.Calendar
 
 fun ReactionType.icon(): ImageVector = when (this) {
     ReactionType.GREETING -> Icons.Rounded.WavingHand
@@ -155,6 +155,7 @@ fun PetMood.icon(): ImageVector = when (this) {
     PetMood.GREETING -> Icons.Rounded.Shuffle
     PetMood.WORKING -> Icons.Rounded.LaptopMac
     PetMood.DANCING -> Icons.Rounded.MusicNote
+    PetMood.WAKING -> Icons.Rounded.WbTwilight
 }
 
 @Composable
@@ -281,7 +282,6 @@ fun InteractivePetStage(
         idleEnding = true
         idleAmount.animateTo(0f, tween(260))
         if (!leftAlone) return@LaunchedEffect
-        fun hour() = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         // A chosen mood starts at once with what is most typical for it.
         var next = IdleLife.typical(ownMood)
         if (cleanRequest != cleanDone) {
@@ -297,7 +297,7 @@ fun InteractivePetStage(
             idleAmount.animateTo(1f, tween(duration, easing = LinearEasing))
             while (next == idleActivity) {
                 delay(if (next.isLying || next.walksThere) 12_000L else if (next == IdleActivity.WINK) 1_100L else 5_600L)
-                next = IdleLife.pick(ownMood, Random.Default, hour(), idleActivity)
+                next = IdleLife.pick(ownMood, Random.Default, idleActivity)
             }
             idleEnding = true
             idleAmount.animateTo(0f, tween(duration, easing = LinearEasing))
