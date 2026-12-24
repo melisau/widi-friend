@@ -20,6 +20,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.SentimentVeryDissatisfied
 import androidx.compose.material.icons.rounded.WavingHand
@@ -36,10 +39,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AvatarStyle
+import com.example.model.InteractionStatus
 import com.example.model.PetInteraction
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
@@ -205,6 +210,7 @@ private fun InteractionCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (!isIncoming) DeliveryStatus(interaction)
                 }
             }
 
@@ -261,5 +267,30 @@ private fun InteractionCard(
                 }
             }
         }
+    }
+}
+
+/** Tells the sender whether the friend has seen or answered the visit. */
+@Composable
+private fun DeliveryStatus(interaction: PetInteraction) {
+    val (icon, text) = when (interaction.statusEnum) {
+        InteractionStatus.SENT -> Icons.Rounded.Done to R.string.visit_status_sent
+        InteractionStatus.SEEN -> Icons.Rounded.DoneAll to R.string.visit_status_seen
+        InteractionStatus.REPLIED -> Icons.AutoMirrored.Rounded.Reply to R.string.visit_status_replied
+    }
+    val color = if (interaction.statusEnum == InteractionStatus.SENT) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    Row(
+        modifier = Modifier
+            .padding(top = 2.dp)
+            .testTag("visit_status_${interaction.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Text(text = stringResource(text), style = MaterialTheme.typography.labelSmall, color = color)
     }
 }

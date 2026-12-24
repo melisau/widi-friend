@@ -13,6 +13,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.R
+import com.example.data.OwnHome
 import com.example.data.PetRepository
 import com.example.model.PetInteraction
 import com.example.notifications.VisitNotificationHelper
@@ -39,8 +40,13 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
         LocalWeather.refreshIfDue(applicationContext)
         return try {
             val db = FirebaseFirestore.getInstance(applicationContext.getString(R.string.firestore_database_id))
-            val unseen = withTimeout(TIMEOUT_MS) { PetRepository(db).unseenVisits(userId) }
+            val repository = PetRepository(db)
+            val unseen = withTimeout(TIMEOUT_MS) { repository.unseenVisits(userId) }
             VisitInbox.newest(applicationContext, userId, unseen, System.currentTimeMillis())?.let(::announce)
+            // Friends see the night, the morning and the weather change too
+            withTimeout(TIMEOUT_MS) {
+                OwnHome.shareIfChanged(applicationContext, userId) { repository.shareHome(userId, it) }
+            }
             Result.success()
         } catch (e: TimeoutCancellationException) {
             Result.success() // the next check comes soon enough

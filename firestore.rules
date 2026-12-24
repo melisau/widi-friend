@@ -54,6 +54,18 @@ service cloud.firestore {
       return style is string && style.size() <= 80;
     }
 
+    // Homes also know the moods that are newer than the ones in users and interactions.
+    function isValidHome(data) {
+      return data.keys().hasOnly(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'updatedAt']) &&
+             data.keys().hasAll(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'updatedAt']) &&
+             data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
+             isValidSpecies(data.petSpecies) &&
+             isValidAvatarStyle(data.avatarStyle) &&
+             (isValidMood(data.mood) || data.mood in ['WORKING', 'DANCING', 'WAKING']) &&
+             data.weatherEffect in ['NONE', 'SNOW', 'RAIN', 'SUN', 'CLOUDS', 'MOON'] &&
+             isValidTimestamp(data.updatedAt);
+    }
+
     // --- Friendship helpers ---
     function friendPath(ownerUid, friendUid) {
       return /databases/$(database)/documents/users/$(ownerUid)/friends/$(friendUid);
@@ -285,6 +297,20 @@ service cloud.firestore {
                                  userId != blockedUid &&
                                  isValidBlock(incoming(), blockedUid);
       }
+    }
+
+    // --- /homes/{userId}: the little that approved friends see, never a place ---
+    match /homes/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) &&
+                    (request.auth.uid == userId || areFriends(request.auth.uid, userId));
+      allow list: if false;
+
+      allow create, update: if isSignedIn() &&
+                               isValidId(userId) &&
+                               request.auth.uid == userId &&
+                               isValidHome(incoming());
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
     }
 
     // --- /friendCodes/{code} ---

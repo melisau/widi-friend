@@ -10,6 +10,7 @@ import com.example.audio.KnockSoundPlayer
 import com.example.data.FriendCard
 import com.example.data.FriendRequestOutcome
 import com.example.data.FriendStatus
+import com.example.data.OwnHome
 import com.example.data.OwnMood
 import com.example.data.PetRepository
 import com.example.model.AvatarStyle
@@ -18,6 +19,7 @@ import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
 import com.example.model.FriendRequest
 import com.example.model.InteractionStatus
+import com.example.model.PetHome
 import com.example.model.PetInteraction
 import com.example.model.PetMood
 import com.example.model.PetSpecies
@@ -42,8 +44,12 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -68,8 +74,14 @@ data class StageAnimationEvent(
     val hostMood: PetMood? = null,
     val fromFriendLabel: String? = null,
     val isVisitor: Boolean = false,
-    val incomingInteraction: PetInteraction? = null
-)
+    val incomingInteraction: PetInteraction? = null,
+    /** Whose home the own character visits. */
+    val hostUid: String? = null
+) {
+    /** The own visit there, or what that friend sends back meanwhile. */
+    fun isWith(friendUid: String): Boolean =
+        if (isVisitor) incomingInteraction?.senderUid == friendUid else hostUid == friendUid
+}
 
 class PawsyViewModel(
     private val repository: PetRepository,
@@ -113,7 +125,8 @@ class PawsyViewModel(
             initialValue = UiState.Loading
         )
 
-    val friendsState: StateFlow<UiState<List<FriendLink>>> = repository.observeFriends(currentUserId)
+    /** As they were when they were added. */
+    private val savedFriends: StateFlow<UiState<List<FriendLink>>> = repository.observeFriends(currentUserId)
         .map<List<FriendLink>, UiState<List<FriendLink>>> { friends ->
             if (_selectedFriendUid.value != null && friends.none { it.friendUid == _selectedFriendUid.value }) {
                 _selectedFriendUid.value = null
@@ -136,7 +149,7 @@ class PawsyViewModel(
 
     /** By uid: whether the people in the friend list have approved the friendship. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val friendStatuses: StateFlow<Map<String, FriendStatus>> = friendsState
+    val friendStatuses: StateFlow<Map<String, FriendStatus>> = savedFriends
         .mapLatest { state ->
             val friends = (state as? UiState.Success)?.data.orEmpty()
             coroutineScope {
@@ -154,6 +167,45 @@ class PawsyViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = emptyMap()
+        )
+
+    /** By uid: the homes of approved friends, live. Friends with an older version share none. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val friendHomes: StateFlow<Map<String, PetHome>> = friendStatuses
+        .map { statuses -> statuses.filterValues { !it.needsApproval }.keys }
+        .distinctUntilChanged()
+        .flatMapLatest { uids ->
+            if (uids.isEmpty()) flowOf(emptyMap())
+            else combine(uids.map { uid -> homeOf(uid) }) { homes ->
+                homes.mapNotNull { (uid, home) -> home?.let { uid to it } }.toMap()
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyMap()
+        )
+
+    /** Starts with what is known already, so that nobody waits for the slowest friend. */
+    private fun homeOf(uid: String): Flow<Pair<String, PetHome?>> = repository.observeHome(uid)
+        .catch { error ->
+            Log.w(TAG, "Friend home stream error", error)
+            emit(null)
+        }
+        .onStart { emit(friendHomes.value[uid]) }
+        .map { uid to it }
+
+    /** With the character they have today. */
+    val friendsState: StateFlow<UiState<List<FriendLink>>> = savedFriends
+        .combine(friendHomes) { state, homes ->
+            if (state is UiState.Success) {
+                UiState.Success(state.data.map { it.lookingLike(homes[it.friendUid]) })
+            } else state
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = UiState.Loading
         )
 
     val friendRequests: StateFlow<List<FriendRequest>> =
@@ -238,11 +290,12 @@ class PawsyViewModel(
             return
         }
 
-        val freshIncoming = items.firstOrNull {
+        val allFresh = items.filter {
             it.id.isNotBlank() &&
                 it.id !in seenInteractionIds &&
                 it.recipientUid == currentUserId
         }
+        val freshIncoming = allFresh.firstOrNull()
         items.forEach { if (it.id.isNotBlank()) seenInteractionIds.add(it.id) }
 
         if (freshIncoming != null) {
@@ -250,6 +303,19 @@ class PawsyViewModel(
                 VisitNotificationHelper.showVisitNotification(appContext, freshIncoming)
             }
             triggerIncomingAnimation(freshIncoming)
+            // The others arrived together with it and are in the feed: their senders know it too
+            viewModelScope.launch {
+                allFresh.drop(1).filter { it.statusEnum == InteractionStatus.SENT }
+                    .forEach { repository.markInteractionStatus(it, InteractionStatus.SEEN) }
+            }
+        }
+    }
+
+    /** Lets friends see the character, the mood and the weather of [profile]. */
+    fun shareHome(profile: UserProfile) {
+        OwnHome.remember(appContext, profile)
+        viewModelScope.launch {
+            OwnHome.shareIfChanged(appContext, currentUserId) { repository.shareHome(currentUserId, it) }
         }
     }
 
@@ -406,7 +472,9 @@ class PawsyViewModel(
         friend: FriendLink,
         attitude: ReactionType,
         customNote: String,
-        keepMoodWhenVisiting: Boolean = true
+        keepMoodWhenVisiting: Boolean = true,
+        /** What the friend sent, if this visit answers it. */
+        replyTo: PetInteraction? = null
     ) {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
         val note = customNote.trim().ifBlank { attitude.defaultNote }.take(100)
@@ -428,9 +496,10 @@ class PawsyViewModel(
             companionName = friend.petName,
             isDualScene = true,
             visitorMood = carriedMood,
-            hostMood = null,
+            hostMood = friendHomes.value[friend.friendUid]?.moodEnum,
             fromFriendLabel = "Visiting ${friend.petName}",
-            isVisitor = false
+            isVisitor = false,
+            hostUid = friend.friendUid
         )
         PawsyWidgetState.saveAndRefresh(
             context = appContext,
@@ -443,7 +512,7 @@ class PawsyViewModel(
             isDualScene = true,
             companionSpecies = friend.speciesEnum,
             companionStyle = friend.avatarStyleObj,
-            mood = null, // the friend's own mood is not known here
+            mood = null, // the widget keeps only the owner's mood here
             ownIsVisitor = true,
             visitorMood = carriedMood
         )
@@ -458,6 +527,7 @@ class PawsyViewModel(
             ).onSuccess {
                 val moodTag = if (carriedMood != null) " • ${carriedMood.label}" else ""
                 _events.tryEmit("${profile.petName} visited ${friend.petName} (${attitude.label}$moodTag)!")
+                if (replyTo != null) repository.markInteractionStatus(replyTo, InteractionStatus.REPLIED)
             }.onFailure { err ->
                 _events.tryEmit(sendError(err, "Couldn't send visit."))
             }

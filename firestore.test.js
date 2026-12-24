@@ -403,6 +403,68 @@ test("Strangers and one-sided friends cannot send visits", async () => {
   await assertFails(sendVisit(ALICE_UID, CHARLIE_UID));
 });
 
+// The same fields as Kotlin OwnHome.asDocument
+const home = (changes = {}) => ({
+  petName: "Leo",
+  petSpecies: "BOY",
+  avatarStyle: "SWEPT|DARK_BROWN|TALL|WHITE|LIGHT|2",
+  mood: "WORKING",
+  weatherEffect: "RAIN",
+  updatedAt: new Date(Date.now() - 1000),
+  ...changes,
+});
+const homeDoc = (reader, owner) => dbOf(reader).collection("homes").doc(owner);
+
+test("A home is read by approved friends only, and nobody can list homes", async () => {
+  await assertSucceeds(homeDoc(BOB_UID, BOB_UID).set(home()));
+  await assertSucceeds(homeDoc(BOB_UID, BOB_UID).get());
+  await assertFails(homeDoc(ALICE_UID, BOB_UID).get());
+  await assertFails(testEnv.unauthenticatedContext().firestore().collection("homes").doc(BOB_UID).get());
+
+  // A request or a one-sided record is not enough, whichever side has it
+  await assertSucceeds(requestDoc(dbOf(ALICE_UID), BOB_UID, ALICE_UID).set(friendRequest(ALICE_UID)));
+  await assertFails(homeDoc(ALICE_UID, BOB_UID).get());
+  await seed((db) => friendDoc(db, ALICE_UID, BOB_UID).set(link(BOB_UID)));
+  await assertFails(homeDoc(ALICE_UID, BOB_UID).get());
+
+  await assertSucceeds(accept(BOB_UID, ALICE_UID));
+  await assertSucceeds(homeDoc(ALICE_UID, BOB_UID).get());
+  await assertSucceeds(homeDoc(BOB_UID, ALICE_UID).get()); // shares nothing yet, which is no error
+  await assertFails(homeDoc(CHARLIE_UID, BOB_UID).get());
+  await assertFails(dbOf(ALICE_UID).collection("homes").get());
+
+  // The profile itself stays closed to friends
+  await assertFails(dbOf(ALICE_UID).collection("users").doc(BOB_UID).get());
+
+  // Over with the friendship, and with a block even where records are left over
+  await assertSucceeds(blockUser(BOB_UID, ALICE_UID));
+  await assertFails(homeDoc(ALICE_UID, BOB_UID).get());
+  await seedFriends(ALICE_UID, BOB_UID);
+  await assertFails(homeDoc(ALICE_UID, BOB_UID).get());
+});
+
+test("A home is written by its owner only and holds nothing but the allowed fields", async () => {
+  await seedFriends(ALICE_UID, BOB_UID);
+  await assertSucceeds(homeDoc(BOB_UID, BOB_UID).set(home()));
+  await assertSucceeds(homeDoc(BOB_UID, BOB_UID).set(home({ mood: "SLEEPY", weatherEffect: "MOON" })));
+  await assertFails(homeDoc(ALICE_UID, BOB_UID).set(home()));
+  await assertFails(homeDoc(ALICE_UID, BOB_UID).delete());
+
+  const mine = homeDoc(BOB_UID, BOB_UID);
+  await assertFails(mine.set(home({ latitude: 41.0, longitude: 29.0 })));
+  await assertFails(mine.set(home({ place: "Istanbul" })));
+  await assertFails(mine.update({ friendCode: "BOB456" }));
+  await assertFails(mine.set(home({ mood: "HUNGRY" })));
+  await assertFails(mine.set(home({ weatherEffect: "41.0,29.0" })));
+  await assertFails(mine.set(home({ petSpecies: "CAT" })));
+  await assertFails(mine.set(home({ petName: "" })));
+  await assertFails(mine.set(home({ updatedAt: new Date(Date.now() + 60000) })));
+  const { mood, ...withoutMood } = home();
+  await assertFails(mine.set(withoutMood));
+
+  await assertSucceeds(mine.delete());
+});
+
 test("Interactions enforce participant isolation, valid types, status lock, and query alignment", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();

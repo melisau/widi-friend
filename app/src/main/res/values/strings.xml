@@ -48,4 +48,15 @@
     <string name="friend_cancel">Cancel</string>
     <string name="friend_action_failed">That didn\'t work. Please try again.</string>
     <string name="visit_needs_friendship">You can only visit friends who accepted your request.</string>
+    <string name="friend_home_open">Open %1$s\'s home</string>
+    <string name="friend_home_title">%1$s\'s home</string>
+    <string name="friend_home_back">Back to friends</string>
+    <string name="friend_home_updated">Updated %1$s</string>
+    <string name="friend_home_updated_now">Updated just now</string>
+    <string name="friend_home_not_shared">Last known look. It goes live once your friend uses the new version.</string>
+    <string name="friend_home_actions">Do something together</string>
+    <string name="friend_home_with_note">Visit with a note</string>
+    <string name="visit_status_sent">Sent</string>
+    <string name="visit_status_seen">Seen</string>
+    <string name="visit_status_replied">Replied</string>
 </resources>
