@@ -1,0 +1,29 @@
+<resources>
+    <string name="friend_request_send">İstek gönder</string>
+    <string name="friend_request_sent">%1$s için istek gönderildi. Kabul edince ziyaret edebilirsin.</string>
+    <string name="friend_request_failed">Arkadaşlık isteği gönderilemedi.</string>
+    <string name="friend_requests_title">Arkadaşlık istekleri (%1$d)</string>
+    <string name="friend_request_accept">Kabul et</string>
+    <string name="friend_request_decline">Reddet</string>
+    <string name="friend_request_declined">%1$s adlı kişinin isteği reddedildi.</string>
+    <string name="friend_connected">%1$s ile artık arkadaşsınız!</string>
+    <string name="friend_already">%1$s ile zaten arkadaşsınız.</string>
+    <string name="friend_not_mutual">Henüz karşılıklı değil. Ziyaret için istek gönder.</string>
+    <string name="friend_waiting">Onay bekleniyor</string>
+    <string name="friends_empty_hint">Yukarıdaki kodunu paylaş ya da arkadaşının kodunu gir. İstek kabul edilince birbirinizi ziyaret edebilirsiniz.</string>
+    <string name="friend_remove">Sil</string>
+    <string name="friend_remove_title">%1$s silinsin mi?</string>
+    <string name="friend_remove_text">İkiniz de birbirinizin arkadaş listesinden çıkarsınız. Engellersen sana istek ve ziyaret de gönderemez.</string>
+    <string name="friend_removed">%1$s arkadaşlardan silindi.</string>
+    <string name="friend_block">Engelle</string>
+    <string name="friend_block_title">%1$s engellensin mi?</string>
+    <string name="friend_block_text">Engeli kaldırana kadar sana istek ve ziyaret gönderemez.</string>
+    <string name="friend_blocked">%1$s engellendi.</string>
+    <string name="friend_blocked_by_me">%1$s engelli. Önce engeli kaldır.</string>
+    <string name="friend_unblock">Engeli kaldır</string>
+    <string name="friend_unblocked">%1$s için engel kaldırıldı.</string>
+    <string name="blocked_title">Engellenenler (%1$d)</string>
+    <string name="friend_cancel">Vazgeç</string>
+    <string name="friend_action_failed">İşlem tamamlanamadı. Lütfen tekrar dene.</string>
+    <string name="visit_needs_friendship">Yalnızca isteğini kabul eden arkadaşlarını ziyaret edebilirsin.</string>
+</resources>

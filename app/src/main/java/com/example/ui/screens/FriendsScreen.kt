@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,14 +55,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.FriendStatus
 import com.example.model.AvatarStyle
+import com.example.model.BlockedUser
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
+import com.example.model.FriendRequest
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.UserProfile
@@ -71,6 +77,9 @@ import com.example.ui.theme.KissColor
 fun FriendsScreen(
     profile: UserProfile,
     friends: List<FriendLink>,
+    friendStatuses: Map<String, FriendStatus>,
+    requests: List<FriendRequest>,
+    blocked: List<BlockedUser>,
     lookupPreview: FriendCodeEntry?,
     isBusy: Boolean,
     onLookupCode: (String) -> Unit,
@@ -78,10 +87,18 @@ fun FriendsScreen(
     onDismissPreview: () -> Unit,
     onOpenVisitForFriend: (FriendLink) -> Unit,
     onSendToFriend: (FriendLink, ReactionType) -> Unit,
-    onRemoveFriend: (FriendLink) -> Unit
+    onRemoveFriend: (FriendLink) -> Unit,
+    onRequestApproval: (FriendLink) -> Unit,
+    onAcceptRequest: (FriendRequest) -> Unit,
+    onDeclineRequest: (FriendRequest) -> Unit,
+    onBlockFriend: (FriendLink) -> Unit,
+    onBlockRequester: (FriendRequest) -> Unit,
+    onUnblock: (BlockedUser) -> Unit
 ) {
     val context = LocalContext.current
     var codeInput by remember { mutableStateOf("") }
+    var friendToRemove by remember { mutableStateOf<FriendLink?>(null) }
+    var requesterToBlock by remember { mutableStateOf<FriendRequest?>(null) }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -294,11 +311,31 @@ fun FriendsScreen(
                                 ) {
                                     Icon(Icons.Rounded.PersonAdd, null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Connect & Visit")
+                                    Text(stringResource(R.string.friend_request_send))
                                 }
                             }
                         }
                     }
+                }
+            }
+
+            // Requests waiting for an answer
+            if (requests.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.friend_requests_title, requests.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                items(requests, key = { "request_${it.fromUid}" }) { request ->
+                    FriendRequestCard(
+                        request = request,
+                        isBusy = isBusy,
+                        onAccept = { onAcceptRequest(request) },
+                        onDecline = { onDeclineRequest(request) },
+                        onBlock = { requesterToBlock = request }
+                    )
                 }
             }
 
@@ -346,7 +383,7 @@ fun FriendsScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Share your code above or enter a friend's code to visit their screen instantly!",
+                                text = stringResource(R.string.friends_empty_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -358,14 +395,181 @@ fun FriendsScreen(
                 items(friends, key = { it.friendUid }) { friend ->
                     FriendCard(
                         friend = friend,
+                        status = friendStatuses[friend.friendUid] ?: FriendStatus.UNKNOWN,
+                        isBusy = isBusy,
                         onVisit = { onOpenVisitForFriend(friend) },
                         onKiss = { onSendToFriend(friend, ReactionType.KISS) },
-                        onRemove = { onRemoveFriend(friend) }
+                        onRemove = { friendToRemove = friend },
+                        onRequestApproval = { onRequestApproval(friend) }
                     )
                 }
             }
 
+            if (blocked.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.blocked_title, blocked.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                items(blocked, key = { "blocked_${it.blockedUid}" }) { person ->
+                    BlockedCard(person = person, onUnblock = { onUnblock(person) })
+                }
+            }
+
             item { Spacer(modifier = Modifier.height(12.dp)) }
+        }
+    }
+
+    friendToRemove?.let { friend ->
+        AlertDialog(
+            onDismissRequest = { friendToRemove = null },
+            title = { Text(stringResource(R.string.friend_remove_title, friend.petName)) },
+            text = { Text(stringResource(R.string.friend_remove_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        friendToRemove = null
+                        onRemoveFriend(friend)
+                    },
+                    modifier = Modifier.testTag("confirm_remove_friend_button")
+                ) { Text(stringResource(R.string.friend_remove)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            friendToRemove = null
+                            onBlockFriend(friend)
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.testTag("block_friend_button")
+                    ) { Text(stringResource(R.string.friend_block)) }
+                    TextButton(onClick = { friendToRemove = null }) { Text(stringResource(R.string.friend_cancel)) }
+                }
+            }
+        )
+    }
+
+    requesterToBlock?.let { request ->
+        AlertDialog(
+            onDismissRequest = { requesterToBlock = null },
+            title = { Text(stringResource(R.string.friend_block_title, request.petName)) },
+            text = { Text(stringResource(R.string.friend_block_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        requesterToBlock = null
+                        onBlockRequester(request)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_block_button")
+                ) { Text(stringResource(R.string.friend_block)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { requesterToBlock = null }) { Text(stringResource(R.string.friend_cancel)) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun FriendRequestCard(
+    request: FriendRequest,
+    isBusy: Boolean,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+    onBlock: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("friend_request_${request.fromUid}")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AvatarThumbnail(
+                    species = request.speciesEnum,
+                    avatarStyle = request.avatarStyleObj,
+                    contentDescription = request.petName,
+                    size = 56.dp
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = request.petName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                    Text(
+                        text = "${request.ownerLabel} • ${request.friendCode}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+                    )
+                }
+                IconButton(
+                    onClick = onBlock,
+                    modifier = Modifier.testTag("request_block_btn_${request.fromUid}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Block,
+                        contentDescription = stringResource(R.string.friend_block_title, request.petName),
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    onClick = onDecline,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onTertiaryContainer),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("request_decline_btn_${request.fromUid}")
+                ) { Text(stringResource(R.string.friend_request_decline)) }
+                Button(
+                    onClick = onAccept,
+                    enabled = !isBusy,
+                    modifier = Modifier
+                        .weight(1.5f)
+                        .height(48.dp)
+                        .testTag("request_accept_btn_${request.fromUid}")
+                ) { Text(stringResource(R.string.friend_request_accept)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlockedCard(person: BlockedUser, onUnblock: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "${person.petName} • ${person.ownerLabel}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                onClick = onUnblock,
+                modifier = Modifier.testTag("unblock_btn_${person.blockedUid}")
+            ) { Text(stringResource(R.string.friend_unblock)) }
         }
     }
 }
@@ -373,9 +577,12 @@ fun FriendsScreen(
 @Composable
 private fun FriendCard(
     friend: FriendLink,
+    status: FriendStatus,
+    isBusy: Boolean,
     onVisit: () -> Unit,
     onKiss: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onRequestApproval: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -386,58 +593,88 @@ private fun FriendCard(
             .fillMaxWidth()
             .testTag("friend_card_${friend.friendUid}")
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            AvatarThumbnail(
-                species = friend.speciesEnum,
-                avatarStyle = friend.avatarStyleObj,
-                contentDescription = friend.petName,
-                size = 56.dp
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = friend.petName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "${friend.ownerLabel} • ${friend.friendCode}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(
-                onClick = onVisit,
-                modifier = Modifier.testTag("friend_visit_btn_${friend.friendUid}")
+        Column {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Home,
-                    contentDescription = "Visit ${friend.petName}",
-                    tint = MaterialTheme.colorScheme.tertiary
+                AvatarThumbnail(
+                    species = friend.speciesEnum,
+                    avatarStyle = friend.avatarStyleObj,
+                    contentDescription = friend.petName,
+                    size = 56.dp
                 )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = friend.petName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${friend.ownerLabel} • ${friend.friendCode}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (!status.needsApproval) {
+                    IconButton(
+                        onClick = onVisit,
+                        modifier = Modifier.testTag("friend_visit_btn_${friend.friendUid}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Home,
+                            contentDescription = "Visit ${friend.petName}",
+                            tint = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                    IconButton(
+                        onClick = onKiss,
+                        modifier = Modifier.testTag("friend_kiss_btn_${friend.friendUid}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Favorite,
+                            contentDescription = "Blow kiss to ${friend.petName}",
+                            tint = KissColor
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier.testTag("friend_remove_btn_${friend.friendUid}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Remove ${friend.petName}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            IconButton(
-                onClick = onKiss,
-                modifier = Modifier.testTag("friend_kiss_btn_${friend.friendUid}")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Favorite,
-                    contentDescription = "Blow kiss to ${friend.petName}",
-                    tint = KissColor
-                )
-            }
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.testTag("friend_remove_btn_${friend.friendUid}")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Remove ${friend.petName}",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            // Saved by an older version on this side only: stays here until the friend approves
+            if (status.needsApproval) {
+                Row(
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (status == FriendStatus.REQUEST_SENT) R.string.friend_waiting else R.string.friend_not_mutual
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (status == FriendStatus.ONE_SIDED) {
+                        FilledTonalButton(
+                            onClick = onRequestApproval,
+                            enabled = !isBusy,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("friend_request_btn_${friend.friendUid}")
+                        ) { Text(stringResource(R.string.friend_request_send)) }
+                    }
+                }
             }
         }
     }
