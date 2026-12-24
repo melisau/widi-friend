@@ -2,14 +2,21 @@ package com.example.ui
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.audio.KnockSoundPlayer
+import com.example.data.FriendCard
+import com.example.data.FriendRequestOutcome
+import com.example.data.FriendStatus
 import com.example.data.OwnMood
 import com.example.data.PetRepository
 import com.example.model.AvatarStyle
+import com.example.model.BlockedUser
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
+import com.example.model.FriendRequest
 import com.example.model.InteractionStatus
 import com.example.model.PetInteraction
 import com.example.model.PetMood
@@ -21,6 +28,11 @@ import com.example.visits.VisitInbox
 import com.example.widget.PawsyWidgetState
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -29,7 +41,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -116,6 +130,49 @@ class PawsyViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = UiState.Loading
+        )
+
+    private val _justRequested = MutableStateFlow<Set<String>>(emptySet())
+
+    /** By uid: whether the people in the friend list have approved the friendship. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val friendStatuses: StateFlow<Map<String, FriendStatus>> = friendsState
+        .mapLatest { state ->
+            val friends = (state as? UiState.Success)?.data.orEmpty()
+            coroutineScope {
+                friends.map { friend ->
+                    async { friend.friendUid to repository.friendStatus(currentUserId, friend.friendUid) }
+                }.awaitAll().toMap()
+            }
+        }
+        .combine(_justRequested) { statuses, requested ->
+            statuses.mapValues { (uid, status) ->
+                if (status == FriendStatus.ONE_SIDED && uid in requested) FriendStatus.REQUEST_SENT else status
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyMap()
+        )
+
+    val friendRequests: StateFlow<List<FriendRequest>> =
+        repository.observeFriendRequests(currentUserId).orEmptyOnError("Friend requests")
+
+    val blockedUsers: StateFlow<List<BlockedUser>> =
+        repository.observeBlocked(currentUserId).orEmptyOnError("Blocked users")
+
+    /** The friend list works without these, so an error only leaves them out. */
+    private fun <T> Flow<List<T>>.orEmptyOnError(what: String): StateFlow<List<T>> =
+        catch { error ->
+            val firestoreError = unwrapFirestoreError(error)
+            if (firestoreError == null && error is CancellationException) throw error
+            Log.w(TAG, "$what stream error", firestoreError ?: error)
+            emit(emptyList())
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyList()
         )
 
     val interactionsState: StateFlow<UiState<List<PetInteraction>>> = repository.observeInteractions(currentUserId)
@@ -339,7 +396,7 @@ class PawsyViewModel(
                 ).onSuccess {
                     _events.tryEmit("Sent ${type.label} to ${targetFriend.petName}!")
                 }.onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: "Couldn't send reaction.")
+                    _events.tryEmit(sendError(err, "Couldn't send reaction."))
                 }
             }
         }
@@ -402,7 +459,7 @@ class PawsyViewModel(
                 val moodTag = if (carriedMood != null) " • ${carriedMood.label}" else ""
                 _events.tryEmit("${profile.petName} visited ${friend.petName} (${attitude.label}$moodTag)!")
             }.onFailure { err ->
-                _events.tryEmit(err.localizedMessage ?: "Couldn't send visit.")
+                _events.tryEmit(sendError(err, "Couldn't send visit."))
             }
         }
     }
@@ -448,7 +505,7 @@ class PawsyViewModel(
                     repository.markInteractionStatus(interaction, InteractionStatus.REPLIED)
                 }
             }.onFailure { err ->
-                _events.tryEmit(err.localizedMessage ?: "Couldn't send reply.")
+                _events.tryEmit(sendError(err, "Couldn't send reply."))
             }
         }
     }
@@ -472,33 +529,57 @@ class PawsyViewModel(
         _lookupPreview.value = null
     }
 
-    fun confirmAddFriend(entry: FriendCodeEntry) {
+    fun confirmAddFriend(entry: FriendCodeEntry) = askToBeFriends(FriendCard.of(entry))
+
+    fun addFriendFromIncoming(interaction: PetInteraction) = askToBeFriends(FriendCard.ofSender(interaction))
+
+    /** For friends that an older version saved on this side only. */
+    fun requestApproval(friend: FriendLink) = askToBeFriends(FriendCard.of(friend))
+
+    private fun askToBeFriends(target: FriendCard) {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             _isBusy.value = true
-            repository.addFriendAndVisit(profile, entry, sendVisit = true)
-                .onSuccess {
+            repository.requestFriend(profile, target)
+                .onSuccess { outcome ->
                     _lookupPreview.value = null
-                    _selectedFriendUid.value = entry.ownerUid
-                    _events.tryEmit("Connected! ${profile.petName} visited ${entry.petName}.")
+                    when (outcome) {
+                        FriendRequestOutcome.SENT -> {
+                            _justRequested.value += target.uid
+                            say(R.string.friend_request_sent, target.petName)
+                        }
+                        FriendRequestOutcome.CONNECTED -> {
+                            _selectedFriendUid.value = target.uid
+                            say(R.string.friend_connected, target.petName)
+                        }
+                        FriendRequestOutcome.ALREADY_FRIENDS -> say(R.string.friend_already, target.petName)
+                        FriendRequestOutcome.BLOCKED_BY_ME -> say(R.string.friend_blocked_by_me, target.petName)
+                    }
                 }
-                .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: "Couldn't connect friend.")
-                }
+                .onFailure { say(R.string.friend_request_failed) }
             _isBusy.value = false
         }
     }
 
-    fun addFriendFromIncoming(interaction: PetInteraction) {
+    fun acceptFriendRequest(request: FriendRequest) {
+        val profile = (profileState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
-            repository.addFriendFromInteraction(interaction)
+            _isBusy.value = true
+            repository.acceptFriendRequest(profile, request)
                 .onSuccess {
-                    _selectedFriendUid.value = interaction.senderUid
-                    _events.tryEmit("${interaction.senderPetName} is now your friend!")
+                    _selectedFriendUid.value = request.fromUid
+                    say(R.string.friend_connected, request.petName)
                 }
-                .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: "Couldn't add friend back.")
-                }
+                .onFailure { say(R.string.friend_action_failed) }
+            _isBusy.value = false
+        }
+    }
+
+    fun declineFriendRequest(request: FriendRequest) {
+        viewModelScope.launch {
+            repository.declineFriendRequest(currentUserId, request.fromUid)
+                .onSuccess { say(R.string.friend_request_declined, request.petName) }
+                .onFailure { say(R.string.friend_action_failed) }
         }
     }
 
@@ -506,16 +587,52 @@ class PawsyViewModel(
         viewModelScope.launch {
             repository.removeFriend(currentUserId, friendUid)
                 .onSuccess {
-                    if (_selectedFriendUid.value == friendUid) {
-                        _selectedFriendUid.value = null
-                    }
-                    _events.tryEmit("Removed $friendPetName from friends.")
+                    forgetFriend(friendUid)
+                    say(R.string.friend_removed, friendPetName)
                 }
-                .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: "Couldn't remove friend.")
-                }
+                .onFailure { say(R.string.friend_action_failed) }
         }
     }
+
+    fun blockFriend(friend: FriendLink) = block(FriendCard.of(friend))
+
+    fun blockRequester(request: FriendRequest) = block(FriendCard.of(request))
+
+    private fun block(person: FriendCard) {
+        viewModelScope.launch {
+            repository.blockUser(currentUserId, person)
+                .onSuccess {
+                    forgetFriend(person.uid)
+                    say(R.string.friend_blocked, person.petName)
+                }
+                .onFailure { say(R.string.friend_action_failed) }
+        }
+    }
+
+    fun unblock(person: BlockedUser) {
+        viewModelScope.launch {
+            repository.unblockUser(currentUserId, person.blockedUid)
+                .onSuccess { say(R.string.friend_unblocked, person.petName) }
+                .onFailure { say(R.string.friend_action_failed) }
+        }
+    }
+
+    private fun forgetFriend(uid: String) {
+        _justRequested.value -= uid
+        if (_selectedFriendUid.value == uid) _selectedFriendUid.value = null
+    }
+
+    private fun say(@StringRes message: Int, vararg args: Any) {
+        _events.tryEmit(appContext.getString(message, *args))
+    }
+
+    /** The server refuses visits between people who are not friends on both sides. */
+    private fun sendError(error: Throwable, fallback: String): String =
+        if (unwrapFirestoreError(error)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+            appContext.getString(R.string.visit_needs_friendship)
+        } else {
+            error.localizedMessage ?: fallback
+        }
 
     fun updateMyPet(
         newDisplayName: String,

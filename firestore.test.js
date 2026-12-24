@@ -192,45 +192,215 @@ test("Friend codes allow exact lookup, forbid listing, and enforce ownership", a
   );
 });
 
-test("Friends subcollection is isolated to owner and matches Kotlin list query", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+// --- Friendship helpers: the same payloads and batches as Kotlin PetRepository ---
+const CODES = { [ALICE_UID]: "PAW123", [BOB_UID]: "BOB456", [CHARLIE_UID]: "CHA789" };
+const dbOf = (uid) => testEnv.authenticatedContext(uid).firestore();
+const friendDoc = (db, owner, friend) => db.collection("users").doc(owner).collection("friends").doc(friend);
+const requestDoc = (db, to, from) => db.collection("users").doc(to).collection("friendRequests").doc(from);
+const blockDoc = (db, owner, blocked) => db.collection("users").doc(owner).collection("blocks").doc(blocked);
+
+function card(uid, past = new Date(Date.now() - 5000)) {
+  return {
+    friendCode: CODES[uid],
+    petName: "Leo",
+    petSpecies: "BOY",
+    ownerLabel: "Owner",
+    avatarStyle: "MESSY|BROWN|TALL|MUSTARD|LIGHT",
+    createdAt: past,
+    updatedAt: past,
+  };
+}
+const link = (friendUid) => ({ friendUid, lastAction: "GREETING", ...card(friendUid) });
+const friendRequest = (fromUid) => ({ fromUid, ...card(fromUid) });
+function block(blockedUid) {
+  const { friendCode, updatedAt, ...rest } = card(blockedUid);
+  return { blockedUid, ...rest };
+}
+function visit(from, to) {
   const past = new Date(Date.now() - 5000);
+  return {
+    senderUid: from,
+    recipientUid: to,
+    participantUids: [from, to],
+    senderPetName: "Luna",
+    senderPetSpecies: "GIRL",
+    senderOwnerLabel: "Owner",
+    senderFriendCode: CODES[from],
+    recipientPetName: "Leo",
+    type: "VISIT",
+    note: "Knock knock!",
+    status: "SENT",
+    createdAt: past,
+    updatedAt: past,
+  };
+}
+const sendVisit = (from, to) => dbOf(from).collection("interactions").doc().set(visit(from, to));
 
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("friends").doc(BOB_UID).set({
-      friendUid: BOB_UID,
-      friendCode: "BOB456",
-      petName: "Leo",
-      petSpecies: "BOY",
-      ownerLabel: "Bob",
-      avatarStyle: "MESSY|BROWN|TALL|MUSTARD|LIGHT",
-      lastAction: "VISIT",
-      createdAt: past,
-      updatedAt: past,
-    })
-  );
+function accept(me, from) {
+  const db = dbOf(me);
+  const batch = db.batch();
+  batch.set(friendDoc(db, me, from), link(from));
+  batch.set(friendDoc(db, from, me), link(me));
+  batch.delete(requestDoc(db, me, from));
+  batch.delete(requestDoc(db, from, me));
+  return batch.commit();
+}
 
-  // Cannot add self as friend
+function blockUser(me, other) {
+  const db = dbOf(me);
+  const batch = db.batch();
+  batch.set(blockDoc(db, me, other), block(other));
+  batch.delete(friendDoc(db, me, other));
+  batch.delete(friendDoc(db, other, me));
+  batch.delete(requestDoc(db, me, other));
+  batch.delete(requestDoc(db, other, me));
+  return batch.commit();
+}
+
+/** Records as older versions left them, written past the rules. */
+const seed = (write) => testEnv.withSecurityRulesDisabled((context) => write(context.firestore()));
+const seedFriends = (a, b) =>
+  seed(async (db) => {
+    await friendDoc(db, a, b).set(link(b));
+    await friendDoc(db, b, a).set(link(a));
+  });
+
+test("Friends list is private, only the friend may check the record about themselves", async () => {
+  await seedFriends(ALICE_UID, BOB_UID);
+
+  await assertSucceeds(dbOf(ALICE_UID).collection("users").doc(ALICE_UID).collection("friends").get());
+  await assertSucceeds(dbOf(CHARLIE_UID).collection("users").doc(CHARLIE_UID).collection("friends").get());
+  await assertFails(dbOf(BOB_UID).collection("users").doc(ALICE_UID).collection("friends").get());
+  await assertSucceeds(friendDoc(dbOf(BOB_UID), ALICE_UID, BOB_UID).get());
+  await assertFails(friendDoc(dbOf(CHARLIE_UID), ALICE_UID, BOB_UID).get());
+
+  // Owner may refresh the card, not the identity
+  const mine = friendDoc(dbOf(ALICE_UID), ALICE_UID, BOB_UID);
+  await assertSucceeds(mine.update({ petName: "Leon", updatedAt: new Date(Date.now() - 1000) }));
+  await assertFails(mine.update({ friendCode: "NEW999", updatedAt: new Date(Date.now() - 1000) }));
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("friends").doc(ALICE_UID).set({
-      friendUid: ALICE_UID,
-      friendCode: "PAW123",
-      petName: "Mochi",
-      petSpecies: "MOCHI",
-      ownerLabel: "Alice",
-      createdAt: past,
-      updatedAt: past,
-    })
+    friendDoc(dbOf(BOB_UID), ALICE_UID, BOB_UID).update({ petName: "Hacked", updatedAt: new Date(Date.now() - 1000) })
   );
+});
 
-  // Owner list succeeds on empty or populated subcollection
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("friends").get());
-  await assertSucceeds(bobDb.collection("users").doc(BOB_UID).collection("friends").get());
+test("Nobody can create a friend record without a request", async () => {
+  await assertFails(friendDoc(dbOf(ALICE_UID), ALICE_UID, BOB_UID).set(link(BOB_UID)));
+  await assertFails(friendDoc(dbOf(ALICE_UID), BOB_UID, ALICE_UID).set(link(ALICE_UID)));
+  await assertFails(friendDoc(dbOf(ALICE_UID), ALICE_UID, ALICE_UID).set(link(ALICE_UID)));
 
-  // Cross-user read/list denied
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("friends").get());
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("friends").doc(BOB_UID).get());
+  // Both records at once do not help either, nor does the sender accepting their own request
+  await assertFails(accept(ALICE_UID, BOB_UID));
+  await assertSucceeds(requestDoc(dbOf(ALICE_UID), BOB_UID, ALICE_UID).set(friendRequest(ALICE_UID)));
+  await assertFails(accept(ALICE_UID, BOB_UID));
+});
+
+test("Friend requests are sent in one's own name and seen by the two sides only", async () => {
+  const sent = requestDoc(dbOf(ALICE_UID), BOB_UID, ALICE_UID);
+  await assertSucceeds(sent.set(friendRequest(ALICE_UID)));
+  await assertSucceeds(sent.set(friendRequest(ALICE_UID))); // sending it again is harmless
+
+  await assertFails(requestDoc(dbOf(CHARLIE_UID), BOB_UID, ALICE_UID).set(friendRequest(ALICE_UID)));
+  await assertFails(requestDoc(dbOf(CHARLIE_UID), BOB_UID, CHARLIE_UID).set(friendRequest(ALICE_UID)));
+  await assertFails(requestDoc(dbOf(ALICE_UID), ALICE_UID, ALICE_UID).set(friendRequest(ALICE_UID)));
+  await assertFails(sent.set({ ...friendRequest(ALICE_UID), extra: true }));
+
+  await assertSucceeds(dbOf(BOB_UID).collection("users").doc(BOB_UID).collection("friendRequests").get());
+  await assertFails(dbOf(ALICE_UID).collection("users").doc(BOB_UID).collection("friendRequests").get());
+  await assertSucceeds(sent.get());
+  await assertFails(requestDoc(dbOf(CHARLIE_UID), BOB_UID, ALICE_UID).get());
+
+  // A third party cannot remove it, the recipient can decline it
+  await assertFails(requestDoc(dbOf(CHARLIE_UID), BOB_UID, ALICE_UID).delete());
+  await assertSucceeds(requestDoc(dbOf(BOB_UID), BOB_UID, ALICE_UID).delete());
+  await assertFails(accept(BOB_UID, ALICE_UID));
+});
+
+test("Accepting creates both records at once and uses the request up", async () => {
+  await assertSucceeds(requestDoc(dbOf(ALICE_UID), BOB_UID, ALICE_UID).set(friendRequest(ALICE_UID)));
+  const db = dbOf(BOB_UID);
+
+  // Only one of the two records, or a request that stays, is refused
+  const half = db.batch();
+  half.set(friendDoc(db, BOB_UID, ALICE_UID), link(ALICE_UID));
+  half.delete(requestDoc(db, BOB_UID, ALICE_UID));
+  await assertFails(half.commit());
+  const kept = db.batch();
+  kept.set(friendDoc(db, BOB_UID, ALICE_UID), link(ALICE_UID));
+  kept.set(friendDoc(db, ALICE_UID, BOB_UID), link(BOB_UID));
+  await assertFails(kept.commit());
+
+  await assertSucceeds(accept(BOB_UID, ALICE_UID));
+  await assertSucceeds(sendVisit(ALICE_UID, BOB_UID));
+  await assertSucceeds(sendVisit(BOB_UID, ALICE_UID));
+});
+
+test("Removing a friend works for both sides and stops visits", async () => {
+  await seedFriends(ALICE_UID, BOB_UID);
+  await assertFails(friendDoc(dbOf(CHARLIE_UID), ALICE_UID, BOB_UID).delete());
+
+  const db = dbOf(ALICE_UID);
+  const batch = db.batch();
+  batch.delete(friendDoc(db, ALICE_UID, BOB_UID));
+  batch.delete(friendDoc(db, BOB_UID, ALICE_UID));
+  batch.delete(requestDoc(db, BOB_UID, ALICE_UID));
+  await assertSucceeds(batch.commit());
+
+  await assertFails(sendVisit(ALICE_UID, BOB_UID));
+  await assertFails(sendVisit(BOB_UID, ALICE_UID));
+  await assertFails(accept(BOB_UID, ALICE_UID));
+});
+
+test("A blocked person can send neither requests nor visits, until unblocked", async () => {
+  await seedFriends(ALICE_UID, BOB_UID);
+  await assertSucceeds(sendVisit(BOB_UID, ALICE_UID));
+  await assertSucceeds(blockUser(ALICE_UID, BOB_UID));
+
+  await assertFails(sendVisit(BOB_UID, ALICE_UID));
+  await assertFails(sendVisit(ALICE_UID, BOB_UID));
+  await assertFails(requestDoc(dbOf(BOB_UID), ALICE_UID, BOB_UID).set(friendRequest(BOB_UID)));
+  await assertFails(requestDoc(dbOf(ALICE_UID), BOB_UID, ALICE_UID).set(friendRequest(ALICE_UID)));
+
+  // Bob cannot see or lift the block
+  await assertFails(blockDoc(dbOf(BOB_UID), ALICE_UID, BOB_UID).get());
+  await assertFails(blockDoc(dbOf(BOB_UID), ALICE_UID, BOB_UID).delete());
+  await assertFails(blockDoc(dbOf(BOB_UID), ALICE_UID, CHARLIE_UID).set(block(CHARLIE_UID)));
+
+  // The block counts even where friend records and a request are left over
+  await seedFriends(ALICE_UID, BOB_UID);
+  await assertFails(sendVisit(BOB_UID, ALICE_UID));
+  await seed((db) => requestDoc(db, ALICE_UID, BOB_UID).set(friendRequest(BOB_UID)));
+  await assertFails(accept(ALICE_UID, BOB_UID));
+
+  await assertSucceeds(dbOf(ALICE_UID).collection("users").doc(ALICE_UID).collection("blocks").get());
+  await assertSucceeds(blockDoc(dbOf(ALICE_UID), ALICE_UID, BOB_UID).delete());
+  await assertSucceeds(requestDoc(dbOf(BOB_UID), ALICE_UID, BOB_UID).set(friendRequest(BOB_UID)));
+});
+
+test("Old one-sided records stay and become mutual with a request or by adding back", async () => {
+  await seed(async (db) => {
+    await friendDoc(db, ALICE_UID, BOB_UID).set(link(BOB_UID));
+    await friendDoc(db, ALICE_UID, CHARLIE_UID).set(link(CHARLIE_UID));
+  });
+  await assertSucceeds(friendDoc(dbOf(ALICE_UID), ALICE_UID, BOB_UID).get());
+  await assertFails(sendVisit(ALICE_UID, BOB_UID));
+  await assertFails(sendVisit(BOB_UID, ALICE_UID));
+
+  // Alice asks, Bob accepts over the record she already has
+  await assertSucceeds(friendDoc(dbOf(ALICE_UID), BOB_UID, ALICE_UID).get()); // missing: not mutual
+  await assertSucceeds(requestDoc(dbOf(ALICE_UID), BOB_UID, ALICE_UID).set(friendRequest(ALICE_UID)));
+  await assertSucceeds(accept(BOB_UID, ALICE_UID));
+  await assertSucceeds(sendVisit(ALICE_UID, BOB_UID));
+
+  // Charlie adds Alice back on their own
+  await assertSucceeds(friendDoc(dbOf(CHARLIE_UID), CHARLIE_UID, ALICE_UID).set(link(ALICE_UID)));
+  await assertSucceeds(sendVisit(CHARLIE_UID, ALICE_UID));
+});
+
+test("Strangers and one-sided friends cannot send visits", async () => {
+  await assertFails(sendVisit(ALICE_UID, BOB_UID));
+  await seedFriends(ALICE_UID, BOB_UID);
+  await assertFails(sendVisit(CHARLIE_UID, ALICE_UID));
+  await assertFails(sendVisit(ALICE_UID, CHARLIE_UID));
 });
 
 test("Interactions enforce participant isolation, valid types, status lock, and query alignment", async () => {
@@ -256,6 +426,7 @@ test("Interactions enforce participant isolation, valid types, status lock, and 
     updatedAt: past,
   };
 
+  await seedFriends(ALICE_UID, BOB_UID);
   await assertSucceeds(aliceDb.collection("interactions").doc("ix_1").set(validInteraction));
   await assertSucceeds(
     aliceDb.collection("interactions").doc("ix_sit").set({

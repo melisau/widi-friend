@@ -190,6 +190,9 @@ private fun PawsyAppContent(
 
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     val friendsState by viewModel.friendsState.collectAsStateWithLifecycle()
+    val friendStatuses by viewModel.friendStatuses.collectAsStateWithLifecycle()
+    val friendRequests by viewModel.friendRequests.collectAsStateWithLifecycle()
+    val blockedUsers by viewModel.blockedUsers.collectAsStateWithLifecycle()
     val interactionsState by viewModel.interactionsState.collectAsStateWithLifecycle()
     val selectedFriendUid by viewModel.selectedFriendUid.collectAsStateWithLifecycle()
     val activeAnimation by viewModel.activeAnimation.collectAsStateWithLifecycle()
@@ -248,6 +251,8 @@ private fun PawsyAppContent(
 
     val profile: UserProfile? = (profileState as? UiState.Success)?.data
     val friends = (friendsState as? UiState.Success)?.data.orEmpty()
+    // Visits only reach friends who approved the friendship
+    val visitableFriends = friends.filter { friendStatuses[it.friendUid]?.needsApproval != true }
     val interactions = (interactionsState as? UiState.Success)?.data.orEmpty()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -343,7 +348,7 @@ private fun PawsyAppContent(
                             when (currentTab) {
                                 PawsyTab.PET -> HomePetScreen(
                                     profile = profile,
-                                    friends = friends,
+                                    friends = visitableFriends,
                                     selectedFriendUid = selectedFriendUid,
                                     activeEvent = activeAnimation,
                                     onSelectFriend = viewModel::selectFriendTarget,
@@ -364,7 +369,7 @@ private fun PawsyAppContent(
                                         }
                                     },
                                     onOpenVisitPicker = {
-                                        visitInitialFriendUid = selectedFriendUid ?: friends.firstOrNull()?.friendUid
+                                        visitInitialFriendUid = selectedFriendUid ?: visitableFriends.firstOrNull()?.friendUid
                                         showVisitSheet = true
                                     },
                                     onGoToFriends = { currentTab = PawsyTab.FRIENDS }
@@ -372,13 +377,13 @@ private fun PawsyAppContent(
                                 PawsyTab.FRIENDS -> FriendsScreen(
                                     profile = profile,
                                     friends = friends,
+                                    friendStatuses = friendStatuses,
+                                    requests = friendRequests,
+                                    blocked = blockedUsers,
                                     lookupPreview = lookupPreview,
                                     isBusy = isBusy,
                                     onLookupCode = viewModel::lookupFriend,
-                                    onConfirmAddFriend = { entry ->
-                                        viewModel.confirmAddFriend(entry)
-                                        currentTab = PawsyTab.PET
-                                    },
+                                    onConfirmAddFriend = viewModel::confirmAddFriend,
                                     onDismissPreview = viewModel::dismissLookupPreview,
                                     onOpenVisitForFriend = { friend ->
                                         visitInitialFriendUid = friend.friendUid
@@ -391,7 +396,13 @@ private fun PawsyAppContent(
                                     },
                                     onRemoveFriend = { friend ->
                                         viewModel.removeFriend(friend.friendUid, friend.petName)
-                                    }
+                                    },
+                                    onRequestApproval = viewModel::requestApproval,
+                                    onAcceptRequest = viewModel::acceptFriendRequest,
+                                    onDeclineRequest = viewModel::declineFriendRequest,
+                                    onBlockFriend = viewModel::blockFriend,
+                                    onBlockRequester = viewModel::blockRequester,
+                                    onUnblock = viewModel::unblock
                                 )
                                 PawsyTab.FEED -> LiveFeedScreen(
                                     currentUserId = currentUserId,
@@ -420,7 +431,7 @@ private fun PawsyAppContent(
         if (showVisitSheet && profile != null) {
             VisitPickerSheet(
                 profile = profile,
-                friends = friends,
+                friends = visitableFriends,
                 initialFriendUid = visitInitialFriendUid,
                 onDismiss = { showVisitSheet = false },
                 onConfirmVisit = { friend, attitude, note, keepMood ->

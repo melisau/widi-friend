@@ -1,8 +1,10 @@
 package com.example.data
 
 import com.example.model.AvatarStyle
+import com.example.model.BlockedUser
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
+import com.example.model.FriendRequest
 import com.example.model.InteractionStatus
 import com.example.model.PetInteraction
 import com.example.model.PetMood
@@ -37,6 +39,16 @@ class PetRepository(
         check(!uid.isNullOrBlank()) { "Please sign in with Google first." }
         return uid
     }
+
+    private fun friendRef(ownerUid: String, friendUid: String) =
+        db.collection("users").document(ownerUid).collection("friends").document(friendUid)
+
+    /** Lies in the inbox of [toUid]. */
+    private fun requestRef(toUid: String, fromUid: String) =
+        db.collection("users").document(toUid).collection("friendRequests").document(fromUid)
+
+    private fun blockRef(ownerUid: String, blockedUid: String) =
+        db.collection("users").document(ownerUid).collection("blocks").document(blockedUid)
 
     fun observeProfile(userId: String): Flow<UserProfile?> = flow {
         val path = "users/$userId"
@@ -82,6 +94,38 @@ class PetRepository(
                     throw error
                 }
         )
+    }
+
+    /** Requests from others that wait for an answer of [userId]. */
+    fun observeFriendRequests(userId: String): Flow<List<FriendRequest>> =
+        db.collection("users").document(userId).collection("friendRequests")
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    FriendRequest::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+
+    fun observeBlocked(userId: String): Flow<List<BlockedUser>> =
+        db.collection("users").document(userId).collection("blocks")
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    BlockedUser::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+
+    /** Whether a saved friend has saved me too, or at least has a request of mine. */
+    suspend fun friendStatus(userId: String, friendUid: String): FriendStatus = try {
+        val theySaved = friendRef(friendUid, userId).get().await().exists()
+        Friendship.statusOf(
+            theySaved = theySaved,
+            iAsked = !theySaved && requestRef(friendUid, userId).get().await().exists()
+        )
+    } catch (e: FirebaseFirestoreException) {
+        FriendStatus.UNKNOWN
     }
 
     fun observeInteractions(userId: String): Flow<List<PetInteraction>> = flow {
@@ -308,97 +352,133 @@ class PetRepository(
         }
     }
 
-    suspend fun addFriendAndVisit(
+    /**
+     * Asks [target] to be friends. If they asked first, or had saved me before requests existed,
+     * the friendship is complete at once.
+     */
+    suspend fun requestFriend(
         myProfile: UserProfile,
-        target: FriendCodeEntry,
-        sendVisit: Boolean = true
-    ): Result<Unit> {
-        val uid = try {
-            requireUserId()
-        } catch (e: Exception) {
-            return Result.failure(e)
-        }
-        if (target.ownerUid == uid || target.ownerUid.isBlank()) {
-            return Result.failure(IllegalArgumentException("Invalid friend target."))
-        }
-        val friendRef = db.collection("users").document(uid)
-            .collection("friends").document(target.ownerUid)
+        target: FriendCard
+    ): Result<FriendRequestOutcome> {
+        var path = "users/${target.uid}/friendRequests"
         return try {
-            val friendPayload = mapOf(
-                "friendUid" to target.ownerUid,
-                "friendCode" to target.code.uppercase().take(6),
-                "petName" to sanitizeLabel(target.petName, 24, "Pet"),
-                "petSpecies" to PetSpecies.fromRaw(target.petSpecies).name,
-                "ownerLabel" to sanitizeLabel(target.ownerLabel, 40, "Friend"),
-                "avatarStyle" to (target.avatarStyle ?: AvatarStyle.defaultFor(target.speciesEnum).encode()).take(80),
-                "lastAction" to if (sendVisit) ReactionType.VISIT.name else ReactionType.GREETING.name,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            friendRef.set(friendPayload).await()
+            val uid = requireUserId()
+            check(uid == myProfile.userId) { "Account changed; please retry." }
+            require(target.uid.isNotBlank() && target.uid != uid) { "Invalid friend target." }
+            path = requestRef(target.uid, uid).path
 
-            if (sendVisit) {
-                sendReaction(
-                    myProfile = myProfile,
-                    recipientUid = target.ownerUid,
-                    recipientPetName = target.petName,
-                    type = ReactionType.VISIT,
-                    note = "${myProfile.petName} knocked on your screen!",
-                    senderMood = myProfile.moodEnum
-                ).getOrThrow()
+            val theyAsked = requestRef(uid, target.uid).get().await().exists()
+            val outcome = Friendship.outcomeOfAsking(
+                iSaved = friendRef(uid, target.uid).get().await().exists(),
+                theySaved = friendRef(target.uid, uid).get().await().exists(),
+                theyAsked = theyAsked,
+                iBlocked = blockRef(uid, target.uid).get().await().exists()
+            )
+            when (outcome) {
+                FriendRequestOutcome.SENT ->
+                    requestRef(target.uid, uid).set(FriendCard.of(myProfile).asRequest()).await()
+                FriendRequestOutcome.CONNECTED ->
+                    if (theyAsked) connect(uid, myProfile, target)
+                    else friendRef(uid, target.uid).set(target.asFriend()).await()
+                FriendRequestOutcome.ALREADY_FRIENDS, FriendRequestOutcome.BLOCKED_BY_ME -> Unit
             }
-            Result.success(Unit)
+            Result.success(outcome)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, friendRef.path)
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
 
-    suspend fun addFriendFromInteraction(
-        interaction: PetInteraction
-    ): Result<Unit> {
-        val uid = try {
-            requireUserId()
-        } catch (e: Exception) {
-            return Result.failure(e)
-        }
-        if (interaction.senderUid == uid || interaction.senderUid.isBlank()) {
-            return Result.failure(IllegalArgumentException("Cannot add yourself."))
-        }
-        val friendRef = db.collection("users").document(uid)
-            .collection("friends").document(interaction.senderUid)
+    suspend fun acceptFriendRequest(myProfile: UserProfile, request: FriendRequest): Result<Unit> {
+        val path = "users/${myProfile.userId}/friendRequests/${request.fromUid}"
         return try {
-            val payload = mapOf(
-                "friendUid" to interaction.senderUid,
-                "friendCode" to interaction.senderFriendCode.uppercase().take(6),
-                "petName" to sanitizeLabel(interaction.senderPetName, 24, "Pet"),
-                "petSpecies" to PetSpecies.fromRaw(interaction.senderPetSpecies).name,
-                "ownerLabel" to sanitizeLabel(interaction.senderOwnerLabel, 40, "Friend"),
-                "avatarStyle" to (interaction.senderAvatarStyle ?: AvatarStyle.defaultFor(interaction.senderSpeciesEnum).encode()).take(80),
-                "lastAction" to interaction.typeEnum.name,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            friendRef.set(payload).await()
+            val uid = requireUserId()
+            check(uid == myProfile.userId) { "Account changed; please retry." }
+            connect(uid, myProfile, FriendCard.of(request))
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, friendRef.path)
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
 
+    /** Saves the friendship on both sides and uses the request up, all or nothing. */
+    private suspend fun connect(uid: String, myProfile: UserProfile, friend: FriendCard) {
+        db.batch()
+            .set(friendRef(uid, friend.uid), friend.asFriend())
+            .set(friendRef(friend.uid, uid), FriendCard.of(myProfile).asFriend())
+            .delete(requestRef(uid, friend.uid))
+            .delete(requestRef(friend.uid, uid))
+            .commit().await()
+    }
+
+    suspend fun declineFriendRequest(userId: String, fromUid: String): Result<Unit> {
+        val path = "users/$userId/friendRequests/$fromUid"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Account changed; please retry." }
+            requestRef(uid, fromUid).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    /** Ends the friendship on both sides. */
     suspend fun removeFriend(userId: String, friendUid: String): Result<Unit> {
         val path = "users/$userId/friends/$friendUid"
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Account changed; please retry." }
-            db.collection("users").document(uid)
-                .collection("friends").document(friendUid)
-                .delete().await()
+            db.batch()
+                .delete(friendRef(uid, friendUid))
+                .delete(friendRef(friendUid, uid))
+                .delete(requestRef(friendUid, uid))
+                .commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    /** Ends the friendship, drops open requests and keeps new requests and visits out. */
+    suspend fun blockUser(userId: String, person: FriendCard): Result<Unit> {
+        val path = "users/$userId/blocks/${person.uid}"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Account changed; please retry." }
+            db.batch()
+                .set(blockRef(uid, person.uid), person.asBlock())
+                .delete(friendRef(uid, person.uid))
+                .delete(friendRef(person.uid, uid))
+                .delete(requestRef(uid, person.uid))
+                .delete(requestRef(person.uid, uid))
+                .commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun unblockUser(userId: String, blockedUid: String): Result<Unit> {
+        val path = "users/$userId/blocks/$blockedUid"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Account changed; please retry." }
+            blockRef(uid, blockedUid).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -504,11 +584,6 @@ class PetRepository(
         return buildString(6) {
             repeat(6) { append(alphabet[Random.nextInt(alphabet.length)]) }
         }
-    }
-
-    private fun sanitizeLabel(raw: String, maxLen: Int, fallback: String): String {
-        val trimmed = raw.trim().take(maxLen)
-        return trimmed.ifBlank { fallback }
     }
 
     private fun unwrapFirestoreError(error: Throwable): FirebaseFirestoreException? =

@@ -432,6 +432,39 @@ data class FriendLink(
     val avatarStyleObj: AvatarStyle get() = AvatarStyle.decode(avatarStyle, speciesEnum)
 }
 
+/** A friend request that waits in the inbox of the person it was sent to. */
+@Keep
+@IgnoreExtraProperties
+data class FriendRequest(
+    @DocumentId val id: String = "",
+    val fromUid: String = "",
+    val friendCode: String = "",
+    val petName: String = "Luna",
+    val petSpecies: String = PetSpecies.GIRL.name,
+    val ownerLabel: String = "",
+    val avatarStyle: String? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val speciesEnum: PetSpecies get() = PetSpecies.fromRaw(petSpecies)
+    val avatarStyleObj: AvatarStyle get() = AvatarStyle.decode(avatarStyle, speciesEnum)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class BlockedUser(
+    @DocumentId val id: String = "",
+    val blockedUid: String = "",
+    val petName: String = "Luna",
+    val petSpecies: String = PetSpecies.GIRL.name,
+    val ownerLabel: String = "",
+    val avatarStyle: String? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    val speciesEnum: PetSpecies get() = PetSpecies.fromRaw(petSpecies)
+    val avatarStyleObj: AvatarStyle get() = AvatarStyle.decode(avatarStyle, speciesEnum)
+}
+
 @Keep
 @IgnoreExtraProperties
 data class PetInteraction(
