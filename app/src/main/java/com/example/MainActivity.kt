@@ -59,7 +59,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -76,6 +79,7 @@ import com.example.ui.screens.LiveFeedScreen
 import com.example.ui.screens.ProfileWidgetScreen
 import com.example.ui.theme.PawsyTheme
 import com.example.visits.VisitChecks
+import com.example.weather.LocalWeather
 import com.example.widget.PawsyWidgetState
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -214,6 +218,11 @@ private fun PawsyAppContent(
     }
 
     LaunchedEffect(currentUserId) { VisitChecks.start(context.applicationContext) }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { LocalWeather.followPhone(context.applicationContext) }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { message ->

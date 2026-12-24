@@ -174,7 +174,9 @@ class PawsyWidgetProviderTest {
         for ((effect, id) in listOf(
             WeatherEffect.SNOW to R.id.widget_weather_front,
             WeatherEffect.RAIN to R.id.widget_weather_front,
-            WeatherEffect.SUN to R.id.widget_weather_back
+            WeatherEffect.SUN to R.id.widget_weather_back,
+            WeatherEffect.CLOUDS to R.id.widget_weather_back,
+            WeatherEffect.MOON to R.id.widget_weather_back
         )) {
             PawsyWidgetState.setWeatherEffect(context, effect)
             save("$effect")
@@ -287,7 +289,7 @@ class PawsyWidgetProviderTest {
 
     private fun save(message: String, reaction: ReactionType? = null, mood: PetMood? = null) = PawsyWidgetState.saveAndRefresh(
         context = context, title = "Mochi", message = message, badge = "", species = PetSpecies.GIRL,
-        reactionType = reaction, mood = mood
+        reactionType = reaction, mood = mood, chosenNow = mood != null // or the hour of the test decides
     )
 
     private fun view(): View = shadowOf(manager).getViewFor(widgetId)

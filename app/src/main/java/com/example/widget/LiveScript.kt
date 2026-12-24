@@ -36,7 +36,7 @@ internal object LiveScript {
         val parts = if (mood == PetMood.DANCING) listOf(IdleActivity.DANCE, IdleActivity.SING) else listOf(activity)
         val rest = parts.flatMap { rest(it, mood) }.map { Frame(it, home) }
         // Somebody who is tired, busy or sitting does not walk around.
-        if (stays || activity.isLying || activity.seat != Seat.NONE || mood == PetMood.SLEEPY || mood == PetMood.DANCING) return rest
+        if (stays || activity.isLying || activity.seat != Seat.NONE || mood == PetMood.SLEEPY || mood == PetMood.WAKING || mood == PetMood.DANCING) return rest
 
         val frames = rest.toMutableList()
         var place = home

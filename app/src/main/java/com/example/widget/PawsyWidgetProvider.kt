@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -24,6 +25,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.audio.KnockSoundPlayer
 import com.example.model.AvatarStyle
+import com.example.model.DayRhythm
 import com.example.model.DualSceneRenderer
 import com.example.model.HeldProp
 import com.example.model.HomeScene
@@ -41,6 +43,7 @@ import com.example.model.RoomLayout
 import com.example.model.Seat
 import com.example.model.WeatherEffect
 import com.example.model.WeatherOverlayRenderer
+import com.example.weather.LocalWeather
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -73,6 +76,8 @@ object PawsyWidgetState {
     private const val KEY_HOME_STYLE = "widget_home_style"
     private const val KEY_HOME_MOOD = "widget_home_mood"
     private const val KEY_VISIT_SEEN = "widget_visit_seen"
+    private const val KEY_MOOD_AT = "widget_mood_at"
+    private const val KEY_TAPPED_AT = "widget_tapped_at"
 
     /** A visitor leaves this long after the owner had the screen on. */
     private const val VISIT_MS = 60 * 60 * 1000L
@@ -102,7 +107,9 @@ object PawsyWidgetState {
         companionSpecies: PetSpecies? = null,
         companionStyle: AvatarStyle? = null,
         mood: PetMood? = null,
-        visitorMood: PetMood? = null
+        visitorMood: PetMood? = null,
+        /** The owner has just picked [mood], maybe the same one again to wake the pet up. */
+        chosenNow: Boolean = false
     ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val before = read(context)
@@ -111,6 +118,9 @@ object PawsyWidgetState {
             (companionStyle ?: AvatarStyle.defaultFor(it)).encode()
         } ?: ""
         val edit = prefs.edit()
+        val now = System.currentTimeMillis()
+        val otherMood = before.mood != mood
+        if (chosenNow || (otherMood && before.mood != null)) edit.putLong(KEY_MOOD_AT, now)
         if (reactionType == null && !isDualScene) {
             edit.putString(KEY_HOME_TITLE, title)
                 .putString(KEY_HOME_SPECIES, species.name)
@@ -129,9 +139,9 @@ object PawsyWidgetState {
             .putString(KEY_COMPANION_STYLE, encodedCompanionStyle)
             .putString(KEY_MOOD, mood?.name ?: "")
             .putString(KEY_VISITOR_MOOD, visitorMood?.name ?: "")
-            .putString(KEY_NEW_MOOD, if (before.mood != mood) moodMoment(System.currentTimeMillis(), before.taps) else before.newMood)
+            .putString(KEY_NEW_MOOD, if (otherMood || chosenNow) moodMoment(now, before.taps) else before.newMood)
             // A new mood gets the pet up again.
-            .putString(KEY_RESTING, before.resting?.takeIf { before.mood == mood }?.name ?: "")
+            .putString(KEY_RESTING, before.resting?.takeIf { !otherMood && !chosenNow }?.name ?: "")
             .apply()
         // Firestore streams often re-emit the same profile; don't redraw the widget for nothing.
         if (read(context) != before) refreshAll(context)
@@ -203,6 +213,10 @@ object PawsyWidgetState {
     /** Changes with the next quarter of an hour and with the next tap. */
     private fun moodMoment(now: Long, taps: Int) = "${now / IdleLife.SLOT_MS}/$taps"
 
+    /** Everything that [read] depends on. */
+    fun stores(context: Context): List<SharedPreferences> =
+        listOf(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), LocalWeather.prefs(context))
+
     fun read(context: Context): WidgetSnapshot {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val species = PetSpecies.fromRaw(prefs.getString(KEY_SPECIES, PetSpecies.GIRL.name))
@@ -214,7 +228,8 @@ object PawsyWidgetState {
         }
         val mood = prefs.getString(KEY_MOOD, "")?.takeIf { it.isNotBlank() }?.let { PetMood.fromRaw(it) }
         val visitorMood = prefs.getString(KEY_VISITOR_MOOD, "")?.takeIf { it.isNotBlank() }?.let { PetMood.fromRaw(it) }
-        val weatherEffect = WeatherEffect.fromRaw(prefs.getString(KEY_WEATHER_EFFECT, WeatherEffect.NONE.name))
+        val localWeather = LocalWeather.isOn(context)
+        val weatherEffect = if (localWeather) LocalWeather.effect(context) else WeatherEffect.fromRaw(prefs.getString(KEY_WEATHER_EFFECT, WeatherEffect.NONE.name))
         return WidgetSnapshot(
             title = prefs.getString(KEY_TITLE, species.defaultName) ?: species.defaultName,
             message = prefs.getString(KEY_MESSAGE, "Tap Kiss, Knock, or Walk!") ?: "Tap Kiss, Knock, or Walk!",
@@ -228,17 +243,22 @@ object PawsyWidgetState {
             mood = mood,
             visitorMood = visitorMood,
             weatherEffect = weatherEffect,
+            localWeather = localWeather,
             taps = prefs.getInt(KEY_TAPS, 0),
             resting = prefs.getString(KEY_RESTING, "")?.let { name -> IdleActivity.entries.firstOrNull { it.name == name } },
-            newMood = prefs.getString(KEY_NEW_MOOD, "") ?: ""
+            newMood = prefs.getString(KEY_NEW_MOOD, "") ?: "",
+            moodAt = prefs.getLong(KEY_MOOD_AT, 0L),
+            tappedAt = prefs.getLong(KEY_TAPPED_AT, 0L)
         )
     }
 
+    /** Chosen by hand, so the weather outside does not matter any more. */
     fun setWeatherEffect(context: Context, effect: WeatherEffect) {
-        if (read(context).weatherEffect == effect) return
+        val before = read(context)
+        LocalWeather.turnOff(context)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_WEATHER_EFFECT, effect.name).apply()
-        refreshAll(context)
+        if (before.weatherEffect != effect) refreshAll(context)
     }
 
     /** Keeps the label of the last tap; the pet settles into something new that fits its mood. */
@@ -248,6 +268,7 @@ object PawsyWidgetState {
             .putString(KEY_MESSAGE, message)
             .putString(KEY_REACTION, "")
             .putString(KEY_RESTING, resting?.name ?: "")
+            .putLong(KEY_TAPPED_AT, System.currentTimeMillis())
             .putInt(KEY_TAPS, prefs.getInt(KEY_TAPS, 0) + 1)
             .apply()
     }
@@ -289,16 +310,40 @@ object PawsyWidgetState {
         val mood: PetMood? = null,
         val visitorMood: PetMood? = null,
         val weatherEffect: WeatherEffect = WeatherEffect.NONE,
+        /** [weatherEffect] is the weather outside, see [LocalWeather]. */
+        val localWeather: Boolean = false,
         /** Number of taps so far; every tap changes what the pet does afterwards. */
         val taps: Int = 0,
         /** Set by the Rest and Sleep buttons, until another button is tapped. */
         val resting: IdleActivity? = null,
         /** The moment when the mood was chosen, see [moodMoment]. */
-        val newMood: String = ""
+        val newMood: String = "",
+        /** When the owner chose the mood, and when a button of the widget was tapped. */
+        val moodAt: Long = 0L,
+        val tappedAt: Long = 0L
     ) {
+        /**
+         * The same with the hour of the day in mind, see [DayRhythm]: this is what gets drawn. Rest
+         * and Sleep end with the night or the morning too.
+         */
+        fun at(now: Long): WidgetSnapshot {
+            if (mood == null || isVisit || reactionType != null) return this
+            val start = DayRhythm.startOf(now)
+            val shown = DayRhythm.shownMood(mood, moodAt, now)
+            val current = copy(mood = shown, resting = resting?.takeIf { tappedAt >= start })
+            if (shown == mood) return current
+            return current.copy(
+                // The label of a tap stays for a moment
+                message = if (now - tappedAt in 0 until IdleLife.SLOT_MS) message
+                else if (shown == PetMood.SLEEPY) "$title is sleeping" else "$title ${shown.status}",
+                newMood = if (now - start < IdleLife.SLOT_MS) moodMoment(now, taps) else newMood
+            )
+        }
+
         /** What the pet does while nobody touches it. A mood starts with what is most typical for it. */
-        fun activity(now: Long): IdleActivity = resting
-            ?: if (newMood == moodMoment(now, taps)) IdleLife.typical(mood) else IdleLife.current(mood, now, taps)
+        fun activity(now: Long): IdleActivity = at(now).run {
+            resting ?: if (newMood == moodMoment(now, taps)) IdleLife.typical(mood) else IdleLife.current(mood, now, taps)
+        }
 
         /** Two characters are on the widget because of a visit. */
         val isVisit: Boolean get() = isDualScene && companionSpecies != null && reactionType != null
@@ -488,7 +533,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             val appContext = context.applicationContext
             renderExecutor.execute {
                 try {
-                    val state = PawsyWidgetState.read(appContext)
+                    val state = PawsyWidgetState.read(appContext).at(System.currentTimeMillis())
                     val message = state.message.ifBlank { state.title }
                     forEachStage(appWidgetManager, appWidgetIds) { ids, compact ->
                         showResting(appContext, appWidgetManager, ids, compact, state, message)
@@ -682,9 +727,9 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 WeatherEffect.NONE -> return
                 WeatherEffect.RAIN -> 150
                 WeatherEffect.SNOW -> 240
-                WeatherEffect.SUN -> 300
+                WeatherEffect.SUN, WeatherEffect.CLOUDS, WeatherEffect.MOON -> 300
             }
-            val flipper = if (effect == WeatherEffect.SUN) R.id.widget_weather_back else R.id.widget_weather_front
+            val flipper = if (effect.isSky) R.id.widget_weather_back else R.id.widget_weather_front
             val shrink = minOf(1f, sqrt(WEATHER_PIXELS / (stage.width.toFloat() * stage.height)))
             val width = (stage.width * shrink).toInt().coerceAtLeast(1)
             val height = (stage.height * shrink).toInt().coerceAtLeast(1)
@@ -707,7 +752,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             context: Context,
             manager: AppWidgetManager,
             ids: IntArray,
-            state: PawsyWidgetState.WidgetSnapshot,
+            saved: PawsyWidgetState.WidgetSnapshot,
             mode: String,
             resting: IdleActivity?,
             label: String,
@@ -715,7 +760,10 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         ) {
             fun superseded() = animationGeneration.get() != generation
             val now = System.currentTimeMillis()
-            val settled = if (state.isVisit) state else state.copy(reactionType = null, taps = state.taps + 1, resting = resting)
+            val state = saved.at(now)
+            val settled = if (saved.isVisit) saved else saved.copy(
+                reactionType = null, taps = saved.taps + 1, resting = resting, tappedAt = now
+            ).at(now)
             val before = state.activity(now)
             val after = settled.activity(now)
             // There is no reaction before resting, so there is time to walk to the side or lie down.

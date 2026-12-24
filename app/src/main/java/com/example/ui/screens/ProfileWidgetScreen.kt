@@ -36,8 +36,10 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Doorbell
 import androidx.compose.material.icons.rounded.FilterNone
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
@@ -92,6 +94,8 @@ import com.example.model.UserProfile
 import com.example.model.WeatherEffect
 import com.example.model.WeatherLayer
 import com.example.model.WeatherOverlayRenderer
+import com.example.ui.components.LocalWeatherSwitch
+import com.example.ui.components.rememberWidgetState
 import com.example.widget.PawsyWidgetState
 import kotlin.math.PI
 import kotlin.math.cos
@@ -113,7 +117,8 @@ fun ProfileWidgetScreen(
     var displayName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
     var previewBackView by remember { mutableStateOf(false) }
     var customizerYaw by remember { mutableFloatStateOf(0f) }
-    var weatherEffect by remember { mutableStateOf(PawsyWidgetState.read(context).weatherEffect) }
+    val widget by rememberWidgetState()
+    val weatherEffect = widget.weatherEffect
 
     LaunchedEffect(profile.userId) {
         selectedSpecies = profile.speciesEnum
@@ -301,48 +306,52 @@ fun ProfileWidgetScreen(
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                WeatherEffect.entries.forEach { effect ->
-                                    val selected = weatherEffect == effect
-                                    val icon = when (effect) {
-                                        WeatherEffect.NONE -> Icons.Rounded.FilterNone
-                                        WeatherEffect.SNOW -> Icons.Rounded.AcUnit
-                                        WeatherEffect.RAIN -> Icons.Rounded.WaterDrop
-                                        WeatherEffect.SUN -> Icons.Rounded.WbSunny
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .clickable {
-                                                weatherEffect = effect
-                                                PawsyWidgetState.setWeatherEffect(context, effect)
-                                            }
-                                            .testTag("weather_effect_${effect.name.lowercase()}")
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.fillMaxSize(),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
+                            LocalWeatherSwitch(isOn = widget.localWeather, effect = weatherEffect)
+                            WeatherEffect.entries.chunked(3).forEach { effects ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    effects.forEach { effect ->
+                                        val selected = !widget.localWeather && weatherEffect == effect
+                                        val icon = when (effect) {
+                                            WeatherEffect.NONE -> Icons.Rounded.FilterNone
+                                            WeatherEffect.SNOW -> Icons.Rounded.AcUnit
+                                            WeatherEffect.RAIN -> Icons.Rounded.WaterDrop
+                                            WeatherEffect.SUN -> Icons.Rounded.WbSunny
+                                            WeatherEffect.CLOUDS -> Icons.Rounded.Cloud
+                                            WeatherEffect.MOON -> Icons.Rounded.NightsStay
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .clickable {
+                                                    PawsyWidgetState.setWeatherEffect(context, effect)
+                                                }
+                                                .testTag("weather_effect_${effect.name.lowercase()}")
                                         ) {
-                                            Icon(
-                                                imageVector = icon,
-                                                contentDescription = effect.label,
-                                                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = effect.label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1
-                                            )
+                                            Column(
+                                                modifier = Modifier.fillMaxSize(),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = icon,
+                                                    contentDescription = effect.label,
+                                                    tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = effect.label,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
                                 }

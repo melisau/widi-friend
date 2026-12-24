@@ -220,7 +220,9 @@ enum class PetMood(
      */
     GREETING("Free", Color(0xFF66BB6A)),
     WORKING("Working", Color(0xFF3F7CAC)),
-    DANCING("Sing & Dance", Color(0xFFE255A1));
+    DANCING("Sing & Dance", Color(0xFFE255A1)),
+    /** Only shown in the morning, see [DayRhythm]; nobody can choose it. */
+    WAKING("Just woke up", Color(0xFFF2A65A));
 
     /**
      * The server and older app versions know only the first ten moods. A newer one is stored there as
@@ -229,6 +231,7 @@ enum class PetMood(
     val serverName: String get() = when (this) {
         WORKING -> MOTIVATED.name
         DANCING -> EXCITED.name
+        WAKING -> SLEEPY.name
         else -> name
     }
 
@@ -236,6 +239,7 @@ enum class PetMood(
     val status: String get() = when (this) {
         WORKING -> "is busy working"
         DANCING -> "is singing and dancing"
+        WAKING -> "just woke up"
         else -> "is feeling ${label.lowercase()}"
     }
 
