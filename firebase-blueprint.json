@@ -152,6 +152,83 @@
       },
       "required": ["friendUid", "friendCode", "petName", "petSpecies", "ownerLabel", "createdAt", "updatedAt"]
     },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "A friend request waiting in the inbox of its recipient.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "description": "UID of the sender matching document ID."
+        },
+        "friendCode": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric connect code."
+        },
+        "petName": {
+          "type": "string",
+          "description": "Pet name (1-24 chars)."
+        },
+        "petSpecies": {
+          "type": "string",
+          "enum": ["GIRL", "BOY", "MOCHI", "PIP", "BOBA", "LULU"],
+          "description": "Character species."
+        },
+        "ownerLabel": {
+          "type": "string",
+          "description": "Owner nickname (1-40 chars)."
+        },
+        "avatarStyle": {
+          "type": "string",
+          "description": "Optional pipe-encoded chibi customization."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on updates."
+        }
+      },
+      "required": ["fromUid", "friendCode", "petName", "petSpecies", "ownerLabel", "createdAt", "updatedAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "A person whose requests and visits the owner refuses.",
+      "type": "object",
+      "properties": {
+        "blockedUid": {
+          "type": "string",
+          "description": "UID of the blocked person matching document ID."
+        },
+        "petName": {
+          "type": "string",
+          "description": "Pet name (1-24 chars)."
+        },
+        "petSpecies": {
+          "type": "string",
+          "enum": ["GIRL", "BOY", "MOCHI", "PIP", "BOBA", "LULU"],
+          "description": "Character species."
+        },
+        "ownerLabel": {
+          "type": "string",
+          "description": "Owner nickname (1-40 chars)."
+        },
+        "avatarStyle": {
+          "type": "string",
+          "description": "Optional pipe-encoded chibi customization."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written on creation."
+        }
+      },
+      "required": ["blockedUid", "petName", "petSpecies", "ownerLabel", "createdAt"]
+    },
     "PetInteraction": {
       "title": "PetInteraction",
       "description": "Live animated greeting, kiss, angry reaction, visit, hug, or sparkle exchanged between two phones.",
@@ -253,6 +330,14 @@
     "/users/{userId}/friends/{friendUid}": {
       "schema": { "$ref": "#/entities/FriendLink" },
       "description": "Connected friend pets saved under the authenticated user."
+    },
+    "/users/{userId}/friendRequests/{fromUid}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Incoming friend requests of userId, written by the sender."
+    },
+    "/users/{userId}/blocks/{blockedUid}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "People blocked by userId, visible to userId only."
     },
     "/interactions/{interactionId}": {
       "schema": { "$ref": "#/entities/PetInteraction" },

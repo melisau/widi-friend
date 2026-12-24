@@ -54,6 +54,45 @@ service cloud.firestore {
       return style is string && style.size() <= 80;
     }
 
+    // --- Friendship helpers ---
+    function friendPath(ownerUid, friendUid) {
+      return /databases/$(database)/documents/users/$(ownerUid)/friends/$(friendUid);
+    }
+
+    function requestPath(toUid, fromUid) {
+      return /databases/$(database)/documents/users/$(toUid)/friendRequests/$(fromUid);
+    }
+
+    function blockPath(ownerUid, blockedUid) {
+      return /databases/$(database)/documents/users/$(ownerUid)/blocks/$(blockedUid);
+    }
+
+    function isBlockedEitherWay(a, b) {
+      return exists(blockPath(a, b)) || exists(blockPath(b, a));
+    }
+
+    // Friends are two people who both have the other one saved.
+    function areFriends(a, b) {
+      return exists(friendPath(a, b)) && exists(friendPath(b, a)) && !isBlockedEitherWay(a, b);
+    }
+
+    // The signed-in user accepts the request of otherUid: both records are written together
+    // and the request is used up, so that it cannot bring back a friendship that ended.
+    function isAcceptingRequestOf(otherUid) {
+      return exists(requestPath(request.auth.uid, otherUid)) &&
+             !existsAfter(requestPath(request.auth.uid, otherUid)) &&
+             existsAfter(friendPath(request.auth.uid, otherUid)) &&
+             existsAfter(friendPath(otherUid, request.auth.uid)) &&
+             !isBlockedEitherWay(request.auth.uid, otherUid);
+    }
+
+    // From before requests existed: otherUid already saved the signed-in user, who now adds them back.
+    function isCompletingOldLink(otherUid) {
+      return exists(friendPath(otherUid, request.auth.uid)) &&
+             existsAfter(friendPath(otherUid, request.auth.uid)) &&
+             !isBlockedEitherWay(request.auth.uid, otherUid);
+    }
+
     // --- Entity Validation Blueprints ---
     function isValidUserProfile(data) {
       return data.userId is string && isValidId(data.userId) &&
@@ -91,6 +130,36 @@ service cloud.firestore {
              (!('lastAction' in data) || (data.lastAction is string && data.lastAction.size() <= 30)) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
+    }
+
+    function isWellFormedFriendLink(data, expectedFriendUid) {
+      return data.keys().hasAll(['friendUid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['friendUid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'lastAction', 'createdAt', 'updatedAt']) &&
+             isValidFriendLink(data, expectedFriendUid);
+    }
+
+    function isValidFriendRequest(data, expectedFromUid) {
+      return data.keys().hasAll(['fromUid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['fromUid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'createdAt', 'updatedAt']) &&
+             data.fromUid == expectedFromUid &&
+             isValidFriendCode(data.friendCode) &&
+             data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
+             isValidSpecies(data.petSpecies) &&
+             data.ownerLabel is string && data.ownerLabel.size() >= 1 && data.ownerLabel.size() <= 40 &&
+             (!('avatarStyle' in data) || isValidAvatarStyle(data.avatarStyle)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBlock(data, expectedBlockedUid) {
+      return data.keys().hasAll(['blockedUid', 'petName', 'petSpecies', 'ownerLabel', 'createdAt']) &&
+             data.keys().hasOnly(['blockedUid', 'petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'createdAt']) &&
+             data.blockedUid == expectedBlockedUid &&
+             data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
+             isValidSpecies(data.petSpecies) &&
+             data.ownerLabel is string && data.ownerLabel.size() >= 1 && data.ownerLabel.size() <= 40 &&
+             (!('avatarStyle' in data) || isValidAvatarStyle(data.avatarStyle)) &&
+             isValidTimestamp(data.createdAt);
     }
 
     function isValidInteraction(data) {
@@ -149,29 +218,72 @@ service cloud.firestore {
 
       // --- /users/{userId}/friends/{friendUid} ---
       match /friends/{friendUid} {
-        allow get: if isSignedIn() && isValidId(userId) && isValidId(friendUid) && request.auth.uid == userId;
+        // The friend may look at the record about themselves, to know whether the friendship is mutual.
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(friendUid) &&
+                      (request.auth.uid == userId || request.auth.uid == friendUid);
         allow list: if isSignedIn() && request.auth.uid == userId;
 
+        // Nobody can save a friend alone: it takes a request of the other side, or their older record.
         allow create: if isSignedIn() &&
                          isValidId(userId) &&
                          isValidId(friendUid) &&
-                         request.auth.uid == userId &&
-                         friendUid != request.auth.uid &&
-                         incoming().keys().hasAll(['friendUid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['friendUid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'lastAction', 'createdAt', 'updatedAt']) &&
-                         isValidFriendLink(incoming(), friendUid);
+                         userId != friendUid &&
+                         isWellFormedFriendLink(incoming(), friendUid) &&
+                         (
+                           (request.auth.uid == userId && (isAcceptingRequestOf(friendUid) || isCompletingOldLink(friendUid))) ||
+                           (request.auth.uid == friendUid && isAcceptingRequestOf(userId))
+                         );
 
         allow update: if isSignedIn() &&
                          isValidId(userId) &&
                          isValidId(friendUid) &&
-                         isValidFriendLink(incoming(), friendUid) &&
-                         request.auth.uid == userId &&
-                         incoming().friendUid == existing().friendUid &&
-                         incoming().friendCode == existing().friendCode &&
-                         incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'lastAction', 'updatedAt']);
+                         isWellFormedFriendLink(incoming(), friendUid) &&
+                         (
+                           (
+                             request.auth.uid == userId &&
+                             incoming().friendCode == existing().friendCode &&
+                             incoming().createdAt == existing().createdAt &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'lastAction', 'updatedAt'])
+                           ) ||
+                           // Accepting a request over a record that one side kept from before
+                           (request.auth.uid == userId && isAcceptingRequestOf(friendUid)) ||
+                           (request.auth.uid == friendUid && isAcceptingRequestOf(userId))
+                         );
 
-        allow delete: if isSignedIn() && isValidId(userId) && isValidId(friendUid) && request.auth.uid == userId;
+        // Either side ends the friendship for both.
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(friendUid) &&
+                         (request.auth.uid == userId || request.auth.uid == friendUid);
+      }
+
+      // --- /users/{userId}/friendRequests/{fromUid}: requests that userId has received ---
+      match /friendRequests/{fromUid} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(fromUid) &&
+                      (request.auth.uid == userId || request.auth.uid == fromUid);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create, update: if isSignedIn() &&
+                                 isValidId(userId) &&
+                                 isValidId(fromUid) &&
+                                 request.auth.uid == fromUid &&
+                                 userId != fromUid &&
+                                 isValidFriendRequest(incoming(), fromUid) &&
+                                 !isBlockedEitherWay(userId, fromUid);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(fromUid) &&
+                         (request.auth.uid == userId || request.auth.uid == fromUid);
+      }
+
+      // --- /users/{userId}/blocks/{blockedUid}: seen by userId only ---
+      match /blocks/{blockedUid} {
+        allow get, delete: if isSignedIn() && isValidId(userId) && isValidId(blockedUid) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create, update: if isSignedIn() &&
+                                 isValidId(userId) &&
+                                 isValidId(blockedUid) &&
+                                 request.auth.uid == userId &&
+                                 userId != blockedUid &&
+                                 isValidBlock(incoming(), blockedUid);
       }
     }
 
@@ -218,7 +330,8 @@ service cloud.firestore {
                          'senderAvatarStyle', 'senderMood',
                          'recipientPetName', 'type', 'note', 'status', 'createdAt', 'updatedAt'
                        ]) &&
-                       isValidInteraction(incoming());
+                       isValidInteraction(incoming()) &&
+                       areFriends(incoming().senderUid, incoming().recipientUid);
 
       allow update: if isSignedIn() &&
                        isValidId(interactionId) &&
