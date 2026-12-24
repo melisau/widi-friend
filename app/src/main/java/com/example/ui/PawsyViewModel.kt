@@ -387,6 +387,7 @@ class PawsyViewModel(
             companionSpecies = friend.speciesEnum,
             companionStyle = friend.avatarStyleObj,
             mood = null, // the friend's own mood is not known here
+            ownIsVisitor = true,
             visitorMood = carriedMood
         )
         viewModelScope.launch {

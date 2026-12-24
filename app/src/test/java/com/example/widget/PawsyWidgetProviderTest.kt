@@ -22,6 +22,9 @@ import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.WeatherEffect
+import com.example.reminders.Reminder
+import com.example.reminders.ReminderKind
+import com.example.reminders.Reminders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -114,11 +117,78 @@ class PawsyWidgetProviderTest {
         )
         waitFor { message().startsWith("Pip:") }
         val visit = PawsyWidgetState.read(context)
-        val before = picture()!!
+        val coffee = picture()!!
         tap(PawsyWidgetState.MODE_WAVE)
-        waitFor { picture() !== before }
-        assertEquals(visit, PawsyWidgetState.read(context))
-        assertTrue(before.sameAs(picture()))
+        waitFor { picture() !== coffee }
+        val after = PawsyWidgetState.read(context)
+        assertTrue(after.isVisit)
+        assertEquals(visit.message, after.message)
+        assertEquals(visit.mood to visit.visitorMood, after.mood to after.visitorMood)
+        assertEquals("Pip: Don't forget to drink water!", message())
+        assertTrue("They stop drinking", !coffee.sameAs(picture()))
+
+        // Sleep and Rest last, and only the owner's character does them
+        val calm = picture()!!
+        tap(PawsyWidgetState.MODE_SLEEP)
+        waitFor { picture() !== calm }
+        val asleep = picture()!!
+        assertTrue(!calm.sameAs(asleep))
+        assertEquals(IdleActivity.LIE_ON_SIDE, PawsyWidgetState.read(context).activity(System.currentTimeMillis()))
+        val visitorsHalf = { b: Bitmap -> Bitmap.createBitmap(b, 0, 60, 230, 160) }
+        assertTrue(visitorsHalf(calm).sameAs(visitorsHalf(asleep)))
+        tap(PawsyWidgetState.MODE_WALK)
+        waitFor { picture() !== asleep }
+        assertTrue(calm.sameAs(picture()))
+    }
+
+    @Test
+    fun `without a tap the coffee ends after a quarter of an hour`() {
+        val visit = PetInteraction(id = "v", senderPetName = "Pip", senderPetSpecies = "BOY", type = "TEA_COFFEE", note = "Coffee?")
+        PawsyWidgetState.saveVisit(context, visit, host = null)
+        PawsyWidgetState.endVisitWhenDue(context, screenOn = true, now = 1_000_000L)
+        assertTrue(!PawsyWidgetState.read(context).visitOver)
+        PawsyWidgetState.endVisitWhenDue(context, screenOn = false, now = 1_900_000L)
+        assertTrue(PawsyWidgetState.read(context).run { isVisit && visitOver })
+        PawsyWidgetState.saveVisit(context, visit.copy(id = "w"), host = null)
+        assertTrue(!PawsyWidgetState.read(context).visitOver)
+    }
+
+    @Test
+    fun `a reminder shows with its answers, also in the night and during a visit`() {
+        fun buttons() = listOf(R.id.widget_btn_done, R.id.widget_btn_later).map { view().findViewById<View>(it).visibility }.toSet()
+        fun remind(): Reminder {
+            val reminder = Reminder.suggestion(ReminderKind.MEDICINE).copy(text = "Vitamin D")
+            Reminders.save(context, reminder)
+            // As if its time had come right now
+            val now = System.currentTimeMillis()
+            Reminders.prefs(context).edit().putString("waiting", """[{"id":"${reminder.id}","at":$now,"from":$now}]""").apply()
+            PawsyWidgetState.refreshAll(context)
+            return reminder
+        }
+        save("Sleeping", mood = PetMood.SLEEPY)
+        waitFor { message() == "Sleeping" }
+        assertEquals(setOf(View.GONE), buttons())
+        val first = remind()
+        waitFor { message() == "Mochi: Vitamin D" }
+        assertEquals(setOf(View.VISIBLE), buttons())
+        assertNull("awake", PawsyWidgetState.read(context).at(System.currentTimeMillis()).mood)
+
+        tap(PawsyWidgetState.MODE_KISS)
+        waitUntilDrawn()
+        assertEquals("The reminder comes back after a tap", "Mochi: Vitamin D", message())
+        Reminders.done(context, first.id)
+        waitFor { message() == "Mochi: Well done!" }
+        assertEquals(setOf(View.GONE), buttons())
+
+        val visit = PetInteraction(id = "v", senderPetName = "Pip", senderPetSpecies = "BOY", type = "TEA_COFFEE", note = "Coffee?")
+        PawsyWidgetState.saveVisit(context, visit, host = null)
+        waitFor { message() == "Pip: Coffee?" }
+        val second = remind()
+        waitFor { message() == "Mochi: Vitamin D" }
+        assertTrue(PawsyWidgetState.read(context).isVisit)
+        Reminders.done(context, second.id)
+        waitFor { message() == "Pip: Coffee?" }
+        for (reminder in Reminders.all(context)) Reminders.remove(context, reminder.id)
     }
 
     @Test

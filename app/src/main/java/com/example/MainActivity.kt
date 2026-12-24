@@ -79,6 +79,7 @@ import com.example.ui.screens.LiveFeedScreen
 import com.example.ui.screens.ProfileWidgetScreen
 import com.example.ui.theme.PawsyTheme
 import com.example.visits.VisitChecks
+import com.example.reminders.Reminders
 import com.example.weather.LocalWeather
 import com.example.widget.PawsyWidgetState
 import com.google.firebase.Firebase
@@ -221,7 +222,10 @@ private fun PawsyAppContent(
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { LocalWeather.followPhone(context.applicationContext) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            Reminders.deliver(context.applicationContext) // sets the alarm again if the phone had stopped the app
+            LocalWeather.followPhone(context.applicationContext)
+        }
     }
 
     LaunchedEffect(viewModel) {

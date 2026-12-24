@@ -32,7 +32,9 @@ object DualSceneRenderer {
         transparentMode: Boolean = false,
         visitorMood: PetMood? = null,
         hostMood: PetMood? = null,
-        note: String? = null
+        note: String? = null,
+        /** What the two do instead of [reaction], once that is over. */
+        company: Company? = null
     ) {
         val p = progress.coerceIn(0f, 1f)
         val env = sin(p * PI).toFloat().coerceIn(0f, 1f)
@@ -40,7 +42,7 @@ object DualSceneRenderer {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         // The furniture of the home stays where it is. To sit together both go to the sofa.
-        val sitting = reaction == ReactionType.SIT
+        val sitting = reaction == ReactionType.SIT && company == null
         val layout = RoomLayout(width, height, transparentMode)
         RoomPainter(canvas, layout).behind(if (sitting) Seat.SOFA else Seat.NONE)
         canvas.save()
@@ -55,7 +57,10 @@ object DualSceneRenderer {
         val giftSpread = min(width * 0.20f, body * 1.02f)
         val brought = HeldProp.forReaction(reaction, note)
 
-        val (visitorXOffset, rawVisitorPose, hostXOffset, rawHostPose) = when (reaction) {
+        val (visitorXOffset, rawVisitorPose, hostXOffset, rawHostPose) = if (company != null) {
+            // Far enough apart for one of them to lie down or to lean on the edge
+            Quad(-width * 0.23f, company.left, width * 0.23f, company.right)
+        } else when (reaction) {
             ReactionType.SIT -> {
                 val sway = sin(phase).toFloat() * 0.06f
                 Quad(
@@ -173,30 +178,37 @@ object DualSceneRenderer {
         val visitorPose = MoodEffects.applyMoodToPose(visitorMood, rawVisitorPose, phase)
         val hostPose = MoodEffects.applyMoodToPose(hostMood, rawHostPose, phase + 1.1f)
 
-        // Draw Visitor (Left)
-        canvas.save()
-        canvas.translate(width * 0.5f + visitorXOffset - charW * 0.5f, baseTopY)
-        Pet3DRenderer.drawPet(canvas, charW, charH, visitorSpecies, visitorPose, transparentMode, visitorStyle)
-        canvas.restore()
+        fun character(offset: Float, species: PetSpecies, pose: PetPoseState, style: AvatarStyle) {
+            canvas.save()
+            canvas.translate(width * 0.5f + offset - charW * 0.5f, baseTopY)
+            if (pose.lieAmount > 0f && !layout.hasBoth) {
+                // Somebody who lies needs more room than a small widget has for two
+                val size = 1f - 0.38f * pose.lieAmount
+                canvas.scale(size, size, charW * 0.5f, charH * 0.88f)
+            }
+            Pet3DRenderer.drawPet(canvas, charW, charH, species, pose, transparentMode, style)
+            if (pose.wipeAmount > 0.4f) HomeScene.glassShine(canvas, RoomLayout(charW, charH, transparentMode), pose)
+            canvas.restore()
+        }
+        character(visitorXOffset, visitorSpecies, visitorPose, visitorStyle)
+        character(hostXOffset, hostSpecies, hostPose, hostStyle)
 
-        // Draw Host (Right)
-        canvas.save()
-        canvas.translate(width * 0.5f + hostXOffset - charW * 0.5f, baseTopY)
-        Pet3DRenderer.drawPet(canvas, charW, charH, hostSpecies, hostPose, transparentMode, hostStyle)
-        canvas.restore()
+        fun walked(pose: PetPoseState) = pose.walkX * max(0f, charW * 0.5f - body * 1.12f)
 
         // Subtle ambient mood badges above visitor & host when they carry a mood!
         val badgeUnit = min(width, height) * 0.14f
         if (visitorMood != null) {
-            MoodEffects.drawMoodBadge(canvas, width * 0.5f + visitorXOffset, height * 0.08f, badgeUnit, visitorMood, p)
+            MoodEffects.drawMoodBadge(canvas, width * 0.5f + visitorXOffset + walked(visitorPose), height * 0.08f, badgeUnit, visitorMood, p)
         }
-        if (hostMood != null && reaction != ReactionType.BACK_TO_BACK) {
-            MoodEffects.drawMoodBadge(canvas, width * 0.5f + hostXOffset, height * 0.08f, badgeUnit, hostMood, (p + 0.45f) % 1f)
+        if (hostMood != null && (company != null || reaction != ReactionType.BACK_TO_BACK)) {
+            MoodEffects.drawMoodBadge(canvas, width * 0.5f + hostXOffset + walked(hostPose), height * 0.08f, badgeUnit, hostMood, (p + 0.45f) % 1f)
         }
 
         // Draw gift/scene props & shared heart/steam FX
-        DualPropsRenderer.drawReactionProp(canvas, width, height, reaction, p, paint)
-        drawSharedDualEffects(canvas, width, height, reaction, p, paint)
+        if (company == null) {
+            DualPropsRenderer.drawReactionProp(canvas, width, height, reaction, p, paint)
+            drawSharedDualEffects(canvas, width, height, reaction, p, paint)
+        }
         canvas.restore()
     }
 

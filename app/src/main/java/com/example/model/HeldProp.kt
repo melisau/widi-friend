@@ -6,7 +6,7 @@ import java.util.Locale
 
 /** What a character can carry in its hand. */
 enum class HeldProp {
-    NONE, WATER, TEA, COFFEE, CHOCOLATE, FLOWERS, MICROPHONE;
+    NONE, WATER, TEA, COFFEE, CHOCOLATE, FLOWERS, MICROPHONE, PILLS, CLOCK;
 
     companion object {
         private val WATER_WORDS = Regex("\\bwater\\b|\\bsu(yunu)? iç")
@@ -105,6 +105,32 @@ internal fun CharacterRig.heldProp(prop: HeldProp, x: Float, y: Float, u: Float)
             canvas.drawCircle(0f, -u * 0.19f, u * 0.095f, fill(0xFFD5DBE6.toInt()))
             canvas.drawLine(-u * 0.085f, -u * 0.17f, u * 0.085f, -u * 0.17f, line(0xFF8993A8.toInt(), u * 0.026f))
             canvas.drawCircle(-u * 0.03f, -u * 0.225f, u * 0.024f, fill(Color.WHITE))
+        }
+        HeldProp.PILLS -> {
+            // An amber bottle with a white cap and a label
+            canvas.drawRoundRect(-u * 0.125f, -u * 0.22f, u * 0.125f, u * 0.10f, u * 0.045f, u * 0.045f, line(outline, ink))
+            canvas.drawRoundRect(-u * 0.125f, -u * 0.22f, u * 0.125f, u * 0.10f, u * 0.045f, u * 0.045f, fill(0xFFFF9F43.toInt()))
+            canvas.drawRoundRect(-u * 0.145f, -u * 0.32f, u * 0.145f, -u * 0.20f, u * 0.035f, u * 0.035f, line(outline, ink))
+            canvas.drawRoundRect(-u * 0.145f, -u * 0.32f, u * 0.145f, -u * 0.20f, u * 0.035f, u * 0.035f, fill(Color.WHITE))
+            canvas.drawRect(-u * 0.125f, -u * 0.145f, u * 0.125f, u * 0.045f, fill(0xFFFFFDF7.toInt()))
+            val cross = line(0xFFE24A68.toInt(), u * 0.045f)
+            canvas.drawLine(-u * 0.05f, -u * 0.05f, u * 0.05f, -u * 0.05f, cross)
+            canvas.drawLine(0f, -u * 0.10f, 0f, 0f, cross)
+        }
+        HeldProp.CLOCK -> {
+            // An alarm clock with two bells
+            val cy = -u * 0.12f
+            for (side in floatArrayOf(-1f, 1f)) {
+                canvas.drawCircle(side * u * 0.12f, cy - u * 0.17f, u * 0.062f, line(outline, ink))
+                canvas.drawCircle(side * u * 0.12f, cy - u * 0.17f, u * 0.062f, fill(0xFFFFC94D.toInt()))
+                canvas.drawLine(side * u * 0.10f, cy + u * 0.15f, side * u * 0.15f, cy + u * 0.21f, line(outline, u * 0.05f))
+            }
+            canvas.drawCircle(0f, cy, u * 0.18f, line(outline, ink))
+            canvas.drawCircle(0f, cy, u * 0.18f, fill(0xFFFF6B7F.toInt()))
+            canvas.drawCircle(0f, cy, u * 0.13f, fill(Color.WHITE))
+            val hand = line(outline, u * 0.032f)
+            canvas.drawLine(0f, cy, 0f, cy - u * 0.085f, hand)
+            canvas.drawLine(0f, cy, u * 0.06f, cy + u * 0.025f, hand)
         }
         HeldProp.NONE -> Unit
     }

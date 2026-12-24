@@ -25,6 +25,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.audio.KnockSoundPlayer
 import com.example.model.AvatarStyle
+import com.example.model.Company
 import com.example.model.DayRhythm
 import com.example.model.DualSceneRenderer
 import com.example.model.HeldProp
@@ -43,6 +44,9 @@ import com.example.model.RoomLayout
 import com.example.model.Seat
 import com.example.model.WeatherEffect
 import com.example.model.WeatherOverlayRenderer
+import com.example.reminders.Reminder
+import com.example.reminders.ReminderReceiver
+import com.example.reminders.Reminders
 import com.example.weather.LocalWeather
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -78,6 +82,8 @@ object PawsyWidgetState {
     private const val KEY_VISIT_SEEN = "widget_visit_seen"
     private const val KEY_MOOD_AT = "widget_mood_at"
     private const val KEY_TAPPED_AT = "widget_tapped_at"
+    private const val KEY_VISIT_OVER = "widget_visit_over"
+    private const val KEY_OWN_IS_VISITOR = "widget_own_is_visitor"
 
     /** A visitor leaves this long after the owner had the screen on. */
     private const val VISIT_MS = 60 * 60 * 1000L
@@ -109,7 +115,9 @@ object PawsyWidgetState {
         mood: PetMood? = null,
         visitorMood: PetMood? = null,
         /** The owner has just picked [mood], maybe the same one again to wake the pet up. */
-        chosenNow: Boolean = false
+        chosenNow: Boolean = false,
+        /** The owner's character is away on a visit, so it is [species] and stands on the left. */
+        ownIsVisitor: Boolean = false
     ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val before = read(context)
@@ -128,6 +136,8 @@ object PawsyWidgetState {
                 .putString(KEY_HOME_MOOD, mood?.name ?: "")
         }
         edit.putLong(KEY_VISIT_SEEN, 0L)
+            .putBoolean(KEY_VISIT_OVER, false)
+            .putBoolean(KEY_OWN_IS_VISITOR, ownIsVisitor)
             .putString(KEY_TITLE, title)
             .putString(KEY_MESSAGE, message)
             .putString(KEY_BADGE, badge)
@@ -186,7 +196,8 @@ object PawsyWidgetState {
 
     /**
      * Called now and then while a visitor is there. The time counts from the first moment with the
-     * screen on, so a visit in the night is still there in the morning.
+     * screen on, so a visit in the night is still there in the morning. After the first quarter of
+     * an hour the two have finished what the visit was about and just stay together.
      */
     fun endVisitWhenDue(context: Context, screenOn: Boolean, now: Long) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -195,6 +206,7 @@ object PawsyWidgetState {
             if (screenOn) prefs.edit().putLong(KEY_VISIT_SEEN, now).apply()
             return
         }
+        prefs.edit().putBoolean(KEY_VISIT_OVER, true).apply()
         // Not before the owner's character is known
         val home = home(context) ?: return
         if (now - seen < VISIT_MS) return
@@ -215,7 +227,7 @@ object PawsyWidgetState {
 
     /** Everything that [read] depends on. */
     fun stores(context: Context): List<SharedPreferences> =
-        listOf(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), LocalWeather.prefs(context))
+        listOf(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), LocalWeather.prefs(context), Reminders.prefs(context))
 
     fun read(context: Context): WidgetSnapshot {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -248,7 +260,11 @@ object PawsyWidgetState {
             resting = prefs.getString(KEY_RESTING, "")?.let { name -> IdleActivity.entries.firstOrNull { it.name == name } },
             newMood = prefs.getString(KEY_NEW_MOOD, "") ?: "",
             moodAt = prefs.getLong(KEY_MOOD_AT, 0L),
-            tappedAt = prefs.getLong(KEY_TAPPED_AT, 0L)
+            tappedAt = prefs.getLong(KEY_TAPPED_AT, 0L),
+            visitOver = prefs.getBoolean(KEY_VISIT_OVER, false),
+            ownIsVisitor = prefs.getBoolean(KEY_OWN_IS_VISITOR, false),
+            homeName = prefs.getString(KEY_HOME_TITLE, null),
+            reminder = Reminders.current(context)
         )
     }
 
@@ -261,25 +277,41 @@ object PawsyWidgetState {
         if (before.weatherEffect != effect) refreshAll(context)
     }
 
-    /** Keeps the label of the last tap; the pet settles into something new that fits its mood. */
+    /**
+     * Keeps the label of the last tap; the pet settles into something new that fits its mood. A
+     * visitor stays, with its note, but the thing that the visit was about is over.
+     */
     internal fun saveTap(context: Context, message: String, resting: IdleActivity? = null) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit()
-            .putString(KEY_MESSAGE, message)
-            .putString(KEY_REACTION, "")
+        val edit = prefs.edit()
+        if (read(context).isVisit) edit.putBoolean(KEY_VISIT_OVER, true)
+        else edit.putString(KEY_MESSAGE, message).putString(KEY_REACTION, "")
+        edit
             .putString(KEY_RESTING, resting?.name ?: "")
             .putLong(KEY_TAPPED_AT, System.currentTimeMillis())
             .putInt(KEY_TAPS, prefs.getInt(KEY_TAPS, 0) + 1)
             .apply()
     }
 
-    fun refreshAll(context: Context) {
+    /** After a reminder was answered with "Done"; the caller refreshes the widget. */
+    fun praise(context: Context) {
+        val now = read(context)
+        if (now.isVisit) return
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_MESSAGE, "${now.ownName}: Well done!")
+            .putLong(KEY_TAPPED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun refreshAll(context: Context, onDone: () -> Unit = {}) {
         val manager = AppWidgetManager.getInstance(context)
         val component = ComponentName(context, PawsyWidgetProvider::class.java)
         val ids = manager.getAppWidgetIds(component)
         if (ids.isNotEmpty()) {
             PawsyWidgetProvider.cancelAnimation()
-            PawsyWidgetProvider.updateWidgets(context, manager, ids)
+            PawsyWidgetProvider.updateWidgets(context, manager, ids, onDone)
+        } else {
+            onDone()
         }
     }
 
@@ -320,13 +352,28 @@ object PawsyWidgetState {
         val newMood: String = "",
         /** When the owner chose the mood, and when a button of the widget was tapped. */
         val moodAt: Long = 0L,
-        val tappedAt: Long = 0L
+        val tappedAt: Long = 0L,
+        /** The visitor is still there, but the gift or the greeting is done with. */
+        val visitOver: Boolean = false,
+        val ownIsVisitor: Boolean = false,
+        val homeName: String? = null,
+        /** What the character has to say now, until the owner answers. */
+        val reminder: Reminder? = null
     ) {
+        /** Name of the owner's character, also while [title] speaks of a visitor. */
+        val ownName: String get() = if (isDualScene) homeName ?: "Your friend" else title
+
         /**
          * The same with the hour of the day in mind, see [DayRhythm]: this is what gets drawn. Rest
          * and Sleep end with the night or the morning too.
          */
         fun at(now: Long): WidgetSnapshot {
+            if (reminder != null) {
+                // Nobody can remind somebody in their sleep
+                val awake = if (isVisit) mood else DayRhythm.shownMood(mood ?: PetMood.HAPPY, moodAt, now)
+                    .takeIf { mood != null && it != PetMood.SLEEPY && it != PetMood.WAKING }
+                return copy(message = "$ownName: ${reminder.message}", mood = awake, reactionType = reactionType.takeIf { isVisit })
+            }
             if (mood == null || isVisit || reactionType != null) return this
             val start = DayRhythm.startOf(now)
             val shown = DayRhythm.shownMood(mood, moodAt, now)
@@ -342,7 +389,9 @@ object PawsyWidgetState {
 
         /** What the pet does while nobody touches it. A mood starts with what is most typical for it. */
         fun activity(now: Long): IdleActivity = at(now).run {
-            resting ?: if (newMood == moodMoment(now, taps)) IdleLife.typical(mood) else IdleLife.current(mood, now, taps)
+            if (reminder != null) IdleActivity.STAND
+            else if (isVisit) resting?.takeIf { visitOver } ?: IdleActivity.STAND
+            else resting ?: if (newMood == moodMoment(now, taps)) IdleLife.typical(mood) else IdleLife.current(mood, now, taps)
         }
 
         /** Two characters are on the widget because of a visit. */
@@ -379,13 +428,11 @@ class PawsyWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_IDLE) {
-            // During a visit the picture stays as it is, until the visitor leaves.
             if (PawsyWidgetState.read(context).isVisit) {
                 val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
                 PawsyWidgetState.endVisitWhenDue(context, power.isInteractive, System.currentTimeMillis())
-            } else {
-                PawsyWidgetState.refreshAll(context)
             }
+            PawsyWidgetState.refreshAll(context)
             return
         }
         if (intent.action != PawsyWidgetState.ACTION_WIDGET_REACT) return
@@ -398,25 +445,28 @@ class PawsyWidgetProvider : AppWidgetProvider() {
 
         val mode = intent.getStringExtra(PawsyWidgetState.EXTRA_REACTION_TYPE) ?: PawsyWidgetState.MODE_WAVE
         val current = PawsyWidgetState.read(appContext)
-        val label = if (current.isVisit) current.message else when (mode) {
-            PawsyWidgetState.MODE_KISS -> "${current.title}: Mwah! Kiss!"
-            PawsyWidgetState.MODE_KNOCK -> "${current.title}: Knock knock!"
-            PawsyWidgetState.MODE_ANGRY -> "${current.title}: Hmph!"
-            PawsyWidgetState.MODE_WALK -> "${current.title} is strolling!"
-            PawsyWidgetState.MODE_TURN -> "${current.title} turned around!"
-            PawsyWidgetState.MODE_REST -> "${current.title} is resting"
-            PawsyWidgetState.MODE_SLEEP -> "${current.title}: Zzz..."
-            PawsyWidgetState.MODE_CLEAN -> "${current.title} cleans your screen!"
-            else -> "${current.title}: Hii!"
+        val name = current.ownName
+        val label = when (mode) {
+            PawsyWidgetState.MODE_KISS -> "$name: Mwah! Kiss!"
+            PawsyWidgetState.MODE_KNOCK -> "$name: Knock knock!"
+            PawsyWidgetState.MODE_ANGRY -> "$name: Hmph!"
+            PawsyWidgetState.MODE_WALK -> "$name is strolling!"
+            PawsyWidgetState.MODE_TURN -> "$name turned around!"
+            PawsyWidgetState.MODE_REST -> "$name is resting"
+            PawsyWidgetState.MODE_SLEEP -> "$name: Zzz..."
+            PawsyWidgetState.MODE_CLEAN -> "$name cleans your screen!"
+            else -> "$name: Hii!"
         }
         val resting = when (mode) {
             // Every tap leans to the other side, or lies down in another way.
-            PawsyWidgetState.MODE_REST -> nextOf(LEANING, current.resting)
+            // During a visit only the outer edge is free.
+            PawsyWidgetState.MODE_REST ->
+                if (current.isVisit) (if (current.ownIsVisitor) IdleActivity.LEAN_LEFT else IdleActivity.LEAN_RIGHT)
+                else nextOf(LEANING, current.resting)
             PawsyWidgetState.MODE_SLEEP -> nextOf(LYING, current.resting)
             else -> null
         }
-        // A visit goes on after the tap: both characters react and keep their moods.
-        if (!current.isVisit) PawsyWidgetState.saveTap(appContext, label, resting)
+        PawsyWidgetState.saveTap(appContext, label, resting)
         if (mode == PawsyWidgetState.MODE_KNOCK) KnockSoundPlayer.playKnock(3)
 
         val generation = animationGeneration.incrementAndGet()
@@ -592,17 +642,17 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 val room = emptyRoom(clear, compact)
                 for (id in ids) {
                     val stage = StageSize.of(context, manager, id, compact)
-                    val scene = { liveViews(context, compact, message, frames, stage, walks = !state.isVisit, room = room) }
+                    val scene = { liveViews(context, compact, message, frames, stage, walks = !state.isVisit, room = room, reminder = state.reminder) }
                     val shown = tryShow(manager, id) { scene().also { addWeather(context, it, state.weatherEffect, stage) } } ||
                         tryShow(manager, id, scene)
                     if (!shown) {
                         val still = renderResting(state, stageWidth(compact))
-                        manager.updateAppWidget(id, fullViews(context, compact, still, message))
+                        manager.updateAppWidget(id, fullViews(context, compact, still, message, state.reminder))
                     }
                 }
                 return
             }
-            manager.updateAppWidget(ids, fullViews(context, compact, renderResting(state, stageWidth(compact)), message))
+            manager.updateAppWidget(ids, fullViews(context, compact, renderResting(state, stageWidth(compact)), message, state.reminder))
         }
 
         /** The system refuses pictures that are too large together for a very small screen. */
@@ -648,7 +698,9 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             }
             val seatShift = (middle - stageWidth * 0.5f) / ((stageWidth - SEATED_WIDTH) * 0.5f)
             val pictures = HashMap<PetPoseState, Bitmap>()
-            return LiveScript.frames(activity, state.mood, compact, stays = state.resting != null).map { frame ->
+            val script = state.reminder?.let { LiveScript.reminding(it.kind.prop, state.mood) }
+                ?: LiveScript.frames(activity, state.mood, compact, stays = state.resting != null)
+            return script.map { frame ->
                 val bitmap = pictures.getOrPut(frame.pose) {
                     if (seat != Seat.NONE) {
                         newStage(SEATED_WIDTH).also {
@@ -684,7 +736,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 val bitmap = Bitmap.createBitmap(
                     (stageWidth(compact) * MOTION_SCALE).toInt(), (STAGE_HEIGHT * MOTION_SCALE).toInt(), Bitmap.Config.ARGB_8888
                 )
-                drawDualFrame(bitmap, state, state.reactionType ?: ReactionType.GREETING, (index + 0.5f) / VISIT_PICTURES)
+                drawDualFrame(bitmap, state, state.reactionType ?: ReactionType.GREETING, (index + 0.5f) / VISIT_PICTURES, restingCompany(state, (index + 0.5f) / VISIT_PICTURES))
                 LiveFrame(bitmap, 0f)
             }
             return scene.flatMap { listOf(it, it) }
@@ -697,9 +749,10 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             frames: List<LiveFrame>,
             stage: StageSize,
             walks: Boolean,
-            room: Bitmap
+            room: Bitmap,
+            reminder: Reminder?
         ): RemoteViews {
-            val views = fullViews(context, compact, room, message)
+            val views = fullViews(context, compact, room, message, reminder)
             for (frame in frames) {
                 val child = RemoteViews(context.packageName, R.layout.widget_frame)
                 child.setImageViewBitmap(R.id.widget_frame, frame.bitmap)
@@ -761,9 +814,11 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             fun superseded() = animationGeneration.get() != generation
             val now = System.currentTimeMillis()
             val state = saved.at(now)
-            val settled = if (saved.isVisit) saved else saved.copy(
-                reactionType = null, taps = saved.taps + 1, resting = resting, tappedAt = now
+            val settled = saved.copy(
+                reactionType = saved.reactionType.takeIf { saved.isVisit }, visitOver = saved.isVisit,
+                taps = saved.taps + 1, resting = resting, tappedAt = now
             ).at(now)
+            val side = if (state.ownIsVisitor) -1f else 1f
             val before = state.activity(now)
             val after = settled.activity(now)
             // There is no reaction before resting, so there is time to walk to the side or lie down.
@@ -773,7 +828,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 PawsyWidgetState.MODE_KISS -> ReactionType.KISS
                 PawsyWidgetState.MODE_ANGRY -> ReactionType.ANGRY
                 PawsyWidgetState.MODE_WAVE -> ReactionType.GREETING
-                else -> state.reactionType
+                else -> null
             }
 
             if (!superseded() && canAnimate(context)) {
@@ -792,8 +847,10 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                     // Progress follows the clock: a slow phone drops frames instead of lagging behind.
                     val t = (frameStart - start) / duration.toFloat()
                     if (t >= 1f) break
-                    var pose = MoodEffects.applyMoodToPose(state.mood, buildWidgetPose(mode, t), t * 2f * PI.toFloat())
-                    if (t < startPart && state.reactionType == null) {
+                    var pose = buildWidgetPose(mode, t)
+                    if (state.isVisit) pose = turnedToFriend(pose, mode, side, t)
+                    else pose = MoodEffects.applyMoodToPose(state.mood, pose, t * 2f * PI.toFloat())
+                    if (t < startPart && (state.reactionType == null || state.isVisit)) {
                         pose = IdleLife.pose(before, 1f - t / startPart, pose, IDLE_PHASE, ending = true)
                     } else if (t > 1f - settlePart) {
                         pose = IdleLife.pose(after, (t - 1f + settlePart) / settlePart, pose, IDLE_PHASE)
@@ -807,7 +864,8 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                             )
                         }
                         if (state.isVisit) {
-                            drawDualFrame(buffer, clear, tapReaction ?: ReactionType.GREETING, t)
+                            val company = Company.of(pose, Company.friend(-side, tapReaction, t), state.ownIsVisitor)
+                            drawDualFrame(buffer, clear, ReactionType.GREETING, t, company)
                         } else {
                             drawPetFrame(buffer, state.species, state.avatarStyle, pose, state.mood, weatherProgress = t)
                         }
@@ -826,7 +884,9 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             // Settle into the sharp resting picture, unless a newer tap or update takes over.
             if (superseded()) return
             forEachStage(manager, ids) { stageIds, compact ->
-                showResting(context, manager, stageIds, compact, settled, label)
+                // The note of a visitor and a reminder come back after the label of the tap
+                val message = if (settled.isVisit || settled.reminder != null) settled.message else label
+                showResting(context, manager, stageIds, compact, settled, message)
             }
         }
 
@@ -836,7 +896,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         private fun renderResting(state: PawsyWidgetState.WidgetSnapshot, width: Int): Bitmap {
             val bitmap = newStage(width)
             if (state.isVisit) {
-                drawDualFrame(bitmap, state, state.reactionType ?: ReactionType.GREETING, 0.5f)
+                drawDualFrame(bitmap, state, state.reactionType ?: ReactionType.GREETING, 0.5f, restingCompany(state, 0.5f))
             } else {
                 val brought = HeldProp.forReaction(state.reactionType, state.message)
                 val basePose = when (state.reactionType) {
@@ -851,8 +911,11 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                     ReactionType.VISIT -> PetPoseState(visitAmount = 0.9f, waveStrength = 0.7f, particleProgress = 0.35f)
                     null -> PetPoseState(yawDeg = 0f, walkX = 0f, tailWag = 0.3f)
                 }
-                var pose = MoodEffects.applyMoodToPose(state.mood, basePose, IDLE_PHASE)
-                if (state.reactionType == null) {
+                val reminder = state.reminder
+                var pose = MoodEffects.applyMoodToPose(
+                    state.mood, if (reminder != null) IdleLife.remindPose(reminder.kind.prop, IDLE_PHASE) else basePose, IDLE_PHASE
+                )
+                if (state.reactionType == null && reminder == null) {
                     pose = IdleLife.pose(state.activity(System.currentTimeMillis()), 1f, pose, IDLE_PHASE)
                 }
                 drawPetFrame(bitmap, state.species, state.avatarStyle, pose, state.mood, state.weatherEffect, 0.35f)
@@ -867,11 +930,18 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             context: Context,
             compact: Boolean,
             bitmap: Bitmap,
-            message: String
+            message: String,
+            reminder: Reminder?
         ): RemoteViews {
             val views = RemoteViews(context.packageName, layoutFor(compact))
             views.setTextViewText(R.id.widget_message, message)
             views.setImageViewBitmap(R.id.widget_pet_image, bitmap)
+            val answers = if (compact) listOf(R.id.widget_btn_done to ReminderReceiver.ACTION_DONE)
+            else listOf(R.id.widget_btn_done to ReminderReceiver.ACTION_DONE, R.id.widget_btn_later to ReminderReceiver.ACTION_LATER)
+            for ((button, action) in answers) {
+                views.setViewVisibility(button, if (reminder == null) View.GONE else View.VISIBLE)
+                if (reminder != null) views.setOnClickPendingIntent(button, ReminderReceiver.answer(context, action, reminder.id))
+            }
             for (loop in LOOPS) {
                 views.removeAllViews(loop)
                 views.setViewVisibility(loop, View.GONE)
@@ -984,6 +1054,28 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        /** The two after the visit's gift or greeting, or with a reminder; null while that still goes on. */
+        private fun restingCompany(state: PawsyWidgetState.WidgetSnapshot, progress: Float): Company? {
+            val reminder = state.reminder
+            if (!state.visitOver && reminder == null) return null
+            val side = if (state.ownIsVisitor) -1f else 1f
+            val phase = progress * 2f * PI.toFloat()
+            val own = if (reminder != null) IdleLife.remindPose(reminder.kind.prop, phase)
+            else IdleLife.pose(state.activity(System.currentTimeMillis()), 1f, Company.calm(side, phase), phase)
+            return Company.of(own, Company.calm(-side, phase + 1.1f), state.ownIsVisitor)
+        }
+
+        /** Greets and kisses the friend, not the empty side of the room. */
+        private fun turnedToFriend(pose: PetPoseState, mode: String, side: Float, t: Float): PetPoseState {
+            val toFriend = Company.yawToFriend(side)
+            return when (mode) {
+                PawsyWidgetState.MODE_WALK, PawsyWidgetState.MODE_TURN, PawsyWidgetState.MODE_CLEAN ->
+                    pose.copy(yawDeg = pose.yawDeg + toFriend * (1f - minOf(t, 1f - t) / 0.12f).coerceIn(0f, 1f))
+                PawsyWidgetState.MODE_KISS -> pose.copy(yawDeg = toFriend * 1.5f, lookX = -side * 0.5f)
+                else -> pose.copy(yawDeg = pose.yawDeg + toFriend, lookX = -side * 0.4f)
+            }
+        }
+
         private fun drawPetFrame(
             bitmap: Bitmap,
             species: PetSpecies,
@@ -1007,7 +1099,8 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             bitmap: Bitmap,
             state: PawsyWidgetState.WidgetSnapshot,
             reaction: ReactionType,
-            progress: Float
+            progress: Float,
+            company: Company?
         ) {
             val hostSpecies = state.companionSpecies ?: return
             val canvas = Canvas(bitmap)
@@ -1026,7 +1119,8 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 transparentMode = true,
                 visitorMood = state.visitorMood,
                 hostMood = state.mood,
-                note = state.message
+                note = state.message,
+                company = company
             )
         }
 

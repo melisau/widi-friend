@@ -97,7 +97,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.reminders.Reminder
 import com.example.model.AvatarStyle
+import com.example.model.Company
 import com.example.model.DualSceneRenderer
 import com.example.model.MoodEffects
 import com.example.model.PetMood
@@ -171,6 +173,7 @@ fun InteractivePetStage(
     onAddVisitorAsFriend: () -> Unit,
     onReplyVisitor: (ReactionType) -> Unit,
     weatherEffect: WeatherEffect = WeatherEffect.NONE,
+    reminder: Reminder? = null,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -303,6 +306,15 @@ fun InteractivePetStage(
             idleAmount.animateTo(0f, tween(duration, easing = LinearEasing))
             delay(Random.nextLong(700L, 1_800L))
         }
+    }
+
+    // A gift is handed over and enjoyed for a while, then the two just stay together.
+    var visitOver by remember { mutableStateOf(false) }
+    LaunchedEffect(activeEvent?.id) {
+        visitOver = false
+        if (activeEvent?.isVisitor != true) return@LaunchedEffect
+        delay(20_000L)
+        visitOver = true
     }
 
     // The own reaction is over after a moment, then the mood of the day is back. Visitors stay.
@@ -646,7 +658,8 @@ fun InteractivePetStage(
                 particleProgress = burstProgress.value
             )
             val livePhase = dualProgress * 2f * PI.toFloat()
-            val livePose = IdleLife.pose(
+            val reminding = reminder.takeIf { activeEvent == null && leftAlone }
+            val livePose = if (reminding != null) IdleLife.remindPose(reminding.kind.prop, livePhase) else IdleLife.pose(
                 activity = idleActivity,
                 amount = idleAmount.value,
                 base = MoodEffects.applyMoodToPose(
@@ -703,7 +716,9 @@ fun InteractivePetStage(
                                 transparentMode = false,
                                 visitorMood = activeEvent.visitorMood,
                                 hostMood = activeEvent.hostMood,
-                                note = activeEvent.note
+                                note = activeEvent.note,
+                                company = if (!visitOver) null
+                                else Company(Company.calm(-1f, livePhase), Company.calm(1f, livePhase + 1.1f))
                             )
                         } else {
                             HomeScene.draw(
@@ -713,7 +728,7 @@ fun InteractivePetStage(
                                 species = shownSpecies,
                                 style = shownAvatarStyle,
                                 pose = livePose,
-                                mood = if (activeEvent == null) ownMood else activeEvent.visitorMood,
+                                mood = if (reminding != null) null else if (activeEvent == null) ownMood else activeEvent.visitorMood,
                                 progress = dualProgress,
                                 transparent = false,
                                 furniture = activeEvent?.isVisitor != true

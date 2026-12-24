@@ -93,7 +93,7 @@ object HomeScene {
     }
 
     /** The clean, shining track of the cloth on the inside of the screen. */
-    private fun glassShine(canvas: Canvas, layout: RoomLayout, pose: PetPoseState) {
+    internal fun glassShine(canvas: Canvas, layout: RoomLayout, pose: PetPoseState) {
         val u = layout.unit
         val cx = layout.width * 0.5f + pose.walkX * max(0f, layout.width * 0.5f - u * 1.1f)
         val cy = layout.groundY - u * 1.25f

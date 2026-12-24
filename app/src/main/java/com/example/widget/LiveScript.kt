@@ -1,5 +1,6 @@
 package com.example.widget
 
+import com.example.model.HeldProp
 import com.example.model.IdleActivity
 import com.example.model.IdleLife
 import com.example.model.MoodEffects
@@ -23,6 +24,7 @@ internal object LiveScript {
 
     private const val REST_FRAMES = 27
     private const val PHASES = 4
+    private const val REMIND_PICTURES = 16
     private val QUICK = setOf(IdleActivity.DANCE, IdleActivity.SING, IdleActivity.CLEAN_SCREEN)
 
     /** With [stays] the pet was asked to rest, so it keeps its place. */
@@ -47,6 +49,12 @@ internal object LiveScript {
             place = target
         }
         return frames
+    }
+
+    /** Stays in the middle and waves until the reminder is answered. */
+    fun reminding(prop: HeldProp, mood: PetMood?): List<Frame> = List(REMIND_PICTURES) { index ->
+        val phase = index * 2f * PI.toFloat() / REMIND_PICTURES
+        Frame(mooded(mood, IdleLife.remindPose(prop, phase), 0f).copy(walkX = 0f), 0f)
     }
 
     private fun mooded(mood: PetMood?, pose: PetPoseState, phase: Float) = MoodEffects.applyMoodToPose(mood, pose, phase)

@@ -66,7 +66,10 @@ import com.example.ui.StageAnimationEvent
 import com.example.ui.components.AvatarThumbnail
 import com.example.ui.components.InteractivePetStage
 import com.example.ui.components.icon
+import com.example.ui.components.ReminderCard
+import com.example.ui.components.ReminderSheet
 import com.example.ui.components.rememberNow
+import com.example.ui.components.rememberReminders
 import com.example.ui.components.rememberWidgetState
 
 @Composable
@@ -88,6 +91,8 @@ fun HomePetScreen(
     val context = LocalContext.current
     val widget by rememberWidgetState()
     val now by rememberNow()
+    val reminders by rememberReminders()
+    var showReminders by remember { mutableStateOf(false) }
     // At night and in the morning it follows the hour, until a mood is picked
     val shownMood = DayRhythm.shownMood(profile.moodEnum, widget.moodAt, now)
     var customNote by remember { mutableStateOf("") }
@@ -95,6 +100,8 @@ fun HomePetScreen(
     val isVisitorFriend = activeEvent?.incomingInteraction?.senderUid?.let { senderUid ->
         friends.any { it.friendUid == senderUid }
     } ?: true
+
+    if (showReminders) ReminderSheet(profile.petName, reminders, onDismiss = { showReminders = false })
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -230,8 +237,13 @@ fun HomePetScreen(
                     onDismissVisitor = onDismissVisitor,
                     onAddVisitorAsFriend = onAddVisitorAsFriend,
                     onReplyVisitor = onReplyVisitor,
-                    weatherEffect = widget.weatherEffect
+                    weatherEffect = widget.weatherEffect,
+                    reminder = widget.reminder
                 )
+            }
+
+            item {
+                ReminderCard(profile.petName, widget.reminder, reminders, onOpen = { showReminders = true })
             }
 
             // Daily Mood Picker Strip ("How are you feeling today?")
