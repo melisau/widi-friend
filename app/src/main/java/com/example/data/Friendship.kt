@@ -1,5 +1,6 @@
 package com.example.data
 
+import androidx.annotation.StringRes
 import com.example.model.AvatarStyle
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
@@ -12,6 +13,9 @@ import com.google.firebase.firestore.FieldValue
 
 /** What came of asking somebody to be friends. */
 enum class FriendRequestOutcome { SENT, CONNECTED, ALREADY_FRIENDS, BLOCKED_BY_ME }
+
+/** Why a friend code leads to nobody, in words for the user. */
+class FriendCodeException(@StringRes val messageRes: Int, vararg val args: Any) : Exception()
 
 /** Where a saved friend stands. Older versions saved friends on one side only. */
 enum class FriendStatus {

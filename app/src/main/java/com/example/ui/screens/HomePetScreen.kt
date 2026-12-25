@@ -161,7 +161,7 @@ fun HomePetScreen(
                             )
                             Icon(
                                 imageVector = Icons.Rounded.ContentCopy,
-                                contentDescription = "Copy friend code",
+                                contentDescription = stringResource(R.string.home_copy_code),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -260,9 +260,9 @@ fun HomePetScreen(
                     if (shownMood != profile.moodEnum) {
                         Text(
                             text = if (shownMood == PetMood.WAKING) {
-                                "${profile.petName} just woke up. Pick a mood to start the day."
+                                stringResource(R.string.home_waking, profile.petName)
                             } else {
-                                "${profile.petName} sleeps until ${DayRhythm.Part.MORNING.startHour}:00. Pick a mood to wake up."
+                                stringResource(R.string.home_sleeps, profile.petName, DayRhythm.Part.MORNING.startHour)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -720,5 +720,5 @@ fun copyCodeToClipboard(context: Context, code: String) {
     if (code.isBlank()) return
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     cm?.setPrimaryClip(ClipData.newPlainText("widifriend Code", code))
-    Toast.makeText(context, "Copied code $code!", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.code_copied, code), Toast.LENGTH_SHORT).show()
 }

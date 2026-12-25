@@ -1,5 +1,7 @@
 package com.example.model
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.example.widget.PawsyWidgetState.WidgetSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +14,8 @@ import java.util.Calendar
 
 @RunWith(RobolectricTestRunner::class)
 class DayRhythmTest {
+    private val context get() = ApplicationProvider.getApplicationContext<Context>()
+
     private fun at(day: Int, hour: Int, minute: Int = 0) =
         Calendar.getInstance().apply { clear(); set(2026, Calendar.DECEMBER, day, hour, minute) }.timeInMillis
 
@@ -39,10 +43,10 @@ class DayRhythmTest {
         for (hour in listOf(23, 24 + 2, 24 + 6)) {
             val now = at(23, hour)
             assertTrue(pet.activity(now).isLying)
-            assertEquals("Mochi is sleeping", pet.at(now).message)
+            assertEquals("Mochi is sleeping", pet.message(context, now))
         }
         assertEquals(IdleActivity.STRETCH, pet.activity(at(24, 7, 5)))
-        assertEquals("Mochi just woke up", pet.at(at(24, 8)).message)
+        assertEquals("Mochi just woke up", pet.message(context, at(24, 8)))
         assertEquals(pet, pet.at(at(24, 12)))
     }
 
@@ -50,7 +54,7 @@ class DayRhythmTest {
     fun `a mood chosen at night wins until the night is over`() {
         val pet = pet(PetMood.WORKING, moodAt = at(24, 0, 30))
         assertEquals(IdleActivity.WORK_AT_DESK, pet.activity(at(24, 1)))
-        assertEquals("Mochi is feeling happy", pet.at(at(24, 1)).message)
+        assertEquals("Mochi is feeling happy", pet.message(context, at(24, 1)))
         assertEquals(PetMood.WAKING, pet.at(at(24, 7)).mood)
         assertEquals(PetMood.WORKING, pet.at(at(24, 10)).mood)
         assertEquals(PetMood.SLEEPY, pet.at(at(24, 23)).mood)
@@ -59,8 +63,8 @@ class DayRhythmTest {
     @Test
     fun `the sleep button ends in the morning, a label ends after a moment`() {
         val pet = pet(resting = IdleActivity.LIE_ON_BACK, tappedAt = at(24, 6))
-        assertEquals("Mochi is feeling happy", pet.at(at(24, 6, 5)).message)
-        assertEquals("Mochi is sleeping", pet.at(at(24, 6, 30)).message)
+        assertEquals("Mochi is feeling happy", pet.message(context, at(24, 6, 5)))
+        assertEquals("Mochi is sleeping", pet.message(context, at(24, 6, 30)))
         assertEquals(IdleActivity.LIE_ON_BACK, pet.at(at(24, 6, 30)).resting)
         assertNull(pet.at(at(24, 7, 1)).resting)
         assertFalse(pet.activity(at(24, 7, 1)).isLying)

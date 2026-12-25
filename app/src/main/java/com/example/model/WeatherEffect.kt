@@ -11,6 +11,8 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import androidx.annotation.StringRes
+import com.example.R
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -24,13 +26,13 @@ import kotlin.math.tan
  * Optional floating weather overlays drawn directly over a 100% transparent background
  * on both the in-app stage and the home screen widget.
  */
-enum class WeatherEffect(val label: String) {
-    NONE("Clear"),
-    SNOW("Snow"),
-    RAIN("Rain"),
-    SUN("Sun"),
-    CLOUDS("Clouds"),
-    MOON("Night");
+enum class WeatherEffect(@StringRes val labelRes: Int) {
+    NONE(R.string.weather_none),
+    SNOW(R.string.weather_snow),
+    RAIN(R.string.weather_rain),
+    SUN(R.string.weather_sun),
+    CLOUDS(R.string.weather_clouds),
+    MOON(R.string.weather_moon);
 
     /** Everything of it is behind the character. */
     val isSky: Boolean get() = this == SUN || this == CLOUDS || this == MOON

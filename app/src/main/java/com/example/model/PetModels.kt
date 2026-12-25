@@ -2,6 +2,7 @@ package com.example.model
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.Keep
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
 import com.example.R
 import com.example.ui.theme.AngryColor
@@ -21,7 +22,7 @@ import com.google.firebase.firestore.ServerTimestamp
 
 enum class PetSpecies(
     val defaultName: String,
-    val tagline: String,
+    @StringRes val taglineRes: Int,
     @DrawableRes val drawableRes: Int,
     val backdropColor: Color,
     val accentColor: Color,
@@ -29,7 +30,7 @@ enum class PetSpecies(
 ) {
     GIRL(
         defaultName = "Luna",
-        tagline = "Custom Woman Chibi",
+        taglineRes = R.string.tagline_girl,
         drawableRes = R.drawable.img_pet_mochi,
         backdropColor = Color(0xFFFFEAF0),
         accentColor = Color(0xFFD9647E),
@@ -37,7 +38,7 @@ enum class PetSpecies(
     ),
     BOY(
         defaultName = "Leo",
-        tagline = "Custom Man Chibi",
+        taglineRes = R.string.tagline_boy,
         drawableRes = R.drawable.img_pet_boba,
         backdropColor = Color(0xFFFFF3DC),
         accentColor = Color(0xFFD99A3B),
@@ -45,28 +46,28 @@ enum class PetSpecies(
     ),
     MOCHI(
         defaultName = "Mochi",
-        tagline = "Sunny Shiba-Bunny",
+        taglineRes = R.string.tagline_mochi,
         drawableRes = R.drawable.img_pet_mochi,
         backdropColor = MochiBackdrop,
         accentColor = Color(0xFFFF8552)
     ),
     PIP(
         defaultName = "Pip",
-        tagline = "Dewy Frog Sprite",
+        taglineRes = R.string.tagline_pip,
         drawableRes = R.drawable.img_pet_pip,
         backdropColor = PipBackdrop,
         accentColor = Color(0xFF2EC4B6)
     ),
     BOBA(
         defaultName = "Boba",
-        tagline = "Cozy Bear-Cat",
+        taglineRes = R.string.tagline_boba,
         drawableRes = R.drawable.img_pet_boba,
         backdropColor = BobaBackdrop,
         accentColor = Color(0xFFD96B43)
     ),
     LULU(
         defaultName = "Lulu",
-        tagline = "Starry Owl-Fox",
+        taglineRes = R.string.tagline_lulu,
         drawableRes = R.drawable.img_pet_lulu,
         backdropColor = LuluBackdrop,
         accentColor = Color(0xFF8B5CF6)
@@ -80,16 +81,16 @@ enum class PetSpecies(
 
 // --- Customizable Human Chibi Attributes ---
 
-enum class HairStyle(val label: String) {
-    WAVY("Wavy"),
-    LONG("Long"),
-    BOB("Bob"),
-    PONYTAIL("Ponytail"),
-    MESSY("Messy"),
-    SHORT("Short"),
-    CURLY("Curly"),
-    SPIKY("Spiky"),
-    SWEPT("Swept back");
+enum class HairStyle(@StringRes val labelRes: Int) {
+    WAVY(R.string.hair_wavy),
+    LONG(R.string.hair_long),
+    BOB(R.string.hair_bob),
+    PONYTAIL(R.string.hair_ponytail),
+    MESSY(R.string.hair_messy),
+    SHORT(R.string.hair_short),
+    CURLY(R.string.hair_curly),
+    SPIKY(R.string.hair_spiky),
+    SWEPT(R.string.hair_swept);
 
     companion object {
         fun fromRaw(raw: String?, fallback: HairStyle = WAVY): HairStyle =
@@ -97,14 +98,14 @@ enum class HairStyle(val label: String) {
     }
 }
 
-enum class HairColor(val label: String, val hex: Int, val highlightHex: Int, val shadowHex: Int) {
-    BROWN("Brown", android.graphics.Color.parseColor("#5C3D2E"), android.graphics.Color.parseColor("#8C624C"), android.graphics.Color.parseColor("#3B241A")),
-    BLACK("Black", android.graphics.Color.parseColor("#2A2630"), android.graphics.Color.parseColor("#524B5C"), android.graphics.Color.parseColor("#16131A")),
-    BLONDE("Blonde", android.graphics.Color.parseColor("#E3B962"), android.graphics.Color.parseColor("#FFE299"), android.graphics.Color.parseColor("#B58936")),
-    AUBURN("Auburn", android.graphics.Color.parseColor("#9E4630"), android.graphics.Color.parseColor("#CC6F56"), android.graphics.Color.parseColor("#6B2B1C")),
-    PINK("Rose", android.graphics.Color.parseColor("#D97A9D"), android.graphics.Color.parseColor("#F5B0CA"), android.graphics.Color.parseColor("#A34C6C")),
-    SILVER("Silver", android.graphics.Color.parseColor("#A6AAB8"), android.graphics.Color.parseColor("#D8DCE6"), android.graphics.Color.parseColor("#737887")),
-    DARK_BROWN("Dark brown", android.graphics.Color.parseColor("#40291F"), android.graphics.Color.parseColor("#74503E"), android.graphics.Color.parseColor("#261712"));
+enum class HairColor(@StringRes val labelRes: Int, val hex: Int, val highlightHex: Int, val shadowHex: Int) {
+    BROWN(R.string.hair_color_brown, android.graphics.Color.parseColor("#5C3D2E"), android.graphics.Color.parseColor("#8C624C"), android.graphics.Color.parseColor("#3B241A")),
+    BLACK(R.string.hair_color_black, android.graphics.Color.parseColor("#2A2630"), android.graphics.Color.parseColor("#524B5C"), android.graphics.Color.parseColor("#16131A")),
+    BLONDE(R.string.hair_color_blonde, android.graphics.Color.parseColor("#E3B962"), android.graphics.Color.parseColor("#FFE299"), android.graphics.Color.parseColor("#B58936")),
+    AUBURN(R.string.hair_color_auburn, android.graphics.Color.parseColor("#9E4630"), android.graphics.Color.parseColor("#CC6F56"), android.graphics.Color.parseColor("#6B2B1C")),
+    PINK(R.string.hair_color_pink, android.graphics.Color.parseColor("#D97A9D"), android.graphics.Color.parseColor("#F5B0CA"), android.graphics.Color.parseColor("#A34C6C")),
+    SILVER(R.string.hair_color_silver, android.graphics.Color.parseColor("#A6AAB8"), android.graphics.Color.parseColor("#D8DCE6"), android.graphics.Color.parseColor("#737887")),
+    DARK_BROWN(R.string.hair_color_dark_brown, android.graphics.Color.parseColor("#40291F"), android.graphics.Color.parseColor("#74503E"), android.graphics.Color.parseColor("#261712"));
 
     companion object {
         fun fromRaw(raw: String?): HairColor =
@@ -112,10 +113,10 @@ enum class HairColor(val label: String, val hex: Int, val highlightHex: Int, val
     }
 }
 
-enum class HeightType(val label: String, val heightScale: Float, val widthScale: Float) {
-    SHORT("Petite", 0.90f, 1.04f),
-    MEDIUM("Average", 1.00f, 1.00f),
-    TALL("Tall", 1.13f, 0.94f);
+enum class HeightType(@StringRes val labelRes: Int, val heightScale: Float, val widthScale: Float) {
+    SHORT(R.string.height_short, 0.90f, 1.04f),
+    MEDIUM(R.string.height_medium, 1.00f, 1.00f),
+    TALL(R.string.height_tall, 1.13f, 0.94f);
 
     companion object {
         fun fromRaw(raw: String?): HeightType =
@@ -123,15 +124,15 @@ enum class HeightType(val label: String, val heightScale: Float, val widthScale:
     }
 }
 
-enum class OutfitColor(val label: String, val hex: Int, val darkHex: Int, val lightHex: Int) {
-    ROSE("Rose", android.graphics.Color.parseColor("#C96B7B"), android.graphics.Color.parseColor("#964554"), android.graphics.Color.parseColor("#E396A3")),
-    MUSTARD("Mustard", android.graphics.Color.parseColor("#E2AD4D"), android.graphics.Color.parseColor("#B37F25"), android.graphics.Color.parseColor("#F5CE7E")),
-    SKY("Sky", android.graphics.Color.parseColor("#6AA8DE"), android.graphics.Color.parseColor("#4277A8"), android.graphics.Color.parseColor("#9FC9F0")),
-    SAGE("Sage", android.graphics.Color.parseColor("#6CB599"), android.graphics.Color.parseColor("#42826A"), android.graphics.Color.parseColor("#9ED4BF")),
-    LAVENDER("Lilac", android.graphics.Color.parseColor("#A68AE0"), android.graphics.Color.parseColor("#7458B0"), android.graphics.Color.parseColor("#CAB6F5")),
-    CHARCOAL("Slate", android.graphics.Color.parseColor("#545666"), android.graphics.Color.parseColor("#333540"), android.graphics.Color.parseColor("#7B7E91")),
-    WHITE("White", android.graphics.Color.parseColor("#F4EFE7"), android.graphics.Color.parseColor("#CFC6BA"), android.graphics.Color.parseColor("#FFFFFF")),
-    GRAY("Gray", android.graphics.Color.parseColor("#9DA0A8"), android.graphics.Color.parseColor("#71747D"), android.graphics.Color.parseColor("#C3C5CB"));
+enum class OutfitColor(@StringRes val labelRes: Int, val hex: Int, val darkHex: Int, val lightHex: Int) {
+    ROSE(R.string.outfit_rose, android.graphics.Color.parseColor("#C96B7B"), android.graphics.Color.parseColor("#964554"), android.graphics.Color.parseColor("#E396A3")),
+    MUSTARD(R.string.outfit_mustard, android.graphics.Color.parseColor("#E2AD4D"), android.graphics.Color.parseColor("#B37F25"), android.graphics.Color.parseColor("#F5CE7E")),
+    SKY(R.string.outfit_sky, android.graphics.Color.parseColor("#6AA8DE"), android.graphics.Color.parseColor("#4277A8"), android.graphics.Color.parseColor("#9FC9F0")),
+    SAGE(R.string.outfit_sage, android.graphics.Color.parseColor("#6CB599"), android.graphics.Color.parseColor("#42826A"), android.graphics.Color.parseColor("#9ED4BF")),
+    LAVENDER(R.string.outfit_lavender, android.graphics.Color.parseColor("#A68AE0"), android.graphics.Color.parseColor("#7458B0"), android.graphics.Color.parseColor("#CAB6F5")),
+    CHARCOAL(R.string.outfit_charcoal, android.graphics.Color.parseColor("#545666"), android.graphics.Color.parseColor("#333540"), android.graphics.Color.parseColor("#7B7E91")),
+    WHITE(R.string.outfit_white, android.graphics.Color.parseColor("#F4EFE7"), android.graphics.Color.parseColor("#CFC6BA"), android.graphics.Color.parseColor("#FFFFFF")),
+    GRAY(R.string.outfit_gray, android.graphics.Color.parseColor("#9DA0A8"), android.graphics.Color.parseColor("#71747D"), android.graphics.Color.parseColor("#C3C5CB"));
 
     companion object {
         fun fromRaw(raw: String?): OutfitColor =
@@ -139,12 +140,12 @@ enum class OutfitColor(val label: String, val hex: Int, val darkHex: Int, val li
     }
 }
 
-enum class SkinTone(val label: String, val lightHex: Int, val midHex: Int, val darkHex: Int) {
-    FAIR("Fair", android.graphics.Color.parseColor("#FFF4EB"), android.graphics.Color.parseColor("#FCE2CE"), android.graphics.Color.parseColor("#E8C0A5")),
-    LIGHT("Light", android.graphics.Color.parseColor("#FFECDC"), android.graphics.Color.parseColor("#F5D0B5"), android.graphics.Color.parseColor("#D9A886")),
-    MEDIUM("Warm", android.graphics.Color.parseColor("#F2CCB0"), android.graphics.Color.parseColor("#DFAB87"), android.graphics.Color.parseColor("#BA825E")),
-    TAN("Tan", android.graphics.Color.parseColor("#D9A884"), android.graphics.Color.parseColor("#C28B64"), android.graphics.Color.parseColor("#9C6844")),
-    DEEP("Deep", android.graphics.Color.parseColor("#9E6D4E"), android.graphics.Color.parseColor("#825236"), android.graphics.Color.parseColor("#5C3620"));
+enum class SkinTone(@StringRes val labelRes: Int, val lightHex: Int, val midHex: Int, val darkHex: Int) {
+    FAIR(R.string.skin_fair, android.graphics.Color.parseColor("#FFF4EB"), android.graphics.Color.parseColor("#FCE2CE"), android.graphics.Color.parseColor("#E8C0A5")),
+    LIGHT(R.string.skin_light, android.graphics.Color.parseColor("#FFECDC"), android.graphics.Color.parseColor("#F5D0B5"), android.graphics.Color.parseColor("#D9A886")),
+    MEDIUM(R.string.skin_medium, android.graphics.Color.parseColor("#F2CCB0"), android.graphics.Color.parseColor("#DFAB87"), android.graphics.Color.parseColor("#BA825E")),
+    TAN(R.string.skin_tan, android.graphics.Color.parseColor("#D9A884"), android.graphics.Color.parseColor("#C28B64"), android.graphics.Color.parseColor("#9C6844")),
+    DEEP(R.string.skin_deep, android.graphics.Color.parseColor("#9E6D4E"), android.graphics.Color.parseColor("#825236"), android.graphics.Color.parseColor("#5C3620"));
 
     companion object {
         fun fromRaw(raw: String?): SkinTone =
@@ -233,14 +234,6 @@ enum class PetMood(
         DANCING -> EXCITED.name
         WAKING -> SLEEPY.name
         else -> name
-    }
-
-    /** Follows the name of the character. */
-    val status: String get() = when (this) {
-        WORKING -> "is busy working"
-        DANCING -> "is singing and dancing"
-        WAKING -> "just woke up"
-        else -> "is feeling ${label.lowercase()}"
     }
 
     companion object {

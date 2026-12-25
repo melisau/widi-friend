@@ -113,12 +113,12 @@ fun FriendsScreen(
             item {
                 Column {
                     Text(
-                        text = "Friends",
+                        text = stringResource(R.string.friends_title),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Connect phones using 6-letter widifriend codes",
+                        text = stringResource(R.string.friends_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -138,7 +138,7 @@ fun FriendsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "MY FRIEND CODE",
+                            text = stringResource(R.string.friends_my_code),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                             letterSpacing = 1.5.sp
@@ -167,7 +167,7 @@ fun FriendsScreen(
                             ) {
                                 Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Copy", style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.friends_copy), style = MaterialTheme.typography.labelLarge)
                             }
                             Button(
                                 onClick = {
@@ -176,10 +176,10 @@ fun FriendsScreen(
                                         putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_code_subject))
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "Add my widifriend character ${profile.petName}! My friend code is: ${profile.friendCode}"
+                                            context.getString(R.string.friends_share_text, profile.petName, profile.friendCode)
                                         )
                                     }
-                                    context.startActivity(Intent.createChooser(shareIntent, "Share Friend Code"))
+                                    context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.friends_share_title)))
                                 },
                                 modifier = Modifier
                                     .weight(1f)
@@ -188,7 +188,7 @@ fun FriendsScreen(
                             ) {
                                 Icon(Icons.Rounded.Share, null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share", style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.friends_share), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -208,7 +208,7 @@ fun FriendsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Add a friend's phone",
+                            text = stringResource(R.string.friends_add),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -221,7 +221,7 @@ fun FriendsScreen(
                                 onValueChange = { raw ->
                                     codeInput = raw.uppercase().filter { it.isLetterOrDigit() }.take(6)
                                 },
-                                placeholder = { Text("Enter 6-letter code") },
+                                placeholder = { Text(stringResource(R.string.friends_code_hint)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                                 shape = RoundedCornerShape(18.dp),
@@ -248,7 +248,7 @@ fun FriendsScreen(
                                         strokeWidth = 2.dp
                                     )
                                 } else {
-                                    Icon(Icons.Rounded.Search, contentDescription = "Find friend")
+                                    Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.friends_find))
                                 }
                             }
                         }
@@ -287,7 +287,7 @@ fun FriendsScreen(
                                         color = MaterialTheme.colorScheme.onTertiaryContainer
                                     )
                                     Text(
-                                        text = "${lookupPreview.ownerLabel}'s ${lookupPreview.speciesEnum.tagline}",
+                                        text = stringResource(R.string.friends_owner, lookupPreview.ownerLabel, stringResource(lookupPreview.speciesEnum.taglineRes)),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
                                     )
@@ -298,7 +298,7 @@ fun FriendsScreen(
                                     onClick = onDismissPreview,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Cancel")
+                                    Text(stringResource(R.string.friend_cancel))
                                 }
                                 Button(
                                     onClick = {
@@ -344,7 +344,7 @@ fun FriendsScreen(
             // Connected Friends List
             item {
                 Text(
-                    text = "Connected Friends (${friends.size})",
+                    text = stringResource(R.string.friends_connected, friends.size),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -369,18 +369,18 @@ fun FriendsScreen(
                                 AvatarThumbnail(
                                     species = PetSpecies.GIRL,
                                     avatarStyle = AvatarStyle.defaultFor(PetSpecies.GIRL),
-                                    contentDescription = "Girl friend",
+                                    contentDescription = "",
                                     size = 64.dp
                                 )
                                 AvatarThumbnail(
                                     species = PetSpecies.BOY,
                                     avatarStyle = AvatarStyle.defaultFor(PetSpecies.BOY),
-                                    contentDescription = "Boy friend",
+                                    contentDescription = "",
                                     size = 64.dp
                                 )
                             }
                             Text(
-                                text = "No friends yet",
+                                text = stringResource(R.string.friends_none),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -634,7 +634,7 @@ private fun FriendCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Home,
-                            contentDescription = "Visit ${friend.petName}",
+                            contentDescription = stringResource(R.string.friends_visit, friend.petName),
                             tint = MaterialTheme.colorScheme.tertiary
                         )
                     }
@@ -644,7 +644,7 @@ private fun FriendCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Favorite,
-                            contentDescription = "Blow kiss to ${friend.petName}",
+                            contentDescription = stringResource(R.string.friends_kiss, friend.petName),
                             tint = KissColor
                         )
                     }
@@ -655,7 +655,7 @@ private fun FriendCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Remove ${friend.petName}",
+                        contentDescription = stringResource(R.string.friends_remove, friend.petName),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

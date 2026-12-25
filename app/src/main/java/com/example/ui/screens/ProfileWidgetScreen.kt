@@ -149,12 +149,12 @@ fun ProfileWidgetScreen(
             item {
                 Column {
                     Text(
-                        text = "Character & Widget",
+                        text = stringResource(R.string.settings_title),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Customize hair, height, outfit, skin tone & transparent home widget",
+                        text = stringResource(R.string.settings_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -180,7 +180,7 @@ fun ProfileWidgetScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Live Home Screen Preview",
+                                text = stringResource(R.string.settings_preview),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -189,7 +189,7 @@ fun ProfileWidgetScreen(
                                 color = MaterialTheme.colorScheme.tertiaryContainer
                             ) {
                                 Text(
-                                    text = "Transparent",
+                                    text = stringResource(R.string.settings_transparent),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -224,7 +224,7 @@ fun ProfileWidgetScreen(
                                     color = Color(0xAAFF5C8A)
                                 ) {
                                     Text(
-                                        text = "${petName.ifBlank { selectedSpecies.defaultName }} is strolling!",
+                                        text = stringResource(R.string.widget_tap_walk, petName.ifBlank { selectedSpecies.defaultName }),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
@@ -279,14 +279,24 @@ fun ProfileWidgetScreen(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    listOf("Wave", "Kiss", "Knock", "Angry", "Walk", "Turn", "Rest", "Sleep", "Clean").forEach { label ->
+                                    listOf(
+                                        R.string.widget_action_wave,
+                                        R.string.widget_action_kiss,
+                                        R.string.widget_action_knock,
+                                        R.string.widget_action_angry,
+                                        R.string.widget_action_walk,
+                                        R.string.widget_action_turn,
+                                        R.string.widget_action_rest,
+                                        R.string.widget_action_sleep,
+                                        R.string.widget_action_clean 
+                                    ).forEach { label ->
                                         Surface(
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(14.dp),
                                             color = Color(0x8C231830)
                                         ) {
                                             Text(
-                                                text = label,
+                                                text = stringResource(label),
                                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                                 textAlign = TextAlign.Center,
                                                 maxLines = 1,
@@ -302,7 +312,7 @@ fun ProfileWidgetScreen(
                         // Transparent Weather Effect Overlay Picker (background always stays transparent!)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Transparent Background Effect",
+                                text = stringResource(R.string.settings_weather),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -341,12 +351,12 @@ fun ProfileWidgetScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = icon,
-                                                    contentDescription = effect.label,
+                                                    contentDescription = stringResource(effect.labelRes),
                                                     tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                                 Text(
-                                                    text = effect.label,
+                                                    text = stringResource(effect.labelRes),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                                     maxLines = 1
@@ -359,7 +369,7 @@ fun ProfileWidgetScreen(
                         }
 
                         Text(
-                            text = "Tap Knock on the widget to hear the door knock sound — when a friend visits, both characters appear right on your transparent home screen!",
+                            text = stringResource(R.string.settings_knock_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -374,7 +384,7 @@ fun ProfileWidgetScreen(
                                     if (!requested) {
                                         Toast.makeText(
                                             context,
-                                            "Long-press your home screen → Widgets → widifriend to add!",
+                                            context.getString(R.string.settings_pin_help),
                                             Toast.LENGTH_LONG
                                         ).show()
                                     }
@@ -400,9 +410,9 @@ fun ProfileWidgetScreen(
                                     .testTag("test_knock_sound_button"),
                                 shape = RoundedCornerShape(24.dp)
                             ) {
-                                Icon(Icons.Rounded.Doorbell, contentDescription = "Test knock sound", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Doorbell, contentDescription = stringResource(R.string.settings_test_knock), modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Knock", style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.settings_knock), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -413,7 +423,7 @@ fun ProfileWidgetScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Choose your character",
+                        text = stringResource(R.string.settings_choose),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
@@ -456,7 +466,7 @@ fun ProfileWidgetScreen(
                                         if (isSelected) {
                                             Icon(
                                                 imageVector = Icons.Rounded.CheckCircle,
-                                                contentDescription = "Selected",
+                                                contentDescription = stringResource(R.string.settings_selected),
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
@@ -491,14 +501,14 @@ fun ProfileWidgetScreen(
                                             }
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Text(
-                                                text = if (species == PetSpecies.GIRL) "Woman (Luna)" else if (species == PetSpecies.BOY) "Man (Leo)" else species.defaultName,
+                                                text = if (species == PetSpecies.GIRL) stringResource(R.string.settings_woman) else if (species == PetSpecies.BOY) stringResource(R.string.settings_man) else species.defaultName,
                                                 style = MaterialTheme.typography.titleSmall,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = species.tagline,
+                                                text = stringResource(species.taglineRes),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
@@ -535,12 +545,12 @@ fun ProfileWidgetScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "Customize Look",
+                                        text = stringResource(R.string.settings_look),
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Hair, height, outfit & skin tone",
+                                        text = stringResource(R.string.settings_look_hint),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -558,7 +568,7 @@ fun ProfileWidgetScreen(
                                         .testTag("toggle_customizer_view_btn")
                                 ) {
                                     Text(
-                                        text = if (previewBackView) "Front View" else "Back View",
+                                        text = stringResource(if (previewBackView) R.string.settings_front else R.string.settings_back),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
@@ -602,7 +612,7 @@ fun ProfileWidgetScreen(
                                     }
                                 }
                                 Text(
-                                    text = "Drag to spin 360°",
+                                    text = stringResource(R.string.stage_drag),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                                     modifier = Modifier
@@ -612,7 +622,7 @@ fun ProfileWidgetScreen(
                             }
 
                             // Hair Style Chips
-                            CustomizerSectionTitle("Hair Style")
+                            CustomizerSectionTitle(stringResource(R.string.settings_hair))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -621,7 +631,7 @@ fun ProfileWidgetScreen(
                             ) {
                                 HairStyle.entries.forEach { hair ->
                                     OptionPill(
-                                        label = hair.label,
+                                        label = stringResource(hair.labelRes),
                                         selected = selectedAvatarStyle.hairStyle == hair,
                                         onClick = { selectedAvatarStyle = selectedAvatarStyle.copy(hairStyle = hair) },
                                         testTag = "hair_style_${hair.name.lowercase()}"
@@ -630,7 +640,7 @@ fun ProfileWidgetScreen(
                             }
 
                             // Hair Color Swatches
-                            CustomizerSectionTitle("Hair Color")
+                            CustomizerSectionTitle(stringResource(R.string.settings_hair_color))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -640,7 +650,7 @@ fun ProfileWidgetScreen(
                                 HairColor.entries.forEach { color ->
                                     ColorSwatch(
                                         swatchColor = Color(color.hex),
-                                        label = color.label,
+                                        label = stringResource(color.labelRes),
                                         selected = selectedAvatarStyle.hairColor == color,
                                         onClick = { selectedAvatarStyle = selectedAvatarStyle.copy(hairColor = color) },
                                         testTag = "hair_color_${color.name.lowercase()}"
@@ -649,14 +659,14 @@ fun ProfileWidgetScreen(
                             }
 
                             // Height / Build
-                            CustomizerSectionTitle("Height & Build")
+                            CustomizerSectionTitle(stringResource(R.string.settings_height))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 HeightType.entries.forEach { h ->
                                     OptionPill(
-                                        label = h.label,
+                                        label = stringResource(h.labelRes),
                                         selected = selectedAvatarStyle.height == h,
                                         onClick = { selectedAvatarStyle = selectedAvatarStyle.copy(height = h) },
                                         modifier = Modifier.weight(1f),
@@ -666,7 +676,7 @@ fun ProfileWidgetScreen(
                             }
 
                             // Outfit Color Swatches
-                            CustomizerSectionTitle("Outfit Color")
+                            CustomizerSectionTitle(stringResource(R.string.settings_outfit))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -676,7 +686,7 @@ fun ProfileWidgetScreen(
                                 OutfitColor.entries.forEach { outfit ->
                                     ColorSwatch(
                                         swatchColor = Color(outfit.hex),
-                                        label = outfit.label,
+                                        label = stringResource(outfit.labelRes),
                                         selected = selectedAvatarStyle.outfitColor == outfit,
                                         onClick = { selectedAvatarStyle = selectedAvatarStyle.copy(outfitColor = outfit) },
                                         testTag = "outfit_color_${outfit.name.lowercase()}"
@@ -685,7 +695,7 @@ fun ProfileWidgetScreen(
                             }
 
                             // Skin Tone Swatches
-                            CustomizerSectionTitle("Skin Tone")
+                            CustomizerSectionTitle(stringResource(R.string.settings_skin))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -695,7 +705,7 @@ fun ProfileWidgetScreen(
                                 SkinTone.entries.forEach { skin ->
                                     ColorSwatch(
                                         swatchColor = Color(skin.midHex),
-                                        label = skin.label,
+                                        label = stringResource(skin.labelRes),
                                         selected = selectedAvatarStyle.skinTone == skin,
                                         onClick = { selectedAvatarStyle = selectedAvatarStyle.copy(skinTone = skin) },
                                         testTag = "skin_tone_${skin.name.lowercase()}"
@@ -720,14 +730,14 @@ fun ProfileWidgetScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Profile Details",
+                            text = stringResource(R.string.settings_profile),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         OutlinedTextField(
                             value = petName,
                             onValueChange = { if (it.length <= 24) petName = it },
-                            label = { Text(if (selectedSpecies.isHuman) "Character Name" else "Pet Name") },
+                            label = { Text(stringResource(if (selectedSpecies.isHuman) R.string.settings_character_name else R.string.settings_pet_name)) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
@@ -737,7 +747,7 @@ fun ProfileWidgetScreen(
                         OutlinedTextField(
                             value = displayName,
                             onValueChange = { if (it.length <= 40) displayName = it },
-                            label = { Text("Your Nickname") },
+                            label = { Text(stringResource(R.string.settings_nickname)) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
@@ -761,7 +771,7 @@ fun ProfileWidgetScreen(
                             } else {
                                 Icon(Icons.Rounded.Save, null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Save Character", style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.settings_save), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -783,7 +793,7 @@ fun ProfileWidgetScreen(
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.Logout, null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Sign Out", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.settings_sign_out), style = MaterialTheme.typography.labelLarge)
                 }
             }
 
@@ -870,7 +880,7 @@ private fun ColorSwatch(
             if (selected) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
-                    contentDescription = "Selected $label",
+                    contentDescription = stringResource(R.string.settings_selected_option, label),
                     tint = Color.White,
                     modifier = Modifier.size(18.dp)
                 )

@@ -46,6 +46,7 @@ import com.example.model.Seat
 import com.example.model.VisitTexts
 import com.example.model.WeatherEffect
 import com.example.model.WeatherOverlayRenderer
+import com.example.model.status
 import com.example.reminders.Reminder
 import com.example.reminders.ReminderReceiver
 import com.example.reminders.Reminders
@@ -238,7 +239,7 @@ object PawsyWidgetState {
         saveAndRefresh(
             context = context,
             title = home.name,
-            message = home.mood?.let { "${home.name} ${it.status}" } ?: home.name,
+            message = home.mood?.status(context, home.name) ?: home.name,
             badge = home.mood?.label?.uppercase() ?: "",
             species = home.species,
             avatarStyle = home.style,
@@ -269,7 +270,7 @@ object PawsyWidgetState {
         val weatherEffect = if (localWeather) LocalWeather.effect(context) else WeatherEffect.fromRaw(prefs.getString(KEY_WEATHER_EFFECT, WeatherEffect.NONE.name))
         return WidgetSnapshot(
             title = prefs.getString(KEY_TITLE, species.defaultName) ?: species.defaultName,
-            message = prefs.getString(KEY_MESSAGE, "Tap Kiss, Knock, or Walk!") ?: "Tap Kiss, Knock, or Walk!",
+            message = prefs.getString(KEY_MESSAGE, null) ?: context.getString(R.string.widget_start),
             badge = prefs.getString(KEY_BADGE, "READY") ?: "READY",
             species = species,
             avatarStyle = AvatarStyle.decode(rawStyle, species),
@@ -324,7 +325,7 @@ object PawsyWidgetState {
         val now = read(context)
         if (now.isVisit) return
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putString(KEY_MESSAGE, "${now.ownName}: Well done!")
+            .putString(KEY_MESSAGE, context.getString(R.string.widget_well_done, now.ownName(context)))
             .putLong(KEY_TAPPED_AT, System.currentTimeMillis())
             .apply()
     }
@@ -388,7 +389,8 @@ object PawsyWidgetState {
         val reminder: Reminder? = null
     ) {
         /** Name of the owner's character, also while [title] speaks of a visitor. */
-        val ownName: String get() = if (isDualScene) homeName ?: "Your friend" else title
+        fun ownName(context: Context): String =
+            if (isDualScene) homeName ?: context.getString(R.string.widget_your_friend) else title
 
         /**
          * The same with the hour of the day in mind, see [DayRhythm]: this is what gets drawn. Rest
@@ -399,7 +401,7 @@ object PawsyWidgetState {
                 // Nobody can remind somebody in their sleep
                 val awake = if (isVisit) mood else DayRhythm.shownMood(mood ?: PetMood.HAPPY, moodAt, now)
                     .takeIf { mood != null && it != PetMood.SLEEPY && it != PetMood.WAKING }
-                return copy(message = "$ownName: ${reminder.message}", mood = awake, reactionType = reactionType.takeIf { isVisit })
+                return copy(mood = awake, reactionType = reactionType.takeIf { isVisit })
             }
             if (mood == null || isVisit || reactionType != null) return this
             val start = DayRhythm.startOf(now)
@@ -407,11 +409,17 @@ object PawsyWidgetState {
             val current = copy(mood = shown, resting = resting?.takeIf { tappedAt >= start })
             if (shown == mood) return current
             return current.copy(
-                // The label of a tap stays for a moment
-                message = if (now - tappedAt in 0 until IdleLife.SLOT_MS) message
-                else if (shown == PetMood.SLEEPY) "$title is sleeping" else "$title ${shown.status}",
                 newMood = if (now - start < IdleLife.SLOT_MS) moodMoment(now, taps) else newMood
             )
+        }
+
+        /** The text for the widget at [now], in the language of the phone. */
+        fun message(context: Context, now: Long): String {
+            if (reminder != null) return "${ownName(context)}: ${reminder.message(context)}"
+            val shown = at(now).mood
+            // The label of a tap stays for a moment
+            if (shown == null || shown == mood || now - tappedAt in 0 until IdleLife.SLOT_MS) return message
+            return if (shown == PetMood.SLEEPY) context.getString(R.string.widget_sleeping, title) else shown.status(context, title)
         }
 
         /** What the pet does while nobody touches it. A mood starts with what is most typical for it. */
@@ -472,18 +480,18 @@ class PawsyWidgetProvider : AppWidgetProvider() {
 
         val mode = intent.getStringExtra(PawsyWidgetState.EXTRA_REACTION_TYPE) ?: PawsyWidgetState.MODE_WAVE
         val current = PawsyWidgetState.read(appContext)
-        val name = current.ownName
-        val label = when (mode) {
-            PawsyWidgetState.MODE_KISS -> "$name: Mwah! Kiss!"
-            PawsyWidgetState.MODE_KNOCK -> "$name: Knock knock!"
-            PawsyWidgetState.MODE_ANGRY -> "$name: Hmph!"
-            PawsyWidgetState.MODE_WALK -> "$name is strolling!"
-            PawsyWidgetState.MODE_TURN -> "$name turned around!"
-            PawsyWidgetState.MODE_REST -> "$name is resting"
-            PawsyWidgetState.MODE_SLEEP -> "$name: Zzz..."
-            PawsyWidgetState.MODE_CLEAN -> "$name cleans your screen!"
-            else -> "$name: Hii!"
-        }
+        val name = current.ownName(appContext)
+        val label = appContext.getString(when (mode) {
+            PawsyWidgetState.MODE_KISS -> R.string.widget_tap_kiss
+            PawsyWidgetState.MODE_KNOCK -> R.string.widget_tap_knock
+            PawsyWidgetState.MODE_ANGRY -> R.string.widget_tap_angry
+            PawsyWidgetState.MODE_WALK -> R.string.widget_tap_walk
+            PawsyWidgetState.MODE_TURN -> R.string.widget_tap_turn
+            PawsyWidgetState.MODE_REST -> R.string.widget_tap_rest
+            PawsyWidgetState.MODE_SLEEP -> R.string.widget_tap_sleep
+            PawsyWidgetState.MODE_CLEAN -> R.string.widget_tap_clean
+            else -> R.string.widget_tap_wave
+        }, name)
         val resting = when (mode) {
             // Every tap leans to the other side, or lies down in another way.
             // During a visit only the outer edge is free.
@@ -613,8 +621,10 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             val appContext = context.applicationContext
             renderExecutor.execute {
                 try {
-                    val state = PawsyWidgetState.read(appContext).at(System.currentTimeMillis())
-                    val message = state.message.ifBlank { state.title }
+                    val now = System.currentTimeMillis()
+                    val saved = PawsyWidgetState.read(appContext)
+                    val state = saved.at(now)
+                    val message = saved.message(appContext, now).ifBlank { state.title }
                     forEachStage(appWidgetManager, appWidgetIds) { ids, compact ->
                         showResting(appContext, appWidgetManager, ids, compact, state, message)
                     }
@@ -915,7 +925,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             if (superseded()) return
             forEachStage(manager, ids) { stageIds, compact ->
                 // The note of a visitor and a reminder come back after the label of the tap
-                val message = if (settled.isVisit || settled.reminder != null) settled.message else label
+                val message = if (settled.isVisit || settled.reminder != null) settled.message(context, now) else label
                 showResting(context, manager, stageIds, compact, settled, message)
             }
         }
