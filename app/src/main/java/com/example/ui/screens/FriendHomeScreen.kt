@@ -19,7 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,8 +42,10 @@ import com.example.model.PetMood
 import com.example.model.ReactionType
 import com.example.model.WeatherEffect
 import com.example.ui.StageAnimationEvent
-import com.example.ui.components.AttitudeRows
+import com.example.ui.components.AppCard
 import com.example.ui.components.InteractivePetStage
+import com.example.ui.components.ReactionGrid
+import com.example.ui.components.SectionTitle
 import com.example.ui.components.rememberNow
 
 /** Two taps in quick succession are one visit. */
@@ -92,7 +94,7 @@ fun FriendHomeScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.friend_home_title, friend.petName),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -120,27 +122,25 @@ fun FriendHomeScreen(
                 weatherEffect = home?.weatherEnum ?: WeatherEffect.NONE
             )
 
-            Text(
-                text = stringResource(R.string.friend_home_actions),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            AttitudeRows(
-                selected = activeEvent?.takeIf { !it.isVisitor }?.type,
-                onSelect = { type ->
-                    val now = SystemClock.elapsedRealtime()
-                    if (lastSentAt?.let { now - it < MIN_GAP_MS } != true) {
-                        lastSentAt = now
-                        onSend(type)
-                    }
-                },
-                tagPrefix = "home_send"
-            )
-            FilledTonalButton(
+            AppCard {
+                SectionTitle(stringResource(R.string.friend_home_actions))
+                ReactionGrid(
+                    selected = activeEvent?.takeIf { !it.isVisitor }?.type,
+                    onSelect = { type ->
+                        val now = SystemClock.elapsedRealtime()
+                        if (lastSentAt?.let { now - it < MIN_GAP_MS } != true) {
+                            lastSentAt = now
+                            onSend(type)
+                        }
+                    },
+                    tagPrefix = "home_send"
+                )
+            }
+            Button(
                 onClick = onOpenVisitPicker,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(56.dp)
                     .testTag("friend_home_note_button")
             ) {
                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))

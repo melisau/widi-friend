@@ -11,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -23,20 +22,22 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,9 +58,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -69,6 +71,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.PetRepository
 import com.example.model.DayRhythm
 import com.example.model.UserProfile
+import com.example.reminders.Reminders
 import com.example.ui.PawsyViewModel
 import com.example.ui.UiState
 import com.example.ui.auth.AuthScreen
@@ -83,7 +86,6 @@ import com.example.ui.screens.LiveFeedScreen
 import com.example.ui.screens.ProfileWidgetScreen
 import com.example.ui.theme.PawsyTheme
 import com.example.visits.VisitChecks
-import com.example.reminders.Reminders
 import com.example.weather.LocalWeather
 import com.example.widget.PawsyWidgetState
 import com.google.firebase.Firebase
@@ -301,6 +303,11 @@ private fun PawsyAppContent(
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                 },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface
+                                ),
                                 modifier = Modifier.testTag(tab.testTag)
                             )
                         }
@@ -330,6 +337,11 @@ private fun PawsyAppContent(
                                     )
                                 },
                                 label = { Text(stringResource(tab.labelRes)) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface
+                                ),
                                 modifier = Modifier.testTag(tab.testTag)
                             )
                         }

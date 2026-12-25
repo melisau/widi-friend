@@ -39,6 +39,13 @@ class LiveFeedScreenTest {
     }
 
     @Test
+    fun `only a received visit can be answered`() {
+        show(visit("a", "SEEN", from = "leo", to = "me"), visit("b", "SENT"))
+        compose.onNodeWithTag("reply_kiss_a").assertIsDisplayed()
+        compose.onNodeWithTag("reply_kiss_b").assertDoesNotExist()
+    }
+
+    @Test
     @Config(qualifiers = "tr-w400dp-h1600dp")
     fun `the status is there in Turkish`() {
         show(visit("a", "SENT"), visit("b", "SEEN"), visit("c", "REPLIED"))
