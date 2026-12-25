@@ -19,25 +19,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.LocalDrink
 import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,38 +106,43 @@ fun Reminder.schedule(context: Context): String {
     return "$whenText, $dayText"
 }
 
-/** The way to the reminders on the home page; with an open one it asks for the answer. */
+/** The way to the reminders on the home page; a dot shows that some are on. */
 @Composable
-fun ReminderCard(petName: String, now: Reminder?, all: List<Reminder>, onOpen: () -> Unit) {
+fun ReminderButton(all: List<Reminder>, onClick: () -> Unit) {
+    val active = all.count { it.isOn }
+    val description = stringResource(R.string.reminder_channel_name) +
+        if (active == 0) "" else ", " + pluralStringResource(R.plurals.reminders_on, active, active)
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).testTag("reminders_button")) {
+        BadgedBox(badge = { if (active > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
+            Icon(Icons.Rounded.Alarm, description, tint = MaterialTheme.colorScheme.onBackground)
+        }
+    }
+}
+
+/** A reminder that waits for the answer. */
+@Composable
+fun ReminderCard(petName: String, now: Reminder, onOpen: () -> Unit) {
     val context = LocalContext.current.applicationContext
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = if (now != null) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth().testTag("reminder_card")
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(now?.kind?.icon() ?: Icons.Rounded.Alarm, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(now.kind.icon(), null, Modifier.size(24.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    val active = all.count { it.isOn }
-                    Text(now?.message(context) ?: stringResource(R.string.reminder_channel_name), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = when {
-                            now != null -> stringResource(R.string.reminder_from, petName)
-                            active == 0 -> stringResource(R.string.reminder_can, petName)
-                            else -> pluralStringResource(R.plurals.reminders_on, active, active)
-                        },
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text(now.message(context), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.reminder_from, petName), style = MaterialTheme.typography.bodySmall)
                 }
-                if (now == null) Text(stringResource(R.string.reminder_open), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            if (now != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { Reminders.done(context, now.id) }, modifier = Modifier.testTag("reminder_done")) { Text(stringResource(R.string.reminder_done)) }
-                    OutlinedButton(onClick = { Reminders.later(context, now.id) }) { Text(stringResource(R.string.reminder_later)) }
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { Reminders.done(context, now.id) }, modifier = Modifier.testTag("reminder_done")) { Text(stringResource(R.string.reminder_done)) }
+                TextButton(
+                    onClick = { Reminders.later(context, now.id) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+                ) { Text(stringResource(R.string.reminder_later)) }
             }
         }
     }
@@ -153,9 +161,9 @@ fun ReminderSheet(petName: String, reminders: List<Reminder>, onDismiss: () -> U
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             val current = edited
             if (current == null) ReminderList(petName, reminders, onEdit = { edited = it })
@@ -238,7 +246,7 @@ private fun open(context: Context, settings: Intent) = try {
 
 @Composable
 private fun SettingNote(text: String, action: String, onClick: () -> Unit) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(modifier = Modifier.padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
             TextButton(onClick = onClick) { Text(action) }
@@ -274,12 +282,14 @@ private fun ReminderEditor(reminder: Reminder, isNew: Boolean, onChange: (Remind
             )
         }
     }
-    OutlinedTextField(
+    TextField(
         value = reminder.text,
         onValueChange = { onChange(reminder.copy(text = it.replace('\n', ' ').take(Reminder.MAX_TEXT))) },
         label = { Text(stringResource(R.string.reminder_what)) },
         placeholder = { Text(stringResource(reminder.kind.textRes)) },
         singleLine = true,
+        shape = MaterialTheme.shapes.medium,
+        colors = fieldColors(),
         modifier = Modifier.fillMaxWidth().testTag("reminder_text")
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

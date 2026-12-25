@@ -28,27 +28,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocalFlorist
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Psychology
@@ -57,22 +59,17 @@ import androidx.compose.material.icons.rounded.SentimentDissatisfied
 import androidx.compose.material.icons.rounded.SentimentNeutral
 import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
 import androidx.compose.material.icons.rounded.SentimentVeryDissatisfied
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VolunteerActivism
-import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.LaptopMac
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.WavingHand
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.Weekend
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +85,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -99,17 +97,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.reminders.Reminder
 import com.example.model.AvatarStyle
 import com.example.model.Company
 import com.example.model.DualSceneRenderer
-import com.example.model.MoodEffects
-import com.example.model.PetMood
-import com.example.model.PetPoseState
 import com.example.model.HeldProp
 import com.example.model.HomeScene
 import com.example.model.IdleActivity
 import com.example.model.IdleLife
+import com.example.model.MoodEffects
+import com.example.model.PetMood
+import com.example.model.PetPoseState
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.WeatherEffect
@@ -117,6 +114,7 @@ import com.example.model.WeatherLayer
 import com.example.model.WeatherOverlayRenderer
 import com.example.model.labelRes
 import com.example.model.momentRes
+import com.example.reminders.Reminder
 import com.example.ui.StageAnimationEvent
 import com.example.ui.theme.AngryColor
 import com.example.ui.theme.GreetingColor
@@ -124,12 +122,12 @@ import com.example.ui.theme.HugColor
 import com.example.ui.theme.KissColor
 import com.example.ui.theme.SparkleColor
 import com.example.ui.theme.VisitColor
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 fun ReactionType.icon(): ImageVector = when (this) {
     ReactionType.GREETING -> Icons.Rounded.WavingHand
@@ -519,14 +517,15 @@ fun InteractivePetStage(
         null -> ownMood.badgeColor.copy(alpha = 0.20f)
     }
 
+    // The light rooms would turn a dark card grey
+    val backdropAlpha = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.08f else 0.45f
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("pet_stage_card"),
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = 2.dp,
-        shadowElevation = 4.dp
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(
             modifier = Modifier
@@ -535,18 +534,19 @@ fun InteractivePetStage(
                     Brush.verticalGradient(
                         listOf(
                             stageTopColor,
-                            shownSpecies.backdropColor.copy(alpha = 0.45f),
+                            shownSpecies.backdropColor.copy(alpha = backdropAlpha),
                             MaterialTheme.colorScheme.surfaceContainerLowest
                         )
                     )
                 )
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Status Badge Row
+            // Who is here and how they feel
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val badgeColor = reaction?.badgeColor ?: shownSpecies.accentColor
@@ -556,21 +556,25 @@ fun InteractivePetStage(
                         ?.let { stringResource(R.string.stage_visiting, it) } ?: stringResource(R.string.stage_visiting_someone)
                     activeEvent?.isVisitor == true && activeEvent.type == ReactionType.VISIT -> stringResource(R.string.stage_knocked, activeEvent.displayPetName)
                     activeEvent?.isVisitor == true -> stringResource(R.string.stage_visitor, activeEvent.displayPetName)
-                    reaction != null -> "${stringResource(reaction.labelRes)} 3D"
-                    isStrolling -> stringResource(R.string.stage_walking)
-                    abs(wrapYaw(smoothYaw)) > 125f -> stringResource(R.string.stage_back_view)
-                    abs(wrapYaw(smoothYaw)) > 35f -> stringResource(if (wrapYaw(smoothYaw) > 0f) R.string.stage_look_right else R.string.stage_look_left)
+                    reaction != null -> stringResource(reaction.labelRes)
                     else -> stringResource(ownMood.labelRes)
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = badgeColor.copy(alpha = 0.16f)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isDualActive && activeEvent?.companionName != null) {
+                            "$shownName & ${activeEvent.companionName}"
+                        } else {
+                            shownName
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
                             modifier = Modifier
@@ -580,8 +584,8 @@ fun InteractivePetStage(
                         )
                         Text(
                             text = badgeText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -598,12 +602,6 @@ fun InteractivePetStage(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                } else {
-                    Text(
-                        text = stringResource(R.string.stage_drag),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
 
@@ -752,187 +750,85 @@ fun InteractivePetStage(
                 }
             }
 
-            Text(
-                text = if (isDualActive && activeEvent?.companionName != null) {
-                    "$shownName & ${activeEvent.companionName}"
-                } else {
-                    shownName
-                },
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // 3D Look Left / Turn Around / Look Right / Walk Controls (solo mode) OR Visit status hint
+            // Turning works by dragging too; the button is for everyone who can't drag
             if (!isDualActive) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    StagePoseChip(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        label = stringResource(R.string.pose_left),
-                        isActive = !isStrolling && wrapYaw(targetYaw) < -30f && wrapYaw(targetYaw) > -130f,
-                        onClick = {
-                            isStrolling = false
-                            targetYaw = -62f
-                            targetLookX = -0.6f
-                        },
-                        modifier = Modifier.weight(1f),
-                        testTag = "pose_look_left_btn"
-                    )
-                    StagePoseChip(
+                val yaw = wrapYaw(targetYaw)
+                PillRow {
+                    val poseColor = MaterialTheme.colorScheme.surfaceContainer
+                    ChoicePill(
                         icon = Icons.Rounded.RotateRight,
-                        label = stringResource(if (abs(wrapYaw(targetYaw)) > 125f) R.string.pose_front else R.string.pose_back),
-                        isActive = !isStrolling && abs(wrapYaw(targetYaw)) > 125f,
+                        label = stringResource(R.string.widget_action_turn),
+                        selected = !isStrolling && abs(yaw) > 30f,
                         onClick = {
                             isStrolling = false
-                            targetYaw = if (abs(wrapYaw(targetYaw)) > 125f) 0f else 180f
-                            targetLookX = 0f
-                            scope.launch {
-                                hopAnim.animateTo(0.24f, tween(140))
-                                hopAnim.animateTo(0f, spring(dampingRatio = 0.5f))
+                            // Front, right side, back, left side
+                            targetYaw = when {
+                                abs(yaw) <= 30f -> 62f
+                                abs(yaw) > 125f -> -62f
+                                yaw > 0f -> 180f
+                                else -> 0f
                             }
+                            targetLookX = if (abs(targetYaw) == 62f) targetYaw / 100f else 0f
                         },
-                        modifier = Modifier.weight(1f),
-                        testTag = "pose_turn_back_btn"
+                        container = poseColor,
+                        testTag = "pose_turn_btn"
                     )
-                    StagePoseChip(
-                        icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                        label = stringResource(R.string.pose_right),
-                        isActive = !isStrolling && wrapYaw(targetYaw) > 30f && wrapYaw(targetYaw) < 130f,
-                        onClick = {
-                            isStrolling = false
-                            targetYaw = 62f
-                            targetLookX = 0.6f
-                        },
-                        modifier = Modifier.weight(1f),
-                        testTag = "pose_look_right_btn"
-                    )
-                    StagePoseChip(
+                    ChoicePill(
                         icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
                         label = stringResource(if (isStrolling) R.string.pose_stop else R.string.widget_action_walk),
-                        isActive = isStrolling,
+                        selected = isStrolling,
                         onClick = { isStrolling = !isStrolling },
-                        modifier = Modifier.weight(1f),
+                        container = poseColor,
                         testTag = "pose_walk_btn"
                     )
-                    StagePoseChip(
+                    ChoicePill(
                         icon = Icons.Rounded.CleaningServices,
-                        label = stringResource(R.string.widget_action_clean),
-                        isActive = idleActivity == IdleActivity.CLEAN_SCREEN,
+                        label = stringResource(R.string.pose_clean),
+                        selected = idleActivity == IdleActivity.CLEAN_SCREEN,
                         onClick = {
                             isStrolling = false
                             targetYaw = 0f
                             targetLookX = 0f
                             cleanRequest++
                         },
-                        modifier = Modifier.weight(1f),
+                        container = poseColor,
                         testTag = "pose_clean_btn"
                     )
                 }
-            } else {
-                Text(
-                    text = stringResource(R.string.stage_together),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             // Quick Reply / Add Back Row when a friend phone visits!
             val incomingIx = activeEvent?.incomingInteraction
             if (activeEvent?.isVisitor == true && incomingIx != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                if (!isDualActive) Spacer(modifier = Modifier.height(8.dp))
+                PillRow {
                     if (!isSenderAlreadyFriend) {
-                        TextButton(
+                        ChoicePill(
+                            icon = Icons.Rounded.PersonAdd,
+                            label = stringResource(R.string.stage_be_friends),
+                            selected = false,
                             onClick = onAddVisitorAsFriend,
-                            colors = ButtonDefaults.textButtonColors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                            ),
-                            modifier = Modifier.testTag("add_visitor_friend_button")
-                        ) {
-                            Icon(Icons.Rounded.PersonAdd, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.size(6.dp))
-                            Text(stringResource(R.string.stage_be_friends), style = MaterialTheme.typography.labelMedium)
-                        }
+                            testTag = "add_visitor_friend_button"
+                        )
                     }
-                    TextButton(
+                    ChoicePill(
+                        icon = Icons.Rounded.Favorite,
+                        iconTint = KissColor,
+                        label = stringResource(R.string.reply_kiss),
+                        selected = false,
                         onClick = { onReplyVisitor(ReactionType.KISS) },
-                        colors = ButtonDefaults.textButtonColors(
-                            containerColor = KissColor.copy(alpha = 0.14f),
-                            contentColor = KissColor
-                        ),
-                        modifier = Modifier.testTag("reply_visitor_kiss_button")
-                    ) {
-                        Icon(Icons.Rounded.Favorite, null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(stringResource(R.string.reply_kiss), style = MaterialTheme.typography.labelMedium)
-                    }
-                    TextButton(
+                        testTag = "reply_visitor_kiss_button"
+                    )
+                    ChoicePill(
+                        icon = Icons.Rounded.WavingHand,
+                        iconTint = GreetingColor,
+                        label = stringResource(R.string.reply_wave),
+                        selected = false,
                         onClick = { onReplyVisitor(ReactionType.GREETING) },
-                        colors = ButtonDefaults.textButtonColors(
-                            containerColor = GreetingColor.copy(alpha = 0.18f),
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier.testTag("reply_visitor_wave_button")
-                    ) {
-                        Icon(Icons.Rounded.WavingHand, null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(stringResource(R.string.reply_wave), style = MaterialTheme.typography.labelMedium)
-                    }
+                        testTag = "reply_visitor_wave_button"
+                    )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun StagePoseChip(
-    icon: ImageVector,
-    label: String,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    testTag: String
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (isActive) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
-        },
-        tonalElevation = 1.dp,
-        modifier = modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
         }
     }
 }

@@ -71,13 +71,16 @@ class FriendsScreenTest {
     }
 
     @Test
-    fun `removing asks first and offers to block`() {
+    fun `removing and blocking are in the menu and ask first`() {
         show(friends = listOf(leo), statuses = mapOf("leo" to FriendStatus.MUTUAL))
+        click("friend_menu_btn_leo")
         click("friend_remove_btn_leo")
         assertEquals(emptyList<String>(), calls)
         click("confirm_remove_friend_button")
-        click("friend_remove_btn_leo")
-        click("block_friend_button")
+        click("friend_menu_btn_leo")
+        click("friend_block_btn_leo")
+        assertEquals(listOf("remove leo"), calls)
+        click("confirm_block_button")
         assertEquals(listOf("remove leo", "block leo"), calls)
     }
 
