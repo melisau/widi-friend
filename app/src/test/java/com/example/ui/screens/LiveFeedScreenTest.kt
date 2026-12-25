@@ -44,4 +44,15 @@ class LiveFeedScreenTest {
         show(visit("a", "SENT"), visit("b", "SEEN"), visit("c", "REPLIED"))
         listOf("Gönderildi", "Görüldü", "Yanıtlandı").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
+
+    @Test
+    @Config(qualifiers = "tr-w400dp-h1600dp")
+    fun `visits are told in Turkish, but not what the friend wrote`() {
+        show(
+            visit("a", "SEEN", from = "leo", to = "me").copy(senderPetName = "Leo", type = "HUG", note = "I'm here! Big warm hug!"),
+            visit("b", "SENT").copy(recipientPetName = "Leo", type = "KISS", note = "See you at 8")
+        )
+        listOf("Leo sana sarılmaya geldi!", "“Geldim! Kocaman sıcacık bir sarılma!”", "Sen → Leo: Öpücük", "“See you at 8”")
+            .forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+    }
 }

@@ -43,6 +43,7 @@ import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.RoomLayout
 import com.example.model.Seat
+import com.example.model.VisitTexts
 import com.example.model.WeatherEffect
 import com.example.model.WeatherOverlayRenderer
 import com.example.reminders.Reminder
@@ -203,8 +204,8 @@ object PawsyWidgetState {
         val home = host ?: home(context)
         saveAndRefresh(
             context = context,
-            title = "${visit.senderPetName} arrived!",
-            message = "${visit.senderPetName}: ${visit.note.ifBlank { type.defaultNote }}",
+            title = context.getString(R.string.widget_visit_arrived, visit.senderPetName),
+            message = "${visit.senderPetName}: ${VisitTexts.shown(context, type, visit.note)}",
             badge = type.label.uppercase(),
             species = visit.senderSpeciesEnum,
             avatarStyle = visit.senderAvatarStyleObj,

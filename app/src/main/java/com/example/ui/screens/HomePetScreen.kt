@@ -52,8 +52,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.AvatarStyle
 import com.example.model.DayRhythm
 import com.example.model.FriendLink
@@ -62,6 +64,7 @@ import com.example.model.PetSpecies
 import com.example.model.QuickWish
 import com.example.model.ReactionType
 import com.example.model.UserProfile
+import com.example.model.labelRes
 import com.example.ui.StageAnimationEvent
 import com.example.ui.components.AvatarThumbnail
 import com.example.ui.components.InteractivePetStage
@@ -126,9 +129,9 @@ fun HomePetScreen(
                         )
                         Text(
                             text = if (selectedFriend != null) {
-                                "Sending live to ${selectedFriend.petName}"
+                                stringResource(R.string.home_sending_to, selectedFriend.petName)
                             } else {
-                                "Playing with ${profile.petName}"
+                                stringResource(R.string.home_playing_with, profile.petName)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -175,7 +178,7 @@ fun HomePetScreen(
                 ) {
                     item {
                         TargetChip(
-                            label = "Solo Play",
+                            label = stringResource(R.string.home_solo),
                             species = profile.speciesEnum,
                             avatarStyle = profile.avatarStyleObj,
                             isSelected = selectedFriendUid == null,
@@ -209,12 +212,12 @@ fun HomePetScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.GroupAdd,
-                                    contentDescription = "Connect friend",
+                                    contentDescription = stringResource(R.string.home_add_friend),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Add",
+                                    text = stringResource(R.string.home_add),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -250,7 +253,7 @@ fun HomePetScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "My Mood Today (at home and when visiting)",
+                        text = stringResource(R.string.home_mood_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onBackground
                     )
@@ -290,12 +293,12 @@ fun HomePetScreen(
                                 ) {
                                     Icon(
                                         imageVector = mood.icon(),
-                                        contentDescription = mood.label,
+                                        contentDescription = stringResource(mood.labelRes),
                                         tint = if (isSelected) Color.White else mood.badgeColor,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = mood.label,
+                                        text = stringResource(mood.labelRes),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
                                     )
@@ -314,9 +317,9 @@ fun HomePetScreen(
                     placeholder = {
                         Text(
                             text = if (selectedFriend != null) {
-                                "Add a note for ${selectedFriend.petName}..."
+                                stringResource(R.string.home_note_for, selectedFriend.petName)
                             } else {
-                                "Write a cute speech bubble note..."
+                                stringResource(R.string.home_note)
                             },
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -327,7 +330,7 @@ fun HomePetScreen(
                         if (customNote.isNotBlank()) {
                             Icon(
                                 imageVector = Icons.Rounded.Send,
-                                contentDescription = "Send greeting note",
+                                contentDescription = stringResource(R.string.home_note_send),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .clip(CircleShape)
@@ -380,7 +383,7 @@ fun HomePetScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.DirectionsWalk,
-                                    contentDescription = "Go visit a friend",
+                                    contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(26.dp)
                                 )
@@ -388,15 +391,15 @@ fun HomePetScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Go Visit a Friend",
+                                text = stringResource(R.string.visit_title_sheet),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Text(
                                 text = if (friends.isEmpty()) {
-                                    "Add a friend code first to visit & interact together"
+                                    stringResource(R.string.home_visit_no_friends)
                                 } else {
-                                    "Choose your mood first — hug, sit, kiss or knock live!"
+                                    stringResource(R.string.home_visit_hint)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
@@ -411,9 +414,9 @@ fun HomePetScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (selectedFriend != null) {
-                            "Send live animation to ${selectedFriend.petName}"
+                            stringResource(R.string.home_send_to, selectedFriend.petName)
                         } else {
-                            "Play live animations"
+                            stringResource(R.string.home_play)
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground
@@ -476,7 +479,7 @@ fun HomePetScreen(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.Weekend,
-                                        contentDescription = sitReaction.label,
+                                        contentDescription = stringResource(sitReaction.labelRes),
                                         tint = sitReaction.badgeColor,
                                         modifier = Modifier.size(24.dp)
                                     )
@@ -484,15 +487,15 @@ fun HomePetScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Sit Together on Sofa",
+                                    text = stringResource(R.string.home_sofa),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = if (selectedFriend != null) {
-                                        "Cozy blue star sofa with ${selectedFriend.petName}"
+                                        stringResource(R.string.home_sofa_with, selectedFriend.petName)
                                     } else {
-                                        "Preview the cozy blue star sofa animation"
+                                        stringResource(R.string.home_sofa_preview)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -512,7 +515,7 @@ fun HomePetScreen(
                         ReactionType.GOOD_NIGHT_KISS
                     )
                     Text(
-                        text = "Gifts, scenes & poses",
+                        text = stringResource(R.string.home_gifts),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp)
@@ -530,7 +533,7 @@ fun HomePetScreen(
                         }
                     }
                     Text(
-                        text = "Quick wishes & reminders",
+                        text = stringResource(R.string.visit_wishes),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp)
@@ -554,7 +557,7 @@ fun HomePetScreen(
                                     modifier = Modifier.padding(horizontal = 14.dp)
                                 ) {
                                     Text(
-                                        text = wish.label,
+                                        text = stringResource(wish.labelRes),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
@@ -580,12 +583,12 @@ fun HomePetScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Connect another phone",
+                                    text = stringResource(R.string.home_connect_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
-                                    text = "Swap 6-letter codes to visit screens & send kisses live!",
+                                    text = stringResource(R.string.home_connect_text),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
                                 )
@@ -599,7 +602,7 @@ fun HomePetScreen(
                                 ),
                                 modifier = Modifier.testTag("empty_connect_friend_cta")
                             ) {
-                                Text("Connect", style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.home_connect), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -696,7 +699,7 @@ private fun ReactionActionTile(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = reaction.icon(),
-                        contentDescription = reaction.label,
+                        contentDescription = stringResource(reaction.labelRes),
                         tint = reaction.badgeColor,
                         modifier = Modifier.size(22.dp)
                     )
@@ -704,7 +707,7 @@ private fun ReactionActionTile(
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = reaction.label,
+                text = stringResource(reaction.labelRes),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1

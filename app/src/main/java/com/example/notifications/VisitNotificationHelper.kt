@@ -16,8 +16,9 @@ import com.example.MainActivity
 import com.example.R
 import com.example.model.PetInteraction
 import com.example.model.HeldProp
-import com.example.model.PetMood
 import com.example.model.ReactionType
+import com.example.model.VisitTexts
+import com.example.model.labelRes
 
 /**
  * Posts a friendly real-time Android system notification ("Ben geldim!")
@@ -51,9 +52,9 @@ object VisitNotificationHelper {
             .ifBlank { interaction.senderOwnerLabel }
             .ifBlank { context.getString(R.string.visit_unknown_sender) }
         val title = context.getString(titleOf(interaction), sender)
-        val note = noteOf(context, interaction)
+        val note = VisitTexts.shown(context, interaction.typeEnum, interaction.note)
         val body = interaction.senderMoodEnum
-            ?.let { context.getString(R.string.visit_note_with_mood, context.getString(labelOf(it)), note) }
+            ?.let { context.getString(R.string.visit_note_with_mood, context.getString(it.labelRes), note) }
             ?: note
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -93,47 +94,6 @@ object VisitNotificationHelper {
         ReactionType.VISIT -> R.string.visit_title_knock
         ReactionType.GREETING -> R.string.visit_title_greeting
         ReactionType.SPARKLE -> R.string.visit_title_sparkle
-    }
-
-    /** A note that the friend wrote stays as it is; the ready-made one is shown in the language of this phone. */
-    private fun noteOf(context: Context, visit: PetInteraction): String {
-        val type = visit.typeEnum
-        return if (visit.note.isBlank() || visit.note == type.defaultNote) context.getString(defaultNoteOf(type)) else visit.note
-    }
-
-    @StringRes
-    private fun defaultNoteOf(type: ReactionType): Int = when (type) {
-        ReactionType.HUG -> R.string.visit_note_hug
-        ReactionType.SIT -> R.string.visit_note_sit
-        ReactionType.FLOWER -> R.string.visit_note_flower
-        ReactionType.CHOCOLATE -> R.string.visit_note_chocolate
-        ReactionType.TEA_COFFEE -> R.string.visit_note_tea_coffee
-        ReactionType.BACK_TO_BACK -> R.string.visit_note_back_to_back
-        ReactionType.MAKE_UP -> R.string.visit_note_make_up
-        ReactionType.SELFIE -> R.string.visit_note_selfie
-        ReactionType.GOOD_NIGHT_KISS -> R.string.visit_note_good_night_kiss
-        ReactionType.ANGRY -> R.string.visit_note_angry
-        ReactionType.KISS -> R.string.visit_note_kiss
-        ReactionType.VISIT -> R.string.visit_note_knock
-        ReactionType.GREETING -> R.string.visit_note_greeting
-        ReactionType.SPARKLE -> R.string.visit_note_sparkle
-    }
-
-    @StringRes
-    private fun labelOf(mood: PetMood): Int = when (mood) {
-        PetMood.HAPPY -> R.string.mood_happy
-        PetMood.MOTIVATED -> R.string.mood_motivated
-        PetMood.UNHAPPY -> R.string.mood_unhappy
-        PetMood.EXCITED -> R.string.mood_excited
-        PetMood.NERVOUS -> R.string.mood_nervous
-        PetMood.SAD -> R.string.mood_sad
-        PetMood.GRUMPY -> R.string.mood_grumpy
-        PetMood.LOVED -> R.string.mood_loved
-        PetMood.SLEEPY -> R.string.mood_sleepy
-        PetMood.GREETING -> R.string.mood_greeting
-        PetMood.WORKING -> R.string.mood_working
-        PetMood.DANCING -> R.string.mood_dancing
-        PetMood.WAKING -> R.string.mood_waking
     }
 
     private fun ensureChannel(context: Context) {

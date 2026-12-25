@@ -255,91 +255,76 @@ enum class PetMood(
 
 enum class ReactionType(
     val label: String,
-    val verb: String,
     val defaultNote: String,
     val badgeColor: Color
 ) {
     GREETING(
         label = "Greet",
-        verb = "waved hello!",
         defaultNote = "Hii! Thinking of you!",
         badgeColor = GreetingColor
     ),
     KISS(
         label = "Kiss",
-        verb = "blew a kiss!",
         defaultNote = "Mwah! Big kiss for you!",
         badgeColor = KissColor
     ),
     ANGRY(
         label = "Angry",
-        verb = "got super grumpy!",
         defaultNote = "Hmph! Pay attention to me!",
         badgeColor = AngryColor
     ),
     VISIT(
         label = "Knock",
-        verb = "knocked on your screen!",
         defaultNote = "Knock knock! Open up!",
         badgeColor = VisitColor
     ),
     HUG(
         label = "Hug",
-        verb = "came to hug you!",
         defaultNote = "I'm here! Big warm hug!",
         badgeColor = HugColor
     ),
     SIT(
         label = "Sit",
-        verb = "sat down with you!",
         defaultNote = "Came to sit beside you!",
         badgeColor = Color(0xFF4A90D9)
     ),
     FLOWER(
         label = "Flowers",
-        verb = "brought you flowers!",
         defaultNote = "Picked fresh flowers for you!",
         badgeColor = Color(0xFFE06D94)
     ),
     CHOCOLATE(
         label = "Chocolate",
-        verb = "brought you chocolate!",
         defaultNote = "Sweet chocolate treat for you!",
         badgeColor = Color(0xFF8D5B4C)
     ),
     TEA_COFFEE(
         label = "Tea/Coffee",
-        verb = "brought tea & coffee!",
         defaultNote = "Warm drink break together!",
         badgeColor = Color(0xFFB07D56)
     ),
     BACK_TO_BACK(
         label = "Sulking",
-        verb = "is sitting back-to-back!",
         defaultNote = "Hmph... sitting in my corner!",
         badgeColor = Color(0xFF607D8B)
     ),
     MAKE_UP(
         label = "Make Up",
-        verb = "came to make up!",
         defaultNote = "Let's make up! Peace & hugs!",
         badgeColor = Color(0xFF39A388)
     ),
     SELFIE(
         label = "Selfie",
-        verb = "took a selfie with you!",
         defaultNote = "Say cheese! Selfie time!",
         badgeColor = Color(0xFF7B61FF)
     ),
     GOOD_NIGHT_KISS(
         label = "GN Kiss",
-        verb = "sent a good night kiss!",
         defaultNote = "Good night kiss! Sweet dreams!",
         badgeColor = Color(0xFF5C6BC0)
     ),
     SPARKLE(
         label = "Sparkle",
-        verb = "sent happy sparkles!",
         defaultNote = "You're glowing today!",
         badgeColor = SparkleColor
     );
@@ -351,17 +336,16 @@ enum class ReactionType(
 }
 
 enum class QuickWish(
-    val label: String,
     val message: String,
     val suggestedReaction: ReactionType
 ) {
-    GOOD_NIGHT("Good night", "Good night! Sweet dreams!", ReactionType.GOOD_NIGHT_KISS),
-    GN_KISS("GN Kiss", "Good night kiss! Sleep tight!", ReactionType.GOOD_NIGHT_KISS),
-    GOOD_LUCK("Good luck", "Good luck today, you got this!", ReactionType.SPARKLE),
-    SAFE_TRIP("Safe trip", "Have a safe and happy trip!", ReactionType.GREETING),
-    STUDY_WELL("Study well", "Good luck studying! Keep going!", ReactionType.TEA_COFFEE),
-    STAY_FOCUSED("Stay focused", "Don't forget to stay focused!", ReactionType.SPARKLE),
-    DRINK_WATER("Drink water", "Don't forget to drink water!", ReactionType.TEA_COFFEE)
+    GOOD_NIGHT("Good night! Sweet dreams!", ReactionType.GOOD_NIGHT_KISS),
+    GN_KISS("Good night kiss! Sleep tight!", ReactionType.GOOD_NIGHT_KISS),
+    GOOD_LUCK("Good luck today, you got this!", ReactionType.SPARKLE),
+    SAFE_TRIP("Have a safe and happy trip!", ReactionType.GREETING),
+    STUDY_WELL("Good luck studying! Keep going!", ReactionType.TEA_COFFEE),
+    STAY_FOCUSED("Don't forget to stay focused!", ReactionType.SPARKLE),
+    DRINK_WATER("Don't forget to drink water!", ReactionType.TEA_COFFEE)
 }
 
 enum class InteractionStatus {

@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -48,6 +49,9 @@ import com.example.model.InteractionStatus
 import com.example.model.PetInteraction
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
+import com.example.model.VisitTexts
+import com.example.model.labelRes
+import com.example.model.momentRes
 import com.example.ui.components.AvatarThumbnail
 import com.example.ui.components.icon
 import com.example.ui.theme.AngryColor
@@ -71,12 +75,12 @@ fun LiveFeedScreen(
             item {
                 Column {
                     Text(
-                        text = "Live Moments",
+                        text = stringResource(R.string.feed_title),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Every greeting, kiss, angry stomp & screen visit",
+                        text = stringResource(R.string.feed_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -102,23 +106,23 @@ fun LiveFeedScreen(
                                 AvatarThumbnail(
                                     species = PetSpecies.GIRL,
                                     avatarStyle = AvatarStyle.defaultFor(PetSpecies.GIRL),
-                                    contentDescription = "Girl friend",
+                                    contentDescription = "",
                                     size = 68.dp
                                 )
                                 AvatarThumbnail(
                                     species = PetSpecies.BOY,
                                     avatarStyle = AvatarStyle.defaultFor(PetSpecies.BOY),
-                                    contentDescription = "Boy friend",
+                                    contentDescription = "",
                                     size = 68.dp
                                 )
                             }
                             Text(
-                                text = "Quiet sky right now",
+                                text = stringResource(R.string.feed_empty_title),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Connect a friend phone and send a wave, kiss, or grumpy shake to see live animations appear here!",
+                                text = stringResource(R.string.feed_empty_text),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -198,9 +202,9 @@ private fun InteractionCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isIncoming) {
-                            "${interaction.senderPetName} ${reaction.verb}"
+                            stringResource(reaction.momentRes, interaction.senderPetName)
                         } else {
-                            "You → ${interaction.recipientPetName}: ${reaction.label}"
+                            stringResource(R.string.feed_sent, interaction.recipientPetName, stringResource(reaction.labelRes))
                         },
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
@@ -220,7 +224,7 @@ private fun InteractionCard(
                     color = reaction.badgeColor.copy(alpha = 0.12f)
                 ) {
                     Text(
-                        text = "“${interaction.note}”",
+                        text = "“${VisitTexts.shown(LocalContext.current, reaction, interaction.note)}”",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -239,7 +243,7 @@ private fun InteractionCard(
                 ) {
                     Icon(Icons.Rounded.WavingHand, null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.size(4.dp))
-                    Text("Wave", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.reply_wave), style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(
                     onClick = { onReply(ReactionType.KISS) },
@@ -251,7 +255,7 @@ private fun InteractionCard(
                 ) {
                     Icon(Icons.Rounded.Favorite, null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.size(4.dp))
-                    Text("Kiss", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.reply_kiss), style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(
                     onClick = { onReply(ReactionType.ANGRY) },
@@ -263,7 +267,7 @@ private fun InteractionCard(
                 ) {
                     Icon(Icons.Rounded.SentimentVeryDissatisfied, null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.size(4.dp))
-                    Text("Grump", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.reply_grump), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

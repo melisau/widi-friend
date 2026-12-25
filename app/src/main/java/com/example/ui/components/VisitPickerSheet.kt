@@ -49,13 +49,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.DualSceneRenderer
 import com.example.model.FriendLink
 import com.example.model.QuickWish
 import com.example.model.ReactionType
 import com.example.model.UserProfile
+import com.example.model.VisitTexts
+import com.example.model.labelRes
+import com.example.model.noteRes
 
 /**
  * Interactive "Go Visit" bottom sheet where the user chooses:
@@ -80,7 +86,8 @@ fun VisitPickerSheet(
     }
     var selectedAttitude by remember { mutableStateOf(ReactionType.HUG) }
     var keepMyMood by remember { mutableStateOf(true) }
-    var note by remember { mutableStateOf(ReactionType.HUG.defaultNote) }
+    val context = LocalContext.current
+    var note by remember { mutableStateOf(VisitTexts.shown(context, ReactionType.HUG, "")) }
 
     val previewAnim = rememberInfiniteTransition(label = "visit_picker_preview")
     val progress by previewAnim.animateFloat(
@@ -105,12 +112,12 @@ fun VisitPickerSheet(
         ) {
             Column {
                 Text(
-                    text = "Go Visit a Friend",
+                    text = stringResource(R.string.visit_title_sheet),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Pick how your character acts & bring your mood to their screen!",
+                    text = stringResource(R.string.visit_sheet_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -123,7 +130,7 @@ fun VisitPickerSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Add a friend with their 6-letter code first to go visit their screen!",
+                        text = stringResource(R.string.visit_sheet_no_friends),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(20.dp)
@@ -230,18 +237,18 @@ fun VisitPickerSheet(
                     ) {
                         Icon(
                             imageVector = profile.moodEnum.icon(),
-                            contentDescription = profile.moodEnum.label,
+                            contentDescription = stringResource(profile.moodEnum.labelRes),
                             tint = profile.moodEnum.badgeColor,
                             modifier = Modifier.size(22.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Keep my mood (${profile.moodEnum.label})",
+                                text = stringResource(R.string.visit_keep_mood, stringResource(profile.moodEnum.labelRes)),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Your character acts this way even when they don't look",
+                                text = stringResource(R.string.visit_keep_mood_hint),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -256,7 +263,7 @@ fun VisitPickerSheet(
 
                 // Dual Actions & Gifts (2 neat scrollable rows)
                 Text(
-                    text = "Choose gift, pose, or action",
+                    text = stringResource(R.string.visit_choose_action),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -264,13 +271,13 @@ fun VisitPickerSheet(
                     selected = selectedAttitude,
                     onSelect = { attitude ->
                         selectedAttitude = attitude
-                        note = attitude.defaultNote
+                        note = VisitTexts.shown(context, attitude, "")
                     }
                 )
 
                 // Quick Care & Good Wishes Strip
                 Text(
-                    text = "Quick wishes & reminders",
+                    text = stringResource(R.string.visit_wishes),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -288,7 +295,7 @@ fun VisitPickerSheet(
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .clickable {
-                                    note = wish.message
+                                    note = context.getString(wish.noteRes)
                                     selectedAttitude = wish.suggestedReaction
                                 }
                                 .testTag("visit_wish_${wish.name.lowercase()}")
@@ -298,7 +305,7 @@ fun VisitPickerSheet(
                                 modifier = Modifier.padding(horizontal = 14.dp)
                             ) {
                                 Text(
-                                    text = wish.label,
+                                    text = stringResource(wish.labelRes),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -311,7 +318,7 @@ fun VisitPickerSheet(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { if (it.length <= 100) note = it },
-                    label = { Text("Arrival message (sent as notification)") },
+                    label = { Text(stringResource(R.string.visit_note_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
@@ -325,7 +332,7 @@ fun VisitPickerSheet(
                         onConfirmVisit(
                             dest,
                             selectedAttitude,
-                            note.ifBlank { selectedAttitude.defaultNote },
+                            VisitTexts.sent(context, selectedAttitude, note),
                             keepMyMood
                         )
                     },
@@ -338,7 +345,8 @@ fun VisitPickerSheet(
                     Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = selectedFriend?.let { "Go Visit ${it.petName} (${selectedAttitude.label})" } ?: "Go Visit",
+                        text = selectedFriend?.let { stringResource(R.string.visit_go_to, it.petName, stringResource(selectedAttitude.labelRes)) }
+                            ?: stringResource(R.string.visit_go),
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
@@ -403,12 +411,12 @@ fun AttitudeRows(
                         ) {
                             Icon(
                                 imageVector = attitude.icon(),
-                                contentDescription = attitude.label,
+                                contentDescription = stringResource(attitude.labelRes),
                                 tint = if (isSelected) Color.White else attitude.badgeColor,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = attitude.label,
+                                text = stringResource(attitude.labelRes),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
                             )
