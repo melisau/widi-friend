@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -15,6 +16,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.model.PetInteraction
 import com.example.model.HeldProp
+import com.example.model.PetMood
 import com.example.model.ReactionType
 
 /**
@@ -23,8 +25,6 @@ import com.example.model.ReactionType
  */
 object VisitNotificationHelper {
     private const val CHANNEL_ID = "pawsy_visits"
-    private const val CHANNEL_NAME = "Friend Visits"
-    private const val CHANNEL_DESC = "Alerts when a friend character arrives on your screen."
 
     fun showVisitNotification(context: Context, interaction: PetInteraction) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -47,27 +47,14 @@ object VisitNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val sender = interaction.senderPetName.ifBlank { interaction.senderOwnerLabel.ifBlank { "Friend" } }
-        val title = when (interaction.typeEnum) {
-            ReactionType.HUG -> "$sender came to hug you!"
-            ReactionType.SIT -> "$sender came to sit with you!"
-            ReactionType.FLOWER -> "$sender brought you flowers!"
-            ReactionType.CHOCOLATE -> "$sender brought you chocolate!"
-            ReactionType.TEA_COFFEE ->
-                if (HeldProp.forReaction(ReactionType.TEA_COFFEE, interaction.note) == HeldProp.WATER) "$sender brought you water!"
-                else "$sender brought tea & coffee!"
-            ReactionType.BACK_TO_BACK -> "$sender is sulking back-to-back!"
-            ReactionType.MAKE_UP -> "$sender came to make up!"
-            ReactionType.SELFIE -> "$sender wants a selfie with you!"
-            ReactionType.GOOD_NIGHT_KISS -> "$sender sent a good night kiss!"
-            ReactionType.ANGRY -> "$sender is here and grumpy!"
-            ReactionType.KISS -> "$sender sent a big kiss!"
-            ReactionType.VISIT -> "$sender knocked — I'm here!"
-            ReactionType.GREETING -> "$sender arrived to say hi!"
-            ReactionType.SPARKLE -> "$sender dropped by with sparkles!"
-        }
-        val moodPrefix = interaction.senderMoodEnum?.let { "[Feeling ${it.label}] " } ?: ""
-        val body = moodPrefix + interaction.note.ifBlank { interaction.typeEnum.defaultNote }
+        val sender = interaction.senderPetName
+            .ifBlank { interaction.senderOwnerLabel }
+            .ifBlank { context.getString(R.string.visit_unknown_sender) }
+        val title = context.getString(titleOf(interaction), sender)
+        val note = noteOf(context, interaction)
+        val body = interaction.senderMoodEnum
+            ?.let { context.getString(R.string.visit_note_with_mood, context.getString(labelOf(it)), note) }
+            ?: note
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -88,16 +75,77 @@ object VisitNotificationHelper {
         }
     }
 
+    @StringRes
+    private fun titleOf(visit: PetInteraction): Int = when (visit.typeEnum) {
+        ReactionType.HUG -> R.string.visit_title_hug
+        ReactionType.SIT -> R.string.visit_title_sit
+        ReactionType.FLOWER -> R.string.visit_title_flower
+        ReactionType.CHOCOLATE -> R.string.visit_title_chocolate
+        ReactionType.TEA_COFFEE ->
+            if (HeldProp.forReaction(ReactionType.TEA_COFFEE, visit.note) == HeldProp.WATER) R.string.visit_title_water
+            else R.string.visit_title_tea_coffee
+        ReactionType.BACK_TO_BACK -> R.string.visit_title_back_to_back
+        ReactionType.MAKE_UP -> R.string.visit_title_make_up
+        ReactionType.SELFIE -> R.string.visit_title_selfie
+        ReactionType.GOOD_NIGHT_KISS -> R.string.visit_title_good_night_kiss
+        ReactionType.ANGRY -> R.string.visit_title_angry
+        ReactionType.KISS -> R.string.visit_title_kiss
+        ReactionType.VISIT -> R.string.visit_title_knock
+        ReactionType.GREETING -> R.string.visit_title_greeting
+        ReactionType.SPARKLE -> R.string.visit_title_sparkle
+    }
+
+    /** A note that the friend wrote stays as it is; the ready-made one is shown in the language of this phone. */
+    private fun noteOf(context: Context, visit: PetInteraction): String {
+        val type = visit.typeEnum
+        return if (visit.note.isBlank() || visit.note == type.defaultNote) context.getString(defaultNoteOf(type)) else visit.note
+    }
+
+    @StringRes
+    private fun defaultNoteOf(type: ReactionType): Int = when (type) {
+        ReactionType.HUG -> R.string.visit_note_hug
+        ReactionType.SIT -> R.string.visit_note_sit
+        ReactionType.FLOWER -> R.string.visit_note_flower
+        ReactionType.CHOCOLATE -> R.string.visit_note_chocolate
+        ReactionType.TEA_COFFEE -> R.string.visit_note_tea_coffee
+        ReactionType.BACK_TO_BACK -> R.string.visit_note_back_to_back
+        ReactionType.MAKE_UP -> R.string.visit_note_make_up
+        ReactionType.SELFIE -> R.string.visit_note_selfie
+        ReactionType.GOOD_NIGHT_KISS -> R.string.visit_note_good_night_kiss
+        ReactionType.ANGRY -> R.string.visit_note_angry
+        ReactionType.KISS -> R.string.visit_note_kiss
+        ReactionType.VISIT -> R.string.visit_note_knock
+        ReactionType.GREETING -> R.string.visit_note_greeting
+        ReactionType.SPARKLE -> R.string.visit_note_sparkle
+    }
+
+    @StringRes
+    private fun labelOf(mood: PetMood): Int = when (mood) {
+        PetMood.HAPPY -> R.string.mood_happy
+        PetMood.MOTIVATED -> R.string.mood_motivated
+        PetMood.UNHAPPY -> R.string.mood_unhappy
+        PetMood.EXCITED -> R.string.mood_excited
+        PetMood.NERVOUS -> R.string.mood_nervous
+        PetMood.SAD -> R.string.mood_sad
+        PetMood.GRUMPY -> R.string.mood_grumpy
+        PetMood.LOVED -> R.string.mood_loved
+        PetMood.SLEEPY -> R.string.mood_sleepy
+        PetMood.GREETING -> R.string.mood_greeting
+        PetMood.WORKING -> R.string.mood_working
+        PetMood.DANCING -> R.string.mood_dancing
+        PetMood.WAKING -> R.string.mood_waking
+    }
+
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        // Also when it exists already: Android then only takes over the name and description, in the current language
         val channel = NotificationChannel(
             CHANNEL_ID,
-            CHANNEL_NAME,
+            context.getString(R.string.visit_channel_name),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = CHANNEL_DESC
+            description = context.getString(R.string.visit_channel_description)
             enableVibration(true)
         }
         manager.createNotificationChannel(channel)
