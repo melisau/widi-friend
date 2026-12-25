@@ -117,3 +117,23 @@ val QuickWish.noteRes: Int get() = when (this) {
     QuickWish.STAY_FOCUSED -> R.string.wish_note_stay_focused
     QuickWish.DRINK_WATER -> R.string.wish_note_drink_water
 }
+
+/** What the character with [name] is like in this mood. */
+fun PetMood.status(context: Context, name: String): String = context.getString(
+    when (this) {
+        PetMood.WORKING -> R.string.mood_status_working
+        PetMood.DANCING -> R.string.mood_status_dancing
+        PetMood.WAKING -> R.string.mood_status_waking
+        PetMood.HAPPY -> R.string.mood_status_happy
+        PetMood.MOTIVATED -> R.string.mood_status_motivated
+        PetMood.UNHAPPY -> R.string.mood_status_unhappy
+        PetMood.EXCITED -> R.string.mood_status_excited
+        PetMood.NERVOUS -> R.string.mood_status_nervous
+        PetMood.SAD -> R.string.mood_status_sad
+        PetMood.GRUMPY -> R.string.mood_status_grumpy
+        PetMood.LOVED -> R.string.mood_status_loved
+        PetMood.SLEEPY -> R.string.mood_status_sleepy
+        PetMood.GREETING -> R.string.mood_status_greeting
+    },
+    name
+)

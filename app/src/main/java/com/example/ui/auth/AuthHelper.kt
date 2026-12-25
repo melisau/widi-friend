@@ -170,7 +170,7 @@ fun onGoogleSignInClicked(
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Unexpected credential type received.")
+                onAuthError(context.getString(R.string.auth_unexpected))
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
@@ -179,7 +179,7 @@ fun onGoogleSignInClicked(
             throw e
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Sign in failed. Please try again.")
+            onAuthError(e.localizedMessage ?: context.getString(R.string.auth_failed))
         }
     }
 }
@@ -292,7 +292,7 @@ fun AuthScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Live Widget Friends",
+                        text = stringResource(R.string.auth_badge),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -355,9 +355,9 @@ fun AuthScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AuthMiniChip(icon = Icons.Rounded.WavingHand, label = "Greet", tint = MaterialTheme.colorScheme.secondary)
-                AuthMiniChip(icon = Icons.Rounded.Favorite, label = "Kiss", tint = KissColor)
-                AuthMiniChip(icon = Icons.Rounded.AutoAwesome, label = "Visit", tint = MaterialTheme.colorScheme.tertiary)
+                AuthMiniChip(icon = Icons.Rounded.WavingHand, label = stringResource(R.string.reaction_greeting), tint = MaterialTheme.colorScheme.secondary)
+                AuthMiniChip(icon = Icons.Rounded.Favorite, label = stringResource(R.string.reaction_kiss), tint = KissColor)
+                AuthMiniChip(icon = Icons.Rounded.AutoAwesome, label = stringResource(R.string.auth_visit), tint = MaterialTheme.colorScheme.tertiary)
             }
 
             Spacer(modifier = Modifier.height(28.dp))
@@ -404,7 +404,7 @@ fun AuthScreen(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = if (isCheckingSession) "Waking your friend..." else "Connecting...",
+                        text = stringResource(if (isCheckingSession) R.string.auth_checking else R.string.auth_connecting),
                         style = MaterialTheme.typography.labelLarge
                     )
                 } else {

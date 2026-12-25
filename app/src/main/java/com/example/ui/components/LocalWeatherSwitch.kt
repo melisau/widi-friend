@@ -21,8 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.WeatherEffect
 import com.example.weather.LocalWeather
 import com.example.widget.PawsyWidgetState
@@ -42,8 +44,8 @@ fun LocalWeatherSwitch(isOn: Boolean, effect: WeatherEffect) {
             try {
                 problem = when (LocalWeather.turnOn(context)) {
                     LocalWeather.Outcome.SHOWN -> null
-                    LocalWeather.Outcome.NO_PLACE -> "Your phone can't tell where it is. Turn on location and try again."
-                    LocalWeather.Outcome.NO_WEATHER -> "No connection to the weather service. It will try again by itself."
+                    LocalWeather.Outcome.NO_PLACE -> context.getString(R.string.weather_no_place)
+                    LocalWeather.Outcome.NO_WEATHER -> context.getString(R.string.weather_no_connection)
                 }
             } finally {
                 isLooking = false
@@ -52,7 +54,7 @@ fun LocalWeatherSwitch(isOn: Boolean, effect: WeatherEffect) {
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) turnOn() else problem = "Allow location for widifriend in your phone's settings to use this."
+        if (granted) turnOn() else problem = context.getString(R.string.weather_no_permission)
     }
 
     Row(
@@ -72,17 +74,17 @@ fun LocalWeatherSwitch(isOn: Boolean, effect: WeatherEffect) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Weather where I am",
+                text = stringResource(R.string.weather_here),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = when {
-                    isLooking -> "Looking outside..."
+                    isLooking -> stringResource(R.string.weather_looking)
                     problem != null -> problem.orEmpty()
-                    isOn && effect != WeatherEffect.NONE -> "Now: ${effect.label}. Weather data by Open-Meteo.com"
-                    isOn -> "Waiting for the weather. Weather data by Open-Meteo.com"
-                    else -> "Sends your approximate location to Open-Meteo.com. Read only while the app is open."
+                    isOn && effect != WeatherEffect.NONE -> stringResource(R.string.weather_now, stringResource(effect.labelRes))
+                    isOn -> stringResource(R.string.weather_waiting)
+                    else -> stringResource(R.string.weather_about)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateFormat
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,11 +49,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.example.R
 import com.example.reminders.Reminder
 import com.example.reminders.ReminderKind
 import com.example.reminders.ReminderNotification
@@ -60,8 +65,14 @@ import com.example.reminders.Reminders
 import java.util.Calendar
 import java.util.Date
 
-private val DAY_NAMES = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-private val INTERVALS = listOf(30 to "30 min", 60 to "1 h", 90 to "1.5 h", 120 to "2 h", 180 to "3 h", 240 to "4 h")
+private val INTERVALS = listOf(
+    30 to R.string.reminder_every_30,
+    60 to R.string.reminder_every_60,
+    90 to R.string.reminder_every_90,
+    120 to R.string.reminder_every_120,
+    180 to R.string.reminder_every_180,
+    240 to R.string.reminder_every_240,
+)
 
 fun ReminderKind.icon(): ImageVector = when (this) {
     ReminderKind.WATER -> Icons.Rounded.LocalDrink
@@ -80,13 +91,14 @@ private fun clock(context: Context, minutes: Int): String {
 
 fun Reminder.schedule(context: Context): String {
     val whenText = if (everyMinutes == 0) clock(context, start) else {
-        val every = INTERVALS.firstOrNull { it.first == everyMinutes }?.second ?: "$everyMinutes min"
-        "Every $every, ${clock(context, start)} to ${clock(context, end)}"
+        val every = INTERVALS.firstOrNull { it.first == everyMinutes }?.let { context.getString(it.second) }
+            ?: context.getString(R.string.reminder_every_minutes, everyMinutes)
+        context.getString(R.string.reminder_span, every, clock(context, start), clock(context, end))
     }
     val dayText = when (days) {
-        Reminder.EVERY_DAY -> "every day"
-        Reminder.WEEKDAYS -> "weekdays"
-        else -> DAY_NAMES.filterIndexed { index, _ -> days and (1 shl index) != 0 }.joinToString(" ")
+        Reminder.EVERY_DAY -> context.getString(R.string.reminder_every_day)
+        Reminder.WEEKDAYS -> context.getString(R.string.reminder_weekdays)
+        else -> context.resources.getStringArray(R.array.days_short).filterIndexed { index, _ -> days and (1 shl index) != 0 }.joinToString(" ")
     }
     return "$whenText, $dayText"
 }
@@ -106,23 +118,22 @@ fun ReminderCard(petName: String, now: Reminder?, all: List<Reminder>, onOpen: (
                 Icon(now?.kind?.icon() ?: Icons.Rounded.Alarm, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
                 Column(modifier = Modifier.weight(1f)) {
                     val active = all.count { it.isOn }
-                    Text(now?.message ?: "Reminders", style = MaterialTheme.typography.titleMedium)
+                    Text(now?.message(context) ?: stringResource(R.string.reminder_channel_name), style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = when {
-                            now != null -> "$petName reminds you"
-                            active == 0 -> "$petName can remind you of water, medicine, work..."
-                            active == 1 -> "1 reminder is on"
-                            else -> "$active reminders are on"
+                            now != null -> stringResource(R.string.reminder_from, petName)
+                            active == 0 -> stringResource(R.string.reminder_can, petName)
+                            else -> pluralStringResource(R.plurals.reminders_on, active, active)
                         },
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                if (now == null) Text("Open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                if (now == null) Text(stringResource(R.string.reminder_open), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
             if (now != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { Reminders.done(context, now.id) }, modifier = Modifier.testTag("reminder_done")) { Text("Done") }
-                    OutlinedButton(onClick = { Reminders.later(context, now.id) }) { Text("In 10 minutes") }
+                    Button(onClick = { Reminders.done(context, now.id) }, modifier = Modifier.testTag("reminder_done")) { Text(stringResource(R.string.reminder_done)) }
+                    OutlinedButton(onClick = { Reminders.later(context, now.id) }) { Text(stringResource(R.string.reminder_later)) }
                 }
             }
         }
@@ -166,9 +177,9 @@ private fun ReminderList(petName: String, reminders: List<Reminder>, onEdit: (Re
         isPunctual = Reminders.isPunctual(app)
         onPauseOrDispose { }
     }
-    Text("Reminders", style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.reminder_channel_name), style = MaterialTheme.typography.headlineSmall)
     Text(
-        "$petName reminds you on the widget and with a notification. Your reminders stay on this phone.",
+        stringResource(R.string.reminder_about, petName),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -178,39 +189,39 @@ private fun ReminderList(petName: String, reminders: List<Reminder>, onEdit: (Re
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(reminder.kind.icon(), reminder.kind.label, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
+            Icon(reminder.kind.icon(), stringResource(reminder.kind.labelRes), Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
             Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp)) {
-                Text(reminder.message, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(reminder.message(context), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(reminder.schedule(context), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(
                 checked = reminder.isOn,
                 onCheckedChange = { Reminders.save(app, reminder.copy(isOn = it)) },
-                modifier = Modifier.semantics { contentDescription = reminder.message }
+                modifier = Modifier.semantics { contentDescription = reminder.message(context) }
             )
         }
     }
-    Text("Add a reminder", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.reminder_add), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (kind in ReminderKind.entries) {
             FilterChip(
                 selected = false,
                 onClick = { onEdit(Reminder.suggestion(kind)) },
-                label = { Text(kind.label) },
+                label = { Text(stringResource(kind.labelRes)) },
                 leadingIcon = { Icon(kind.icon(), null, Modifier.size(18.dp)) },
                 modifier = Modifier.testTag("add_reminder_${kind.name.lowercase()}")
             )
         }
     }
     if (!mayNotify) {
-        SettingNote("Notifications are off, so reminders show only on the widget and in the app.", "Turn on") {
+        SettingNote(stringResource(R.string.reminder_no_notifications), stringResource(R.string.reminder_turn_on)) {
             open(context, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             } else details(context))
         }
     }
     if (!isPunctual && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        SettingNote("To save battery, your phone may bring reminders late. Allow alarms to get them on time.", "Allow") {
+        SettingNote(stringResource(R.string.reminder_late), stringResource(R.string.reminder_allow)) {
             open(context, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null)))
         }
     }
@@ -243,22 +254,22 @@ private fun ReminderEditor(reminder: Reminder, isNew: Boolean, onChange: (Remind
     val repeats = reminder.everyMinutes > 0
 
     @Composable
-    fun TimeButton(label: String, minutes: Int, onPick: (Int) -> Unit) {
+    fun TimeButton(@StringRes label: Int, minutes: Int, onPick: (Int) -> Unit) {
         OutlinedButton(onClick = {
             TimePickerDialog(
                 context, { _, hour, minute -> onPick(hour * 60 + minute) },
                 minutes / 60, minutes % 60, DateFormat.is24HourFormat(context)
             ).show()
-        }) { Text("$label ${clock(context, minutes)}") }
+        }) { Text(stringResource(label, clock(context, minutes))) }
     }
 
-    Text(if (isNew) "New reminder" else "Change reminder", style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(if (isNew) R.string.reminder_new else R.string.reminder_change), style = MaterialTheme.typography.headlineSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (kind in ReminderKind.entries) {
             FilterChip(
                 selected = reminder.kind == kind,
                 onClick = { onChange(reminder.copy(kind = kind)) },
-                label = { Text(kind.label) },
+                label = { Text(stringResource(kind.labelRes)) },
                 leadingIcon = { Icon(kind.icon(), null, Modifier.size(18.dp)) }
             )
         }
@@ -266,13 +277,13 @@ private fun ReminderEditor(reminder: Reminder, isNew: Boolean, onChange: (Remind
     OutlinedTextField(
         value = reminder.text,
         onValueChange = { onChange(reminder.copy(text = it.replace('\n', ' ').take(Reminder.MAX_TEXT))) },
-        label = { Text("What should it say?") },
-        placeholder = { Text(reminder.kind.defaultText) },
+        label = { Text(stringResource(R.string.reminder_what)) },
+        placeholder = { Text(stringResource(reminder.kind.textRes)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag("reminder_text")
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = !repeats, onClick = { onChange(reminder.copy(everyMinutes = 0)) }, label = { Text("Once a day") })
+        FilterChip(selected = !repeats, onClick = { onChange(reminder.copy(everyMinutes = 0)) }, label = { Text(stringResource(R.string.reminder_once)) })
         FilterChip(
             selected = repeats,
             onClick = {
@@ -280,7 +291,7 @@ private fun ReminderEditor(reminder: Reminder, isNew: Boolean, onChange: (Remind
                     reminder.copy(everyMinutes = 120, end = if (reminder.end != reminder.start) reminder.end else 21 * 60)
                 )
             },
-            label = { Text("Several times") }
+            label = { Text(stringResource(R.string.reminder_several)) }
         )
     }
     if (repeats) {
@@ -289,17 +300,17 @@ private fun ReminderEditor(reminder: Reminder, isNew: Boolean, onChange: (Remind
                 FilterChip(
                     selected = reminder.everyMinutes == minutes,
                     onClick = { onChange(reminder.copy(everyMinutes = minutes)) },
-                    label = { Text("Every $label") }
+                    label = { Text(stringResource(label)) }
                 )
             }
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TimeButton(if (repeats) "From" else "At", reminder.start) { onChange(reminder.copy(start = it)) }
-        if (repeats) TimeButton("To", reminder.end) { onChange(reminder.copy(end = it)) }
+        TimeButton(if (repeats) R.string.reminder_time_from else R.string.reminder_time_at, reminder.start) { onChange(reminder.copy(start = it)) }
+        if (repeats) TimeButton(R.string.reminder_time_to, reminder.end) { onChange(reminder.copy(end = it)) }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        DAY_NAMES.forEachIndexed { index, name ->
+        stringArrayResource(R.array.days_short).forEachIndexed { index, name ->
             val bit = 1 shl index
             FilterChip(
                 selected = reminder.days and bit != 0,
@@ -316,13 +327,13 @@ private fun ReminderEditor(reminder: Reminder, isNew: Boolean, onChange: (Remind
             },
             enabled = reminder.days != 0,
             modifier = Modifier.testTag("reminder_save")
-        ) { Text("Save") }
-        TextButton(onClick = onClose) { Text("Cancel") }
+        ) { Text(stringResource(R.string.reminder_save)) }
+        TextButton(onClick = onClose) { Text(stringResource(R.string.friend_cancel)) }
         if (!isNew) {
             TextButton(onClick = {
                 Reminders.remove(app, reminder.id)
                 onClose()
-            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            }) { Text(stringResource(R.string.reminder_delete), color = MaterialTheme.colorScheme.error) }
         }
     }
 }

@@ -557,9 +557,9 @@ fun InteractivePetStage(
                     activeEvent?.isVisitor == true && activeEvent.type == ReactionType.VISIT -> stringResource(R.string.stage_knocked, activeEvent.displayPetName)
                     activeEvent?.isVisitor == true -> stringResource(R.string.stage_visitor, activeEvent.displayPetName)
                     reaction != null -> "${stringResource(reaction.labelRes)} 3D"
-                    isStrolling -> "Walking..."
-                    abs(wrapYaw(smoothYaw)) > 125f -> "Back View"
-                    abs(wrapYaw(smoothYaw)) > 35f -> if (wrapYaw(smoothYaw) > 0f) "Looking Right" else "Looking Left"
+                    isStrolling -> stringResource(R.string.stage_walking)
+                    abs(wrapYaw(smoothYaw)) > 125f -> stringResource(R.string.stage_back_view)
+                    abs(wrapYaw(smoothYaw)) > 35f -> stringResource(if (wrapYaw(smoothYaw) > 0f) R.string.stage_look_right else R.string.stage_look_left)
                     else -> stringResource(ownMood.labelRes)
                 }
 
@@ -600,7 +600,7 @@ fun InteractivePetStage(
                     }
                 } else {
                     Text(
-                        text = "Drag to spin 360°",
+                        text = stringResource(R.string.stage_drag),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -773,7 +773,7 @@ fun InteractivePetStage(
                 ) {
                     StagePoseChip(
                         icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        label = "Left",
+                        label = stringResource(R.string.pose_left),
                         isActive = !isStrolling && wrapYaw(targetYaw) < -30f && wrapYaw(targetYaw) > -130f,
                         onClick = {
                             isStrolling = false
@@ -785,7 +785,7 @@ fun InteractivePetStage(
                     )
                     StagePoseChip(
                         icon = Icons.Rounded.RotateRight,
-                        label = if (abs(wrapYaw(targetYaw)) > 125f) "Front" else "Back",
+                        label = stringResource(if (abs(wrapYaw(targetYaw)) > 125f) R.string.pose_front else R.string.pose_back),
                         isActive = !isStrolling && abs(wrapYaw(targetYaw)) > 125f,
                         onClick = {
                             isStrolling = false
@@ -801,7 +801,7 @@ fun InteractivePetStage(
                     )
                     StagePoseChip(
                         icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                        label = "Right",
+                        label = stringResource(R.string.pose_right),
                         isActive = !isStrolling && wrapYaw(targetYaw) > 30f && wrapYaw(targetYaw) < 130f,
                         onClick = {
                             isStrolling = false
@@ -813,7 +813,7 @@ fun InteractivePetStage(
                     )
                     StagePoseChip(
                         icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
-                        label = if (isStrolling) "Stop" else "Walk",
+                        label = stringResource(if (isStrolling) R.string.pose_stop else R.string.widget_action_walk),
                         isActive = isStrolling,
                         onClick = { isStrolling = !isStrolling },
                         modifier = Modifier.weight(1f),
@@ -821,7 +821,7 @@ fun InteractivePetStage(
                     )
                     StagePoseChip(
                         icon = Icons.Rounded.CleaningServices,
-                        label = "Clean",
+                        label = stringResource(R.string.widget_action_clean),
                         isActive = idleActivity == IdleActivity.CLEAN_SCREEN,
                         onClick = {
                             isStrolling = false

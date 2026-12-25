@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.audio.KnockSoundPlayer
 import com.example.data.FriendCard
+import com.example.data.FriendCodeException
 import com.example.data.FriendRequestOutcome
 import com.example.data.FriendStatus
 import com.example.data.OwnHome
@@ -28,6 +29,7 @@ import com.example.model.UserProfile
 import com.example.model.VisitTexts
 import com.example.model.labelRes
 import com.example.model.noteRes
+import com.example.model.status
 import com.example.notifications.VisitNotificationHelper
 import com.example.visits.VisitInbox
 import com.example.widget.PawsyWidgetState
@@ -105,7 +107,7 @@ class PawsyViewModel(
                     PawsyWidgetState.saveAndRefresh(
                         context = appContext,
                         title = profile.petName,
-                        message = "${profile.petName} ${profile.moodEnum.status}",
+                        message = profile.moodEnum.status(appContext, profile.petName),
                         badge = profile.moodEnum.label.uppercase(),
                         species = profile.speciesEnum,
                         avatarStyle = profile.avatarStyleObj,
@@ -120,7 +122,7 @@ class PawsyViewModel(
             val firestoreError = unwrapFirestoreError(error)
             if (firestoreError == null && error is CancellationException) throw error
             Log.w(TAG, "Profile stream error", firestoreError ?: error)
-            emit(UiState.Error((firestoreError ?: error).localizedMessage ?: "Failed to load pet profile"))
+            emit(UiState.Error((firestoreError ?: error).localizedMessage ?: appContext.getString(R.string.profile_load_failed)))
         }
         .stateIn(
             scope = viewModelScope,
@@ -140,7 +142,7 @@ class PawsyViewModel(
             val firestoreError = unwrapFirestoreError(error)
             if (firestoreError == null && error is CancellationException) throw error
             Log.w(TAG, "Friends stream error", firestoreError ?: error)
-            emit(UiState.Error((firestoreError ?: error).localizedMessage ?: "Failed to load friends"))
+            emit(UiState.Error((firestoreError ?: error).localizedMessage ?: appContext.getString(R.string.friends_load_failed)))
         }
         .stateIn(
             scope = viewModelScope,
@@ -239,7 +241,7 @@ class PawsyViewModel(
             val firestoreError = unwrapFirestoreError(error)
             if (firestoreError == null && error is CancellationException) throw error
             Log.w(TAG, "Interactions stream error", firestoreError ?: error)
-            emit(UiState.Error((firestoreError ?: error).localizedMessage ?: "Failed to load live feed"))
+            emit(UiState.Error((firestoreError ?: error).localizedMessage ?: appContext.getString(R.string.feed_load_failed)))
         }
         .stateIn(
             scope = viewModelScope,
@@ -266,7 +268,7 @@ class PawsyViewModel(
         viewModelScope.launch {
             repository.ensureUserProfile(displayNameHint)
                 .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: "Couldn't finish setting up your pet.")
+                    _events.tryEmit(err.localizedMessage ?: appContext.getString(R.string.setup_failed))
                 }
         }
     }
@@ -370,7 +372,7 @@ class PawsyViewModel(
         PawsyWidgetState.saveAndRefresh(
             context = appContext,
             title = profile.petName,
-            message = "${profile.petName} ${profile.moodEnum.status}",
+            message = profile.moodEnum.status(appContext, profile.petName),
             badge = profile.moodEnum.label.uppercase(),
             species = profile.speciesEnum,
             avatarStyle = profile.avatarStyleObj,
@@ -388,7 +390,7 @@ class PawsyViewModel(
         PawsyWidgetState.saveAndRefresh(
             context = appContext,
             title = profile.petName,
-            message = "${profile.petName} ${mood.status}",
+            message = mood.status(appContext, profile.petName),
             badge = mood.label.uppercase(),
             species = profile.speciesEnum,
             avatarStyle = profile.avatarStyleObj,
@@ -399,10 +401,10 @@ class PawsyViewModel(
         viewModelScope.launch {
             repository.updateMood(currentUserId, mood)
                 .onSuccess {
-                    _events.tryEmit("Mood set to ${mood.label}!")
+                    say(R.string.mood_set, appContext.getString(mood.labelRes))
                 }
                 .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: "Couldn't update mood.")
+                    _events.tryEmit(err.localizedMessage ?: appContext.getString(R.string.mood_failed))
                 }
         }
     }
@@ -595,7 +597,8 @@ class PawsyViewModel(
                     _lookupPreview.value = entry
                 }
                 .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: "Friend code not found.")
+                    if (err is FriendCodeException) say(err.messageRes, *err.args)
+                    else _events.tryEmit(err.localizedMessage ?: appContext.getString(R.string.code_failed))
                 }
             _isBusy.value = false
         }
@@ -724,17 +727,17 @@ class PawsyViewModel(
                     PawsyWidgetState.saveAndRefresh(
                         context = appContext,
                         title = newPetName.trim().ifBlank { newSpecies.defaultName },
-                        message = "Updated and ready for visits!",
+                        message = appContext.getString(R.string.profile_ready),
                         badge = profile.moodEnum.label.uppercase(),
                         species = newSpecies,
                         avatarStyle = newAvatarStyle,
                         reactionType = null,
                         mood = profile.moodEnum
                     )
-                    _events.tryEmit("Saved your character profile!")
+                    say(R.string.profile_saved)
                 }
                 .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: "Couldn't save character changes.")
+                    _events.tryEmit(err.localizedMessage ?: appContext.getString(R.string.profile_save_failed))
                 }
             _isBusy.value = false
         }
@@ -754,7 +757,7 @@ class PawsyViewModel(
             type = nextReaction,
             displaySpecies = if (isVisitorEvent) currentEvent!!.displaySpecies else profile.speciesEnum,
             displayPetName = if (isVisitorEvent) currentEvent!!.displayPetName else profile.petName,
-            note = if (nextReaction == ReactionType.HUG) "Purrr... love those pets!" else "Yay! Tickles!",
+            note = if (nextReaction == ReactionType.HUG) appContext.getString(R.string.pet_tap_hug) else appContext.getString(R.string.pet_tap_sparkle),
             avatarStyle = if (isVisitorEvent) currentEvent!!.avatarStyle else profile.avatarStyleObj,
             isVisitor = isVisitorEvent,
             incomingInteraction = currentEvent?.incomingInteraction

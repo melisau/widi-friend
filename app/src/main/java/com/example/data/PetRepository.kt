@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.R
 import com.example.model.AvatarStyle
 import com.example.model.BlockedUser
 import com.example.model.FriendCodeEntry
@@ -363,21 +364,21 @@ class PetRepository(
     suspend fun lookupFriendByCode(rawCode: String): Result<FriendCodeEntry> {
         val code = rawCode.trim().uppercase().filter { it.isLetterOrDigit() }
         if (code.length != 6) {
-            return Result.failure(IllegalArgumentException("Friend code must be 6 letters or numbers."))
+            return Result.failure(FriendCodeException(R.string.code_invalid))
         }
         val path = "friendCodes/$code"
         return try {
             val uid = requireUserId()
             val snapshot = db.collection("friendCodes").document(code).get().await()
             if (!snapshot.exists()) {
-                return Result.failure(NoSuchElementException("No pet found with code $code."))
+                return Result.failure(FriendCodeException(R.string.code_unknown, code))
             }
             val entry = snapshot.toObject(
                 FriendCodeEntry::class.java,
                 DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-            ) ?: return Result.failure(NoSuchElementException("Could not load friend pet."))
+            ) ?: return Result.failure(FriendCodeException(R.string.code_unreadable))
             if (entry.ownerUid == uid) {
-                return Result.failure(IllegalArgumentException("That's your own friend code! Share it with another phone."))
+                return Result.failure(FriendCodeException(R.string.code_own))
             }
             Result.success(entry)
         } catch (e: CancellationException) {

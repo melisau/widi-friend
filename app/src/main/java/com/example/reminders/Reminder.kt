@@ -1,15 +1,18 @@
 package com.example.reminders
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.example.R
 import com.example.model.HeldProp
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.UUID
 
-enum class ReminderKind(val label: String, val defaultText: String, val prop: HeldProp) {
-    WATER("Water", "Time to drink water!", HeldProp.WATER),
-    MEDICINE("Medicine", "Time for your medicine!", HeldProp.PILLS),
-    WORK("Work", "Time to work!", HeldProp.CLOCK),
-    OTHER("Other", "Here is your reminder!", HeldProp.CLOCK)
+enum class ReminderKind(@StringRes val labelRes: Int, @StringRes val textRes: Int, val prop: HeldProp) {
+    WATER(R.string.reminder_water, R.string.reminder_text_water, HeldProp.WATER),
+    MEDICINE(R.string.reminder_medicine, R.string.reminder_text_medicine, HeldProp.PILLS),
+    WORK(R.string.reminder_work, R.string.reminder_text_work, HeldProp.CLOCK),
+    OTHER(R.string.reminder_other, R.string.reminder_text_other, HeldProp.CLOCK)
 }
 
 /**
@@ -28,7 +31,7 @@ data class Reminder(
     val days: Int = EVERY_DAY,
     val isOn: Boolean = true
 ) {
-    val message: String get() = text.ifBlank { kind.defaultText }
+    fun message(context: Context): String = text.ifBlank { context.getString(kind.textRes) }
 
     private fun times(): IntProgression {
         if (everyMinutes <= 0) return start..start
