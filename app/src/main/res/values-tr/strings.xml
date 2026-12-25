@@ -388,9 +388,9 @@
     <string name="widget_action_angry">Kız</string>
     <string name="widget_action_walk">Yürü</string>
     <string name="widget_action_turn">Dön</string>
-    <string name="widget_action_rest">Dinlen</string>
+    <string name="widget_action_rest">Otur</string>
     <string name="widget_action_sleep">Uyu</string>
-    <string name="widget_action_clean">Temizle</string>
+    <string name="widget_action_clean">Sil</string>
     <string name="widget_action_done">Tamam</string>
     <string name="widget_action_later">Sonra</string>
     <string name="auth_title">widifriend ile tanış</string>
@@ -400,7 +400,7 @@
     <string name="nav_friends">Arkadaşlar</string>
     <string name="nav_feed">Canlı</string>
     <string name="nav_profile">Widget</string>
-    <string name="pin_widget_cta">Şeffaf widget ekle</string>
+    <string name="pin_widget_cta">Widget ekle</string>
     <string name="share_code_subject">Beni widifriend\'e ekle!</string>
     <string-array name="days_short">
         <item>Pzt</item>
