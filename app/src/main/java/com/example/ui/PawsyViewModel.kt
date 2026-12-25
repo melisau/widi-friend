@@ -25,6 +25,9 @@ import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.UserProfile
+import com.example.model.VisitTexts
+import com.example.model.labelRes
+import com.example.model.noteRes
 import com.example.notifications.VisitNotificationHelper
 import com.example.visits.VisitInbox
 import com.example.widget.PawsyWidgetState
@@ -333,7 +336,7 @@ class PawsyViewModel(
             type = type,
             displaySpecies = ix.senderSpeciesEnum,
             displayPetName = ix.senderPetName,
-            note = ix.note.ifBlank { type.defaultNote },
+            note = VisitTexts.shown(appContext, type, ix.note),
             avatarStyle = visitorStyle,
             companionSpecies = profile?.speciesEnum,
             companionAvatarStyle = profile?.avatarStyleObj,
@@ -409,7 +412,8 @@ class PawsyViewModel(
         customNote: String = ""
     ) {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
-        val note = customNote.trim().ifBlank { type.defaultNote }.take(100)
+        val note = VisitTexts.sent(appContext, type, customNote).take(100)
+        val shownNote = VisitTexts.shown(appContext, type, note)
         val friends = (friendsState.value as? UiState.Success)?.data.orEmpty()
         val targetFriend = _selectedFriendUid.value?.let { uid -> friends.firstOrNull { it.friendUid == uid } }
 
@@ -424,8 +428,9 @@ class PawsyViewModel(
             displaySpecies = profile.speciesEnum,
             displayPetName = profile.petName,
             note = if (targetFriend != null) {
-                if (type == ReactionType.VISIT) "Knocked on ${targetFriend.petName}'s screen!" else "Sent to ${targetFriend.petName}: $note"
-            } else note,
+                if (type == ReactionType.VISIT) appContext.getString(R.string.send_knocked, targetFriend.petName)
+                else appContext.getString(R.string.send_bubble, targetFriend.petName, shownNote)
+            } else shownNote,
             avatarStyle = profile.avatarStyleObj,
             visitorMood = profile.moodEnum,
             fromFriendLabel = if (targetFriend != null) "To ${targetFriend.petName}" else null,
@@ -435,7 +440,7 @@ class PawsyViewModel(
         PawsyWidgetState.saveAndRefresh(
             context = appContext,
             title = profile.petName,
-            message = note,
+            message = shownNote,
             badge = type.label.uppercase(),
             species = profile.speciesEnum,
             avatarStyle = profile.avatarStyleObj,
@@ -460,9 +465,9 @@ class PawsyViewModel(
                     note = note,
                     senderMood = profile.moodEnum
                 ).onSuccess {
-                    _events.tryEmit("Sent ${type.label} to ${targetFriend.petName}!")
+                    say(R.string.send_done, appContext.getString(type.labelRes), targetFriend.petName)
                 }.onFailure { err ->
-                    _events.tryEmit(sendError(err, "Couldn't send reaction."))
+                    _events.tryEmit(sendError(err, appContext.getString(R.string.send_failed)))
                 }
             }
         }
@@ -477,7 +482,8 @@ class PawsyViewModel(
         replyTo: PetInteraction? = null
     ) {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
-        val note = customNote.trim().ifBlank { attitude.defaultNote }.take(100)
+        val note = VisitTexts.sent(appContext, attitude, customNote).take(100)
+        val shownNote = VisitTexts.shown(appContext, attitude, note)
         val carriedMood = if (keepMoodWhenVisiting) profile.moodEnum else null
         _selectedFriendUid.value = friend.friendUid
         if (attitude == ReactionType.VISIT) {
@@ -489,7 +495,7 @@ class PawsyViewModel(
             type = attitude,
             displaySpecies = profile.speciesEnum,
             displayPetName = profile.petName,
-            note = note,
+            note = shownNote,
             avatarStyle = profile.avatarStyleObj,
             companionSpecies = friend.speciesEnum,
             companionAvatarStyle = friend.avatarStyleObj,
@@ -504,7 +510,7 @@ class PawsyViewModel(
         PawsyWidgetState.saveAndRefresh(
             context = appContext,
             title = "${profile.petName} → ${friend.petName}",
-            message = note,
+            message = shownNote,
             badge = attitude.label.uppercase(),
             species = profile.speciesEnum,
             avatarStyle = profile.avatarStyleObj,
@@ -525,11 +531,11 @@ class PawsyViewModel(
                 note = note,
                 senderMood = carriedMood
             ).onSuccess {
-                val moodTag = if (carriedMood != null) " • ${carriedMood.label}" else ""
-                _events.tryEmit("${profile.petName} visited ${friend.petName} (${attitude.label}$moodTag)!")
+                val how = listOfNotNull(attitude.labelRes, carriedMood?.labelRes).joinToString(" • ") { appContext.getString(it) }
+                say(R.string.send_visited, profile.petName, friend.petName, how)
                 if (replyTo != null) repository.markInteractionStatus(replyTo, InteractionStatus.REPLIED)
             }.onFailure { err ->
-                _events.tryEmit(sendError(err, "Couldn't send visit."))
+                _events.tryEmit(sendError(err, appContext.getString(R.string.send_visit_failed)))
             }
         }
     }
@@ -554,7 +560,7 @@ class PawsyViewModel(
             type = replyType,
             displaySpecies = profile.speciesEnum,
             displayPetName = profile.petName,
-            note = "Replied to $replyTargetName: ${replyType.defaultNote}",
+            note = appContext.getString(R.string.send_reply_bubble, replyTargetName, appContext.getString(replyType.noteRes)),
             avatarStyle = profile.avatarStyleObj,
             visitorMood = profile.moodEnum,
             fromFriendLabel = "To $replyTargetName",
@@ -570,12 +576,12 @@ class PawsyViewModel(
                 note = replyType.defaultNote,
                 senderMood = profile.moodEnum
             ).onSuccess {
-                _events.tryEmit("Sent ${replyType.label} back to $replyTargetName!")
+                say(R.string.send_reply_done, appContext.getString(replyType.labelRes), replyTargetName)
                 if (interaction.recipientUid == currentUserId) {
                     repository.markInteractionStatus(interaction, InteractionStatus.REPLIED)
                 }
             }.onFailure { err ->
-                _events.tryEmit(sendError(err, "Couldn't send reply."))
+                _events.tryEmit(sendError(err, appContext.getString(R.string.send_reply_failed)))
             }
         }
     }

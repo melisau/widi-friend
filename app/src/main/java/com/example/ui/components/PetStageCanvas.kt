@@ -94,9 +94,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.reminders.Reminder
 import com.example.model.AvatarStyle
 import com.example.model.Company
@@ -113,6 +115,8 @@ import com.example.model.ReactionType
 import com.example.model.WeatherEffect
 import com.example.model.WeatherLayer
 import com.example.model.WeatherOverlayRenderer
+import com.example.model.labelRes
+import com.example.model.momentRes
 import com.example.ui.StageAnimationEvent
 import com.example.ui.theme.AngryColor
 import com.example.ui.theme.GreetingColor
@@ -547,15 +551,16 @@ fun InteractivePetStage(
             ) {
                 val badgeColor = reaction?.badgeColor ?: shownSpecies.accentColor
                 val badgeText = when {
-                    isDualActive && activeEvent?.isVisitor == true -> "${activeEvent.displayPetName} ${activeEvent.type.verb}"
-                    isDualActive && activeEvent != null -> "Visiting ${activeEvent.companionName ?: "friend"}!"
-                    activeEvent?.isVisitor == true && activeEvent.type == ReactionType.VISIT -> "${activeEvent.displayPetName} knocked!"
-                    activeEvent?.isVisitor == true -> "${activeEvent.displayPetName} is visiting!"
-                    reaction != null -> "${reaction.label} 3D"
+                    isDualActive && activeEvent?.isVisitor == true -> stringResource(activeEvent.type.momentRes, activeEvent.displayPetName)
+                    isDualActive && activeEvent != null -> activeEvent.companionName
+                        ?.let { stringResource(R.string.stage_visiting, it) } ?: stringResource(R.string.stage_visiting_someone)
+                    activeEvent?.isVisitor == true && activeEvent.type == ReactionType.VISIT -> stringResource(R.string.stage_knocked, activeEvent.displayPetName)
+                    activeEvent?.isVisitor == true -> stringResource(R.string.stage_visitor, activeEvent.displayPetName)
+                    reaction != null -> "${stringResource(reaction.labelRes)} 3D"
                     isStrolling -> "Walking..."
                     abs(wrapYaw(smoothYaw)) > 125f -> "Back View"
                     abs(wrapYaw(smoothYaw)) > 35f -> if (wrapYaw(smoothYaw) > 0f) "Looking Right" else "Looking Left"
-                    else -> ownMood.label
+                    else -> stringResource(ownMood.labelRes)
                 }
 
                 Surface(
@@ -588,7 +593,7 @@ fun InteractivePetStage(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Back to my pet",
+                            contentDescription = stringResource(R.string.stage_back),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -830,7 +835,7 @@ fun InteractivePetStage(
                 }
             } else {
                 Text(
-                    text = "Together live • Tap × above to return solo",
+                    text = stringResource(R.string.stage_together),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -855,7 +860,7 @@ fun InteractivePetStage(
                         ) {
                             Icon(Icons.Rounded.PersonAdd, null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.size(6.dp))
-                            Text("Be Friends", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.stage_be_friends), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     TextButton(
@@ -868,7 +873,7 @@ fun InteractivePetStage(
                     ) {
                         Icon(Icons.Rounded.Favorite, null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("Kiss", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.reply_kiss), style = MaterialTheme.typography.labelMedium)
                     }
                     TextButton(
                         onClick = { onReplyVisitor(ReactionType.GREETING) },
@@ -880,7 +885,7 @@ fun InteractivePetStage(
                     ) {
                         Icon(Icons.Rounded.WavingHand, null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("Wave", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.reply_wave), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
