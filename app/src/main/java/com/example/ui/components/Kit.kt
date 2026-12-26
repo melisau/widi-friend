@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -317,6 +319,38 @@ private fun GridTile(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/** While a list loads for the first time. */
+@Composable
+fun ListLoading() = Box(
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 48.dp)
+        .testTag("list_loading"),
+    contentAlignment = Alignment.Center
+) { CircularProgressIndicator() }
+
+/** What went wrong, and the way to try it again. */
+@Composable
+fun LoadFailed(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) = Column(
+    modifier = modifier
+        .fillMaxWidth()
+        .padding(horizontal = 24.dp, vertical = 32.dp)
+        .testTag("load_failed"),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(16.dp)
+) {
+    AvatarThumbnail(PetSpecies.GIRL, AvatarStyle.defaultFor(PetSpecies.GIRL), contentDescription = "", size = 72.dp)
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center
+    )
+    Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp).testTag("retry_button")) {
+        Text(stringResource(R.string.retry))
     }
 }
 

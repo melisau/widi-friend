@@ -176,7 +176,7 @@ fun onGoogleSignInClicked(
             throw e
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: context.getString(R.string.auth_failed))
+            onAuthError(context.getString(R.string.auth_failed))
         }
     }
 }

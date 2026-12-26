@@ -11,9 +11,13 @@ import com.example.data.FriendCard
 import com.example.data.FriendCodeException
 import com.example.data.FriendRequestOutcome
 import com.example.data.FriendStatus
+import com.example.data.NotYetSaved
 import com.example.data.OwnHome
 import com.example.data.OwnMood
 import com.example.data.PetRepository
+import com.example.data.answerNow
+import com.example.data.answerSoon
+import com.example.data.isOnItsWay
 import com.example.model.AvatarStyle
 import com.example.model.BlockedUser
 import com.example.model.FriendCodeEntry
@@ -98,57 +102,58 @@ class PawsyViewModel(
     private var seenInteractionIds = mutableSetOf<String>()
     private var initialFeedLoaded = false
 
-    val profileState: StateFlow<UiState<UserProfile?>> = repository.observeProfile(currentUserId)
-        .map<UserProfile?, UiState<UserProfile?>> { stored ->
-            val profile = stored?.let { OwnMood.applyTo(appContext, it) }
-            if (profile != null) {
-                if (_activeAnimation.value == null) {
-                    // Normally each user sees their OWN customized character on their screen & widget!
-                    PawsyWidgetState.saveAndRefresh(
-                        context = appContext,
-                        title = profile.petName,
-                        message = profile.moodEnum.status(appContext, profile.petName),
-                        badge = profile.moodEnum.label.uppercase(),
-                        species = profile.speciesEnum,
-                        avatarStyle = profile.avatarStyleObj,
-                        reactionType = null,
-                        mood = profile.moodEnum
-                    )
+    /** Counts up to start the streams again that ended with an error. */
+    private val retries = MutableStateFlow(0)
+
+    /** The profile of a new account could not be created. */
+    private val _setupFailed = MutableStateFlow(false)
+    val setupFailed: StateFlow<Boolean> = _setupFailed.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val profileState: StateFlow<UiState<UserProfile?>> = retries.flatMapLatest {
+        repository.observeProfile(currentUserId)
+            .map<UserProfile?, UiState<UserProfile?>> { stored ->
+                val profile = stored?.let { OwnMood.applyTo(appContext, it) }
+                if (profile != null) {
+                    if (_activeAnimation.value == null) {
+                        // Normally each user sees their OWN customized character on their screen & widget!
+                        PawsyWidgetState.saveAndRefresh(
+                            context = appContext,
+                            title = profile.petName,
+                            message = profile.moodEnum.status(appContext, profile.petName),
+                            badge = profile.moodEnum.label.uppercase(),
+                            species = profile.speciesEnum,
+                            avatarStyle = profile.avatarStyleObj,
+                            reactionType = null,
+                            mood = profile.moodEnum
+                        )
+                    }
                 }
+                UiState.Success(profile)
             }
-            UiState.Success(profile)
-        }
-        .catch { error ->
-            val firestoreError = unwrapFirestoreError(error)
-            if (firestoreError == null && error is CancellationException) throw error
-            Log.w(TAG, "Profile stream error", firestoreError ?: error)
-            emit(UiState.Error((firestoreError ?: error).localizedMessage ?: appContext.getString(R.string.profile_load_failed)))
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = UiState.Loading
-        )
+            .orError(R.string.profile_load_failed) { profileState.value }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = UiState.Loading
+    )
 
     /** As they were when they were added. */
-    private val savedFriends: StateFlow<UiState<List<FriendLink>>> = repository.observeFriends(currentUserId)
-        .map<List<FriendLink>, UiState<List<FriendLink>>> { friends ->
-            if (_selectedFriendUid.value != null && friends.none { it.friendUid == _selectedFriendUid.value }) {
-                _selectedFriendUid.value = null
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val savedFriends: StateFlow<UiState<List<FriendLink>>> = retries.flatMapLatest {
+        repository.observeFriends(currentUserId)
+            .map<List<FriendLink>, UiState<List<FriendLink>>> { friends ->
+                if (_selectedFriendUid.value != null && friends.none { it.friendUid == _selectedFriendUid.value }) {
+                    _selectedFriendUid.value = null
+                }
+                UiState.Success(friends)
             }
-            UiState.Success(friends)
-        }
-        .catch { error ->
-            val firestoreError = unwrapFirestoreError(error)
-            if (firestoreError == null && error is CancellationException) throw error
-            Log.w(TAG, "Friends stream error", firestoreError ?: error)
-            emit(UiState.Error((firestoreError ?: error).localizedMessage ?: appContext.getString(R.string.friends_load_failed)))
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = UiState.Loading
-        )
+            .orError(R.string.friends_load_failed) { savedFriends.value }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = UiState.Loading
+    )
 
     private val _justRequested = MutableStateFlow<Set<String>>(emptySet())
 
@@ -232,22 +237,19 @@ class PawsyViewModel(
             initialValue = emptyList()
         )
 
-    val interactionsState: StateFlow<UiState<List<PetInteraction>>> = repository.observeInteractions(currentUserId)
-        .map<List<PetInteraction>, UiState<List<PetInteraction>>> { items ->
-            processIncomingAnimations(items)
-            UiState.Success(items)
-        }
-        .catch { error ->
-            val firestoreError = unwrapFirestoreError(error)
-            if (firestoreError == null && error is CancellationException) throw error
-            Log.w(TAG, "Interactions stream error", firestoreError ?: error)
-            emit(UiState.Error((firestoreError ?: error).localizedMessage ?: appContext.getString(R.string.feed_load_failed)))
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = UiState.Loading
-        )
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val interactionsState: StateFlow<UiState<List<PetInteraction>>> = retries.flatMapLatest {
+        repository.observeInteractions(currentUserId)
+            .map<List<PetInteraction>, UiState<List<PetInteraction>>> { items ->
+                processIncomingAnimations(items)
+                UiState.Success(items)
+            }
+            .orError(R.string.feed_load_failed) { interactionsState.value }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = UiState.Loading
+    )
 
     private val _selectedFriendUid = MutableStateFlow<String?>(null)
     val selectedFriendUid: StateFlow<String?> = _selectedFriendUid.asStateFlow()
@@ -265,13 +267,30 @@ class PawsyViewModel(
     val events: SharedFlow<String> = _events.asSharedFlow()
 
     init {
+        setUpProfile()
+    }
+
+    private fun setUpProfile() {
         viewModelScope.launch {
-            repository.ensureUserProfile(displayNameHint)
-                .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: appContext.getString(R.string.setup_failed))
-                }
+            _setupFailed.value = false
+            repository.ensureUserProfile(displayNameHint).onFailure { _setupFailed.value = true }
         }
     }
+
+    /** After something could not be loaded. */
+    fun retry() {
+        retries.value++
+        setUpProfile()
+    }
+
+    /** Ends with an error that people can read; [retry] starts again, first with a sign that it loads. */
+    private fun <T> Flow<UiState<T>>.orError(@StringRes fallback: Int, current: () -> UiState<T>): Flow<UiState<T>> =
+        catch { error ->
+            val firestoreError = unwrapFirestoreError(error)
+            if (firestoreError == null && error is CancellationException) throw error
+            Log.w(TAG, "Stream error", firestoreError ?: error)
+            emit(UiState.Error(errorText(error, fallback)))
+        }.onStart { if (current() is UiState.Error) emit(UiState.Loading) }
 
     private fun processIncomingAnimations(items: List<PetInteraction>) {
         if (!initialFeedLoaded) {
@@ -399,13 +418,11 @@ class PawsyViewModel(
             chosenNow = true
         )
         viewModelScope.launch {
-            repository.updateMood(currentUserId, mood)
+            answerSoon { repository.updateMood(currentUserId, mood) }
                 .onSuccess {
                     say(R.string.mood_set, appContext.getString(mood.labelRes))
                 }
-                .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: appContext.getString(R.string.mood_failed))
-                }
+                .onFailure { say(it, R.string.mood_failed) }
         }
     }
 
@@ -451,26 +468,29 @@ class PawsyViewModel(
         )
 
         viewModelScope.launch {
-            repository.recordLocalReaction(
-                userId = currentUserId,
-                reactionType = type,
-                visitorName = null,
-                visitorSpecies = null,
-                note = note
-            )
+            // On its own: without a connection it takes as long as it takes, and the friend must not wait for it
+            launch {
+                repository.recordLocalReaction(
+                    userId = currentUserId,
+                    reactionType = type,
+                    visitorName = null,
+                    visitorSpecies = null,
+                    note = note
+                )
+            }
             if (targetFriend != null) {
-                repository.sendReaction(
-                    myProfile = profile,
-                    recipientUid = targetFriend.friendUid,
-                    recipientPetName = targetFriend.petName,
-                    type = type,
-                    note = note,
-                    senderMood = profile.moodEnum
-                ).onSuccess {
+                answerSoon {
+                    repository.sendReaction(
+                        myProfile = profile,
+                        recipientUid = targetFriend.friendUid,
+                        recipientPetName = targetFriend.petName,
+                        type = type,
+                        note = note,
+                        senderMood = profile.moodEnum
+                    )
+                }.onSuccess {
                     say(R.string.send_done, appContext.getString(type.labelRes), targetFriend.petName)
-                }.onFailure { err ->
-                    _events.tryEmit(sendError(err, appContext.getString(R.string.send_failed)))
-                }
+                }.onFailure { sayNotSent(it, R.string.send_failed) }
             }
         }
     }
@@ -525,20 +545,20 @@ class PawsyViewModel(
             visitorMood = carriedMood
         )
         viewModelScope.launch {
-            repository.sendReaction(
-                myProfile = profile,
-                recipientUid = friend.friendUid,
-                recipientPetName = friend.petName,
-                type = attitude,
-                note = note,
-                senderMood = carriedMood
-            ).onSuccess {
+            answerSoon {
+                repository.sendReaction(
+                    myProfile = profile,
+                    recipientUid = friend.friendUid,
+                    recipientPetName = friend.petName,
+                    type = attitude,
+                    note = note,
+                    senderMood = carriedMood
+                )
+            }.onSuccess {
                 val how = listOfNotNull(attitude.labelRes, carriedMood?.labelRes).joinToString(" • ") { appContext.getString(it) }
                 say(R.string.send_visited, profile.petName, friend.petName, how)
-                if (replyTo != null) repository.markInteractionStatus(replyTo, InteractionStatus.REPLIED)
-            }.onFailure { err ->
-                _events.tryEmit(sendError(err, appContext.getString(R.string.send_visit_failed)))
-            }
+            }.onFailure { sayNotSent(it, R.string.send_visit_failed) }
+                .let { if (replyTo != null && it.isOnItsWay) repository.markInteractionStatus(replyTo, InteractionStatus.REPLIED) }
         }
     }
 
@@ -570,37 +590,35 @@ class PawsyViewModel(
         )
 
         viewModelScope.launch {
-            repository.sendReaction(
-                myProfile = profile,
-                recipientUid = replyTargetUid,
-                recipientPetName = replyTargetName,
-                type = replyType,
-                note = replyType.defaultNote,
-                senderMood = profile.moodEnum
-            ).onSuccess {
+            answerSoon {
+                repository.sendReaction(
+                    myProfile = profile,
+                    recipientUid = replyTargetUid,
+                    recipientPetName = replyTargetName,
+                    type = replyType,
+                    note = replyType.defaultNote,
+                    senderMood = profile.moodEnum
+                )
+            }.onSuccess {
                 say(R.string.send_reply_done, appContext.getString(replyType.labelRes), replyTargetName)
-                if (interaction.recipientUid == currentUserId) {
-                    repository.markInteractionStatus(interaction, InteractionStatus.REPLIED)
-                }
-            }.onFailure { err ->
-                _events.tryEmit(sendError(err, appContext.getString(R.string.send_reply_failed)))
-            }
+            }.onFailure { sayNotSent(it, R.string.send_reply_failed) }
+                .let { if (it.isOnItsWay) repository.markInteractionStatus(interaction, InteractionStatus.REPLIED) }
         }
     }
 
     fun lookupFriend(code: String) {
         viewModelScope.launch {
-            _isBusy.value = true
-            _lookupPreview.value = null
-            repository.lookupFriendByCode(code)
-                .onSuccess { entry ->
-                    _lookupPreview.value = entry
-                }
-                .onFailure { err ->
-                    if (err is FriendCodeException) say(err.messageRes, *err.args)
-                    else _events.tryEmit(err.localizedMessage ?: appContext.getString(R.string.code_failed))
-                }
-            _isBusy.value = false
+            busy {
+                _lookupPreview.value = null
+                answerNow { repository.lookupFriendByCode(code) }
+                    .onSuccess { entry ->
+                        _lookupPreview.value = entry
+                    }
+                    .onFailure { err ->
+                        if (err is FriendCodeException) say(err.messageRes, *err.args)
+                        else say(err, R.string.code_search_failed)
+                    }
+            }
         }
     }
 
@@ -618,58 +636,58 @@ class PawsyViewModel(
     private fun askToBeFriends(target: FriendCard) {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
-            _isBusy.value = true
-            repository.requestFriend(profile, target)
-                .onSuccess { outcome ->
-                    _lookupPreview.value = null
-                    when (outcome) {
-                        FriendRequestOutcome.SENT -> {
-                            _justRequested.value += target.uid
-                            say(R.string.friend_request_sent, target.petName)
+            busy {
+                answerNow { repository.requestFriend(profile, target) }
+                    .onSuccess { outcome ->
+                        _lookupPreview.value = null
+                        when (outcome) {
+                            FriendRequestOutcome.SENT -> {
+                                _justRequested.value += target.uid
+                                say(R.string.friend_request_sent, target.petName)
+                            }
+                            FriendRequestOutcome.CONNECTED -> {
+                                _selectedFriendUid.value = target.uid
+                                say(R.string.friend_connected, target.petName)
+                            }
+                            FriendRequestOutcome.ALREADY_FRIENDS -> say(R.string.friend_already, target.petName)
+                            FriendRequestOutcome.BLOCKED_BY_ME -> say(R.string.friend_blocked_by_me, target.petName)
                         }
-                        FriendRequestOutcome.CONNECTED -> {
-                            _selectedFriendUid.value = target.uid
-                            say(R.string.friend_connected, target.petName)
-                        }
-                        FriendRequestOutcome.ALREADY_FRIENDS -> say(R.string.friend_already, target.petName)
-                        FriendRequestOutcome.BLOCKED_BY_ME -> say(R.string.friend_blocked_by_me, target.petName)
                     }
-                }
-                .onFailure { say(R.string.friend_request_failed) }
-            _isBusy.value = false
+                    .onFailure { say(it, R.string.friend_request_failed) }
+            }
         }
     }
 
     fun acceptFriendRequest(request: FriendRequest) {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
-            _isBusy.value = true
-            repository.acceptFriendRequest(profile, request)
-                .onSuccess {
-                    _selectedFriendUid.value = request.fromUid
-                    say(R.string.friend_connected, request.petName)
-                }
-                .onFailure { say(R.string.friend_action_failed) }
-            _isBusy.value = false
+            busy {
+                answerNow { repository.acceptFriendRequest(profile, request) }
+                    .onSuccess {
+                        _selectedFriendUid.value = request.fromUid
+                        say(R.string.friend_connected, request.petName)
+                    }
+                    .onFailure { say(it, R.string.friend_action_failed) }
+            }
         }
     }
 
     fun declineFriendRequest(request: FriendRequest) {
         viewModelScope.launch {
-            repository.declineFriendRequest(currentUserId, request.fromUid)
+            answerSoon { repository.declineFriendRequest(currentUserId, request.fromUid) }
                 .onSuccess { say(R.string.friend_request_declined, request.petName) }
-                .onFailure { say(R.string.friend_action_failed) }
+                .onFailure { say(it, R.string.friend_action_failed) }
         }
     }
 
     fun removeFriend(friendUid: String, friendPetName: String) {
         viewModelScope.launch {
-            repository.removeFriend(currentUserId, friendUid)
+            answerSoon { repository.removeFriend(currentUserId, friendUid) }
                 .onSuccess {
                     forgetFriend(friendUid)
                     say(R.string.friend_removed, friendPetName)
                 }
-                .onFailure { say(R.string.friend_action_failed) }
+                .onFailure { say(it, R.string.friend_action_failed) }
         }
     }
 
@@ -679,20 +697,20 @@ class PawsyViewModel(
 
     private fun block(person: FriendCard) {
         viewModelScope.launch {
-            repository.blockUser(currentUserId, person)
+            answerSoon { repository.blockUser(currentUserId, person) }
                 .onSuccess {
                     forgetFriend(person.uid)
                     say(R.string.friend_blocked, person.petName)
                 }
-                .onFailure { say(R.string.friend_action_failed) }
+                .onFailure { say(it, R.string.friend_action_failed) }
         }
     }
 
     fun unblock(person: BlockedUser) {
         viewModelScope.launch {
-            repository.unblockUser(currentUserId, person.blockedUid)
+            answerSoon { repository.unblockUser(currentUserId, person.blockedUid) }
                 .onSuccess { say(R.string.friend_unblocked, person.petName) }
-                .onFailure { say(R.string.friend_action_failed) }
+                .onFailure { say(it, R.string.friend_action_failed) }
         }
     }
 
@@ -705,13 +723,33 @@ class PawsyViewModel(
         _events.tryEmit(appContext.getString(message, *args))
     }
 
-    /** The server refuses visits between people who are not friends on both sides. */
-    private fun sendError(error: Throwable, fallback: String): String =
-        if (unwrapFirestoreError(error)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-            appContext.getString(R.string.visit_needs_friendship)
-        } else {
-            error.localizedMessage ?: fallback
+    private fun say(error: Throwable, @StringRes fallback: Int) {
+        _events.tryEmit(errorText(error, fallback))
+    }
+
+    /** What the server says itself is English and technical. */
+    private fun errorText(error: Throwable, @StringRes fallback: Int): String = appContext.getString(
+        when {
+            error is NotYetSaved -> R.string.offline_later
+            unwrapFirestoreError(error)?.code == FirebaseFirestoreException.Code.UNAVAILABLE -> R.string.offline_retry
+            else -> fallback
         }
+    )
+
+    /** The server refuses visits between people who are not friends on both sides. */
+    private fun sayNotSent(error: Throwable, @StringRes fallback: Int) {
+        val isRefused = unwrapFirestoreError(error)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+        say(error, if (isRefused) R.string.visit_needs_friendship else fallback)
+    }
+
+    private suspend fun busy(block: suspend () -> Unit) {
+        _isBusy.value = true
+        try {
+            block()
+        } finally {
+            _isBusy.value = false
+        }
+    }
 
     fun updateMyPet(
         newDisplayName: String,
@@ -721,25 +759,23 @@ class PawsyViewModel(
     ) {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
-            _isBusy.value = true
-            repository.updatePetProfile(profile, newDisplayName, newPetName, newSpecies, newAvatarStyle)
-                .onSuccess {
-                    PawsyWidgetState.saveAndRefresh(
-                        context = appContext,
-                        title = newPetName.trim().ifBlank { newSpecies.defaultName },
-                        message = appContext.getString(R.string.profile_ready),
-                        badge = profile.moodEnum.label.uppercase(),
-                        species = newSpecies,
-                        avatarStyle = newAvatarStyle,
-                        reactionType = null,
-                        mood = profile.moodEnum
-                    )
-                    say(R.string.profile_saved)
-                }
-                .onFailure { err ->
-                    _events.tryEmit(err.localizedMessage ?: appContext.getString(R.string.profile_save_failed))
-                }
-            _isBusy.value = false
+            busy {
+                answerSoon { repository.updatePetProfile(profile, newDisplayName, newPetName, newSpecies, newAvatarStyle) }
+                    .onSuccess {
+                        PawsyWidgetState.saveAndRefresh(
+                            context = appContext,
+                            title = newPetName.trim().ifBlank { newSpecies.defaultName },
+                            message = appContext.getString(R.string.profile_ready),
+                            badge = profile.moodEnum.label.uppercase(),
+                            species = newSpecies,
+                            avatarStyle = newAvatarStyle,
+                            reactionType = null,
+                            mood = profile.moodEnum
+                        )
+                        say(R.string.profile_saved)
+                    }
+                    .onFailure { say(it, R.string.profile_save_failed) }
+            }
         }
     }
 

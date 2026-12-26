@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,8 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +53,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +62,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
@@ -76,7 +83,10 @@ import com.example.ui.PawsyViewModel
 import com.example.ui.UiState
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOut
+import com.example.ui.components.LoadFailed
+import com.example.ui.components.OfflineBanner
 import com.example.ui.components.VisitPickerSheet
+import com.example.ui.components.rememberIsOnline
 import com.example.ui.components.rememberNow
 import com.example.ui.components.rememberWidgetState
 import com.example.ui.screens.FriendHomeScreen
@@ -204,12 +214,16 @@ private fun PawsyAppContent(
     val selectedFriendUid by viewModel.selectedFriendUid.collectAsStateWithLifecycle()
     val activeAnimation by viewModel.activeAnimation.collectAsStateWithLifecycle()
     val lookupPreview by viewModel.lookupPreview.collectAsStateWithLifecycle()
+    val setupFailed by viewModel.setupFailed.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
-    var currentTab by remember { mutableStateOf(PawsyTab.PET) }
-    var openHomeUid by remember { mutableStateOf<String?>(null) }
-    var showVisitSheet by remember { mutableStateOf(false) }
-    var visitInitialFriendUid by remember { mutableStateOf<String?>(null) }
+    var currentTab by rememberSaveable { mutableStateOf(PawsyTab.PET) }
+    var openHomeUid by rememberSaveable { mutableStateOf<String?>(null) }
+    var showVisitSheet by rememberSaveable { mutableStateOf(false) }
+    var visitInitialFriendUid by rememberSaveable { mutableStateOf<String?>(null) }
+    // What was typed or opened on a tab is still there when coming back to it
+    val tabStates = rememberSaveableStateHolder()
+    val isOnline by rememberIsOnline()
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Request POST_NOTIFICATIONS permission once on Android 13+ so "I'm here!" arrival alerts work
@@ -292,10 +306,7 @@ private fun PawsyAppContent(
                                 selected = selected,
                                 onClick = { openTab(tab) },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes)
-                                    )
+                                    TabIcon(tab, selected, if (tab == PawsyTab.FRIENDS) friendRequests.size else 0)
                                 },
                                 label = {
                                     Text(
@@ -331,10 +342,7 @@ private fun PawsyAppContent(
                                 selected = selected,
                                 onClick = { openTab(tab) },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = stringResource(tab.labelRes)
-                                    )
+                                    TabIcon(tab, selected, if (tab == PawsyTab.FRIENDS) friendRequests.size else 0)
                                 },
                                 label = { Text(stringResource(tab.labelRes)) },
                                 colors = NavigationRailItemDefaults.colors(
@@ -348,33 +356,17 @@ private fun PawsyAppContent(
                     }
                 }
 
-                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    OfflineBanner(isOnline)
                     when {
-                        profileState is UiState.Loading || profile == null -> {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        profileState is UiState.Error -> {
-                            val errMsg = (profileState as UiState.Error).message
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = errMsg,
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                            }
+                        profile == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            val error = profileState as? UiState.Error
+                            if (error != null || setupFailed) {
+                                LoadFailed(error?.message ?: stringResource(R.string.setup_failed), viewModel::retry)
+                            } else CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                         }
                         else -> {
-                            when (currentTab) {
+                            tabStates.SaveableStateProvider(currentTab.name) { when (currentTab) {
                                 PawsyTab.PET -> HomePetScreen(
                                     profile = profile,
                                     friends = visitableFriends,
@@ -401,7 +393,8 @@ private fun PawsyAppContent(
                                         visitInitialFriendUid = selectedFriendUid ?: visitableFriends.firstOrNull()?.friendUid
                                         showVisitSheet = true
                                     },
-                                    onGoToFriends = { currentTab = PawsyTab.FRIENDS }
+                                    onGoToFriends = { currentTab = PawsyTab.FRIENDS },
+                                    friendsLoaded = friendsState is UiState.Success
                                 )
                                 PawsyTab.FRIENDS -> if (openHome != null) FriendHomeScreen(
                                     friend = openHome,
@@ -448,7 +441,9 @@ private fun PawsyAppContent(
                                     onDeclineRequest = viewModel::declineFriendRequest,
                                     onBlockFriend = viewModel::blockFriend,
                                     onBlockRequester = viewModel::blockRequester,
-                                    onUnblock = viewModel::unblock
+                                    onUnblock = viewModel::unblock,
+                                    loadState = friendsState,
+                                    onRetry = viewModel::retry
                                 )
                                 PawsyTab.FEED -> LiveFeedScreen(
                                     currentUserId = currentUserId,
@@ -456,7 +451,9 @@ private fun PawsyAppContent(
                                     onReply = { ix, reaction ->
                                         viewModel.replyToInteraction(ix, reaction)
                                         currentTab = PawsyTab.PET
-                                    }
+                                    },
+                                    loadState = interactionsState,
+                                    onRetry = viewModel::retry
                                 )
                                 PawsyTab.WIDGET -> ProfileWidgetScreen(
                                     profile = profile,
@@ -467,7 +464,7 @@ private fun PawsyAppContent(
                                         signOut(credentialManager, scope)
                                     }
                                 )
-                            }
+                            } }
                         }
                     }
                 }
@@ -488,6 +485,26 @@ private fun PawsyAppContent(
                 }
             )
         }
+    }
+}
+
+/** With the number of things that wait for an answer there. */
+@Composable
+private fun TabIcon(tab: PawsyTab, selected: Boolean, waiting: Int) {
+    val waitingText = if (waiting > 0) stringResource(R.string.friend_requests_title, waiting) else null
+    BadgedBox(
+        badge = {
+            if (waitingText != null) Badge(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = waitingText }.testTag("${tab.testTag}_badge")
+            ) { Text("$waiting") }
+        }
+    ) {
+        Icon(
+            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+            contentDescription = stringResource(tab.labelRes)
+        )
     }
 }
 
