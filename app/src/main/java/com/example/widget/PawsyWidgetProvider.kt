@@ -31,12 +31,10 @@ import com.example.model.DualSceneRenderer
 import com.example.model.HeldProp
 import com.example.model.HomeScene
 import com.example.model.IdleActivity
-import com.example.model.PetInteraction
-import com.example.visits.VisitChecks
-import com.example.visits.VisitReplies
 import com.example.model.IdleLife
 import com.example.model.MoodEffects
 import com.example.model.Pet3DRenderer
+import com.example.model.PetInteraction
 import com.example.model.PetMood
 import com.example.model.PetPoseState
 import com.example.model.PetSpecies
@@ -50,6 +48,8 @@ import com.example.model.status
 import com.example.reminders.Reminder
 import com.example.reminders.ReminderReceiver
 import com.example.reminders.Reminders
+import com.example.visits.VisitChecks
+import com.example.visits.VisitReplies
 import com.example.weather.LocalWeather
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -328,6 +328,12 @@ object PawsyWidgetState {
             .putString(KEY_MESSAGE, context.getString(R.string.widget_well_done, now.ownName(context)))
             .putLong(KEY_TAPPED_AT, System.currentTimeMillis())
             .apply()
+    }
+
+    /** The widget as it was before anybody signed in. */
+    fun reset(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+        refreshAll(context)
     }
 
     fun refreshAll(context: Context, onDone: () -> Unit = {}) {

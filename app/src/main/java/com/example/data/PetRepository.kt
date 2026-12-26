@@ -25,16 +25,16 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
-import kotlin.random.Random
 
 class PetRepository(
     private val db: FirebaseFirestore,
@@ -189,7 +189,9 @@ class PetRepository(
     }
 
     suspend fun ensureUserProfile(
-        displayNameHint: String?
+        displayNameHint: String?,
+        /** Before a new profile is written. */
+        onNew: (userId: String) -> Unit = {}
     ): Result<UserProfile> {
         var currentPath = "users"
         return try {
@@ -203,6 +205,9 @@ class PetRepository(
                     DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                 )
                 if (profile != null) return Result.success(profile)
+            } else if (existing.metadata.isFromCache) {
+                // Only the server knows whether there is none; a new one would replace it
+                throw FirebaseFirestoreException("Profile unknown while offline", FirebaseFirestoreException.Code.UNAVAILABLE)
             }
 
             val cleanDisplay = sanitizeLabel(displayNameHint ?: "Friend", 40, "Friend")
@@ -231,6 +236,7 @@ class PetRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
 
+            onNew(uid)
             val batch = db.batch()
             batch.set(userRef, profilePayload)
             batch.set(db.collection("friendCodes").document(friendCode), codePayload)
@@ -672,6 +678,47 @@ class PetRepository(
             handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
+    }
+
+    /**
+     * Deletes everything about [profile] on the server, also what lies with other people: friendships,
+     * requests to [asked] and all visits. The profile goes last, so that a try that was cut short can
+     * be repeated.
+     */
+    suspend fun deleteAllData(profile: UserProfile, asked: Set<String>): Result<Unit> {
+        val path = "users/${profile.userId}"
+        return try {
+            val uid = requireUserId()
+            check(uid == profile.userId) { "Account changed; please retry." }
+            val userRef = db.collection("users").document(uid)
+            suspend fun own(collection: String) =
+                userRef.collection(collection).get(Source.SERVER).await().documents.map { it.reference }
+
+            val friends = own("friends")
+            delete(
+                listOf(homeRef(uid)) + friends + own("friendRequests") + own("blocks") +
+                    friends.map { friendRef(it.id, uid) } +
+                    (friends.map { it.id } + asked).distinct().map { requestRef(it, uid) }
+            )
+            // Nobody can send one any more
+            delete(
+                db.collection("interactions").whereArrayContains("participantUids", uid)
+                    .get(Source.SERVER).await().documents.map { it.reference }
+            )
+            val code = db.collection("friendCodes").document(profile.friendCode).get(Source.SERVER).await()
+            delete(listOfNotNull(code.reference.takeIf { code.getString("ownerUid") == uid }, userRef))
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    /** One batch takes 500 at most. */
+    private suspend fun delete(documents: List<DocumentReference>) = documents.chunked(400).forEach { some ->
+        db.batch().also { batch -> some.forEach(batch::delete) }.commit().await()
     }
 
     private suspend fun generateUniqueFriendCode(): String {

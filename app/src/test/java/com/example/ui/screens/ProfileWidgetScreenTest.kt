@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
@@ -29,6 +30,7 @@ class ProfileWidgetScreenTest {
 
     private val restoration by lazy { StateRestorationTester(compose) }
     private var signedOut = 0
+    private var deleted = 0
 
     @Before
     fun show() {
@@ -38,7 +40,9 @@ class ProfileWidgetScreenTest {
                 profile = UserProfile(userId = "me", displayName = "Ada", petName = "Luna", petSpecies = "GIRL"),
                 isBusy = false,
                 onSaveProfile = { _, _, _, _ -> },
-                onSignOut = { signedOut++ }
+                onSignOut = { signedOut++ },
+                onOpenPrivacy = {},
+                onDeleteAccount = { deleted++ }
             )
         }
     }
@@ -65,5 +69,20 @@ class ProfileWidgetScreenTest {
         assertEquals(0, signedOut)
         compose.onNodeWithTag("confirm_sign_out_button").performClick()
         assertEquals(1, signedOut)
+    }
+
+    @Test
+    fun `deleting the account asks first and can be called off`() {
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("delete_account_button"))
+        compose.onNodeWithTag("delete_account_button").performClick()
+        tick()
+        compose.onNodeWithText("Cancel").performClick()
+        tick()
+        compose.onNodeWithTag("confirm_delete_button").assertDoesNotExist()
+        assertEquals(0, deleted)
+        compose.onNodeWithTag("delete_account_button").performClick()
+        tick()
+        compose.onNodeWithTag("confirm_delete_button").performClick()
+        assertEquals(1, deleted)
     }
 }

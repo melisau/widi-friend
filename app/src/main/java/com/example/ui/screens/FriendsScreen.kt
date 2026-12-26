@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +67,7 @@ import com.example.model.BlockedUser
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
 import com.example.model.FriendRequest
+import com.example.model.FriendStreak
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.UserProfile
@@ -78,6 +80,7 @@ import com.example.ui.components.LoadFailed
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.ScreenPadding
 import com.example.ui.components.SectionTitle
+import com.example.ui.components.StreakLine
 import com.example.ui.components.fieldColors
 import com.example.ui.theme.KissColor
 
@@ -105,7 +108,8 @@ fun FriendsScreen(
     onUnblock: (BlockedUser) -> Unit,
     /** Whether [friends] are there yet. */
     loadState: UiState<*> = UiState.Success(Unit),
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    streaks: Map<String, FriendStreak> = emptyMap()
 ) {
     val context = LocalContext.current
     var codeInput by rememberSaveable { mutableStateOf("") }
@@ -148,17 +152,7 @@ fun FriendsScreen(
                             Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.home_copy_code))
                         }
                         IconButton(
-                            onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_code_subject))
-                                    putExtra(
-                                        Intent.EXTRA_TEXT,
-                                        context.getString(R.string.friends_share_text, profile.petName, profile.friendCode)
-                                    )
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.friends_share_title)))
-                            },
+                            onClick = { shareFriendCode(context, profile) },
                             modifier = Modifier
                                 .size(48.dp)
                                 .testTag("share_my_code_button")
@@ -284,6 +278,7 @@ fun FriendsScreen(
                     FriendCard(
                         friend = friend,
                         status = friendStatuses[friend.friendUid] ?: FriendStatus.UNKNOWN,
+                        streak = streaks[friend.friendUid],
                         isBusy = isBusy,
                         onOpenHome = { onOpenHome(friend) },
                         onVisit = { onOpenVisitForFriend(friend) },
@@ -466,6 +461,7 @@ private fun BlockedCard(person: BlockedUser, onUnblock: () -> Unit) {
 private fun FriendCard(
     friend: FriendLink,
     status: FriendStatus,
+    streak: FriendStreak?,
     isBusy: Boolean,
     onOpenHome: () -> Unit,
     onVisit: () -> Unit,
@@ -512,6 +508,7 @@ private fun FriendCard(
             }
             FriendMenu(friend, onRemove, onBlock)
         }
+        if (streak != null && !status.needsApproval) StreakLine(streak, Modifier.testTag("friend_streak_${friend.friendUid}"))
         // Saved by an older version on this side only: stays here until the friend approves
         if (status.needsApproval) {
             Text(
@@ -573,4 +570,13 @@ private fun FriendMenu(friend: FriendLink, onRemove: () -> Unit, onBlock: () -> 
             )
         }
     }
+}
+
+fun shareFriendCode(context: Context, profile: UserProfile) {
+    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_code_subject))
+        putExtra(Intent.EXTRA_TEXT, context.getString(R.string.friends_share_text, profile.petName, profile.friendCode))
+    }
+    context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.friends_share_title)))
 }

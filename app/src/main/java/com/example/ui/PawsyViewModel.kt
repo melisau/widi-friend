@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.content.Context
 import android.util.Log
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,10 +12,13 @@ import com.example.data.FriendCard
 import com.example.data.FriendCodeException
 import com.example.data.FriendRequestOutcome
 import com.example.data.FriendStatus
+import com.example.data.Intro
+import com.example.data.LocalData
 import com.example.data.NotYetSaved
 import com.example.data.OwnHome
 import com.example.data.OwnMood
 import com.example.data.PetRepository
+import com.example.data.SentRequests
 import com.example.data.answerNow
 import com.example.data.answerSoon
 import com.example.data.isOnItsWay
@@ -35,6 +39,7 @@ import com.example.model.labelRes
 import com.example.model.noteRes
 import com.example.model.status
 import com.example.notifications.VisitNotificationHelper
+import com.example.visits.VisitChecks
 import com.example.visits.VisitInbox
 import com.example.widget.PawsyWidgetState
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -108,6 +113,12 @@ class PawsyViewModel(
     /** The profile of a new account could not be created. */
     private val _setupFailed = MutableStateFlow(false)
     val setupFailed: StateFlow<Boolean> = _setupFailed.asStateFlow()
+
+    private val _introPending = MutableStateFlow(Intro.isPending(appContext, currentUserId))
+    val introPending: StateFlow<Boolean> = _introPending.asStateFlow()
+
+    private val _isDeleting = MutableStateFlow(false)
+    val isDeleting: StateFlow<Boolean> = _isDeleting.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val profileState: StateFlow<UiState<UserProfile?>> = retries.flatMapLatest {
@@ -273,9 +284,17 @@ class PawsyViewModel(
     private fun setUpProfile() {
         viewModelScope.launch {
             _setupFailed.value = false
-            repository.ensureUserProfile(displayNameHint).onFailure { _setupFailed.value = true }
+            repository.ensureUserProfile(displayNameHint, onNew = { showIntro(true) })
+                .onFailure { _setupFailed.value = true }
         }
     }
+
+    private fun showIntro(isPending: Boolean) {
+        Intro.setPending(appContext, currentUserId, isPending)
+        _introPending.value = isPending
+    }
+
+    fun finishIntro() = showIntro(false)
 
     /** After something could not be loaded. */
     fun retry() {
@@ -643,6 +662,7 @@ class PawsyViewModel(
                         when (outcome) {
                             FriendRequestOutcome.SENT -> {
                                 _justRequested.value += target.uid
+                                SentRequests.remember(appContext, currentUserId, target.uid)
                                 say(R.string.friend_request_sent, target.petName)
                             }
                             FriendRequestOutcome.CONNECTED -> {
@@ -779,6 +799,38 @@ class PawsyViewModel(
         }
     }
 
+    /**
+     * Deletes the account with everything that belongs to it, here and on the server. The owner has just
+     * signed in again, see [com.example.ui.auth.confirmIdentity]. [deleteSignIn] is the last step, and
+     * false if it did not work.
+     */
+    fun deleteAccount(deleteSignIn: suspend () -> Boolean) {
+        val profile = (profileState.value as? UiState.Success)?.data ?: return
+        if (_isDeleting.value) return
+        _isDeleting.value = true
+        viewModelScope.launch {
+            VisitChecks.stop(appContext)
+            OwnHome.forget(appContext) // or a check in the background would share the home again
+            val asked = SentRequests.of(appContext, currentUserId)
+            answerNow(DELETE_TIMEOUT_MS) { repository.deleteAllData(profile, asked) }
+                .onSuccess {
+                    LocalData.forget(appContext)
+                    val isComplete = deleteSignIn()
+                    // The screen with the messages of the app is gone by now
+                    Toast.makeText(
+                        appContext, if (isComplete) R.string.delete_done else R.string.delete_half, Toast.LENGTH_LONG
+                    ).show()
+                    // If the same account comes back, it needs a new profile first
+                    _setupFailed.value = true
+                }
+                .onFailure {
+                    VisitChecks.start(appContext)
+                    say(it, R.string.delete_failed)
+                }
+            _isDeleting.value = false
+        }
+    }
+
     fun onPetTapped() {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
         val currentEvent = _activeAnimation.value
@@ -808,5 +860,6 @@ class PawsyViewModel(
     private companion object {
         const val TAG = "PawsyVM"
         const val STOP_TIMEOUT_MILLIS = 5000L
+        const val DELETE_TIMEOUT_MS = 60_000L
     }
 }

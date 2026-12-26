@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -77,11 +78,17 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.PetRepository
 import com.example.model.DayRhythm
+import com.example.model.FriendStreak
 import com.example.model.UserProfile
+import com.example.model.dayNumber
+import com.example.model.sentOnDay
 import com.example.reminders.Reminders
 import com.example.ui.PawsyViewModel
 import com.example.ui.UiState
 import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.Identity
+import com.example.ui.auth.confirmIdentity
+import com.example.ui.auth.deleteSignIn
 import com.example.ui.auth.signOut
 import com.example.ui.components.LoadFailed
 import com.example.ui.components.OfflineBanner
@@ -92,7 +99,9 @@ import com.example.ui.components.rememberWidgetState
 import com.example.ui.screens.FriendHomeScreen
 import com.example.ui.screens.FriendsScreen
 import com.example.ui.screens.HomePetScreen
+import com.example.ui.screens.IntroScreen
 import com.example.ui.screens.LiveFeedScreen
+import com.example.ui.screens.PrivacyScreen
 import com.example.ui.screens.ProfileWidgetScreen
 import com.example.ui.theme.PawsyTheme
 import com.example.visits.VisitChecks
@@ -102,6 +111,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 
 private enum class PawsyTab(
     val labelRes: Int,
@@ -215,10 +225,13 @@ private fun PawsyAppContent(
     val activeAnimation by viewModel.activeAnimation.collectAsStateWithLifecycle()
     val lookupPreview by viewModel.lookupPreview.collectAsStateWithLifecycle()
     val setupFailed by viewModel.setupFailed.collectAsStateWithLifecycle()
+    val introPending by viewModel.introPending.collectAsStateWithLifecycle()
+    val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(PawsyTab.PET) }
     var openHomeUid by rememberSaveable { mutableStateOf<String?>(null) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showVisitSheet by rememberSaveable { mutableStateOf(false) }
     var visitInitialFriendUid by rememberSaveable { mutableStateOf<String?>(null) }
     // What was typed or opened on a tab is still there when coming back to it
@@ -276,26 +289,33 @@ private fun PawsyAppContent(
     // Visits only reach friends who approved the friendship
     val visitableFriends = friends.filter { friendStatuses[it.friendUid]?.needsApproval != true }
     val interactions = (interactionsState as? UiState.Success)?.data.orEmpty()
+    val now by rememberNow()
+    val today = dayNumber(now)
+    val streaks = remember(interactions, today) {
+        FriendStreak.of(interactions, currentUserId, today) { it.sentOnDay(now) }
+    }
     // Closes by itself when the friendship ends
     val openHome = visitableFriends.firstOrNull { it.friendUid == openHomeUid }?.takeIf { currentTab == PawsyTab.FRIENDS }
 
     fun openTab(tab: PawsyTab) {
         currentTab = tab
         openHomeUid = null
+        showPrivacy = false
     }
 
     BackHandler(enabled = openHome != null) { openHomeUid = null }
 
-    if (profile != null) KeepHomeShared(profile, viewModel::shareHome)
+    if (profile != null && !isDeleting) KeepHomeShared(profile, viewModel::shareHome)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val showsTabs = !isDeleting && !(introPending && profile != null)
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (!useRail) {
+                if (showsTabs && !useRail) {
                     NavigationBar(
                         windowInsets = WindowInsets.navigationBars,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
@@ -331,7 +351,7 @@ private fun PawsyAppContent(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (useRail) {
+                if (showsTabs && useRail) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
@@ -359,12 +379,21 @@ private fun PawsyAppContent(
                 Column(modifier = Modifier.weight(1f).fillMaxSize()) {
                     OfflineBanner(isOnline)
                     when {
+                        isDeleting -> Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+                        ) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(R.string.delete_running), color = MaterialTheme.colorScheme.onBackground)
+                        }
                         profile == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             val error = profileState as? UiState.Error
                             if (error != null || setupFailed) {
                                 LoadFailed(error?.message ?: stringResource(R.string.setup_failed), viewModel::retry)
                             } else CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                         }
+                        introPending -> IntroScreen(profile, viewModel::updateMyPet, viewModel::finishIntro)
                         else -> {
                             tabStates.SaveableStateProvider(currentTab.name) { when (currentTab) {
                                 PawsyTab.PET -> HomePetScreen(
@@ -394,7 +423,12 @@ private fun PawsyAppContent(
                                         showVisitSheet = true
                                     },
                                     onGoToFriends = { currentTab = PawsyTab.FRIENDS },
-                                    friendsLoaded = friendsState is UiState.Success
+                                    friendsLoaded = friendsState is UiState.Success,
+                                    streaks = streaks,
+                                    onKeepStreak = { friend ->
+                                        visitInitialFriendUid = friend.friendUid
+                                        showVisitSheet = true
+                                    }
                                 )
                                 PawsyTab.FRIENDS -> if (openHome != null) FriendHomeScreen(
                                     friend = openHome,
@@ -411,7 +445,8 @@ private fun PawsyAppContent(
                                         viewModel.sendDualVisit(
                                             openHome, type, "", replyTo = activeAnimation?.incomingInteraction
                                         )
-                                    }
+                                    },
+                                    streak = streaks[openHome.friendUid]
                                 ) else FriendsScreen(
                                     profile = profile,
                                     friends = friends,
@@ -443,7 +478,8 @@ private fun PawsyAppContent(
                                     onBlockRequester = viewModel::blockRequester,
                                     onUnblock = viewModel::unblock,
                                     loadState = friendsState,
-                                    onRetry = viewModel::retry
+                                    onRetry = viewModel::retry,
+                                    streaks = streaks
                                 )
                                 PawsyTab.FEED -> LiveFeedScreen(
                                     currentUserId = currentUserId,
@@ -455,13 +491,24 @@ private fun PawsyAppContent(
                                     loadState = interactionsState,
                                     onRetry = viewModel::retry
                                 )
-                                PawsyTab.WIDGET -> ProfileWidgetScreen(
+                                PawsyTab.WIDGET -> if (showPrivacy) PrivacyScreen(onBack = { showPrivacy = false }) else ProfileWidgetScreen(
                                     profile = profile,
                                     isBusy = isBusy,
                                     onSaveProfile = viewModel::updateMyPet,
                                     onSignOut = {
                                         VisitChecks.stop(context.applicationContext)
                                         signOut(credentialManager, scope)
+                                    },
+                                    onOpenPrivacy = { showPrivacy = true },
+                                    onDeleteAccount = {
+                                        scope.launch {
+                                            when (confirmIdentity(context, credentialManager)) {
+                                                Identity.CONFIRMED -> viewModel.deleteAccount { deleteSignIn(context.applicationContext) }
+                                                Identity.CANCELLED -> Unit
+                                                Identity.FAILED ->
+                                                    snackbarHostState.showSnackbar(context.getString(R.string.delete_not_confirmed))
+                                            }
+                                        }
                                     }
                                 )
                             } }

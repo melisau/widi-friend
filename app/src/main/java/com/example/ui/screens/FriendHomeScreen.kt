@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.FriendLink
+import com.example.model.FriendStreak
 import com.example.model.PetHome
 import com.example.model.PetMood
 import com.example.model.ReactionType
@@ -46,6 +47,7 @@ import com.example.ui.components.AppCard
 import com.example.ui.components.InteractivePetStage
 import com.example.ui.components.ReactionGrid
 import com.example.ui.components.SectionTitle
+import com.example.ui.components.StreakLine
 import com.example.ui.components.rememberNow
 
 /** Two taps in quick succession are one visit. */
@@ -66,7 +68,8 @@ fun FriendHomeScreen(
     onSend: (ReactionType) -> Unit,
     onOpenVisitPicker: () -> Unit,
     onDismissEvent: () -> Unit,
-    onReplyVisitor: (ReactionType) -> Unit
+    onReplyVisitor: (ReactionType) -> Unit,
+    streak: FriendStreak? = null
 ) {
     var lastSentAt by remember { mutableStateOf<Long?>(null) }
 
@@ -121,6 +124,8 @@ fun FriendHomeScreen(
                 onReplyVisitor = onReplyVisitor,
                 weatherEffect = home?.weatherEnum ?: WeatherEffect.NONE
             )
+
+            if (streak != null) StreakLine(streak, Modifier.testTag("friend_home_streak"))
 
             AppCard {
                 SectionTitle(stringResource(R.string.friend_home_actions))
