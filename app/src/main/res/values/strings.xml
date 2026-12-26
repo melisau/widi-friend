@@ -380,30 +380,30 @@
     <string name="visit_answer_sent">%1$s: on the way!</string>
     <string-array name="reminder_lines_water">
         <item>My glass is up. Your turn!</item>
-        <item>Three sips and I\'ll stop staring.</item>
-        <item>Your plants get water. What about you?</item>
-        <item>A glass now, a happy dance from me later.</item>
+        <item>Drink, or I keep staring.</item>
+        <item>Plants get water. You too!</item>
+        <item>You drink, I dance. Deal?</item>
         <item>Psst. The water misses you.</item>
     </string-array>
     <string-array name="reminder_lines_medicine">
-        <item>I\'m not leaving until you have it.</item>
-        <item>A small step, and then it\'s done.</item>
-        <item>First this, then everything else.</item>
-        <item>I remembered, so you don\'t have to.</item>
-        <item>Take care of yourself. For me too!</item>
+        <item>I\'m staying until it\'s done.</item>
+        <item>A tiny step, then it\'s done.</item>
+        <item>First this, then the rest.</item>
+        <item>See? I remembered!</item>
+        <item>Take good care of yourself.</item>
     </string-array>
     <string-array name="reminder_lines_work">
-        <item>Desk, chair, go! I\'m right beside you.</item>
-        <item>Just begin. The rest follows.</item>
-        <item>Phone down in three, two, one...</item>
-        <item>Future you is already saying thanks.</item>
-        <item>I\'ll be quiet. You\'ll be great.</item>
+        <item>Go! I\'m right beside you.</item>
+        <item>Just begin, the rest follows</item>
+        <item>Phone down. Three, two...</item>
+        <item>Tomorrow you will be glad.</item>
+        <item>I\'m quiet. Your stage!</item>
     </string-array>
     <string-array name="reminder_lines_other">
-        <item>You asked me to tell you. So here I am!</item>
+        <item>You asked me, so here I am!</item>
         <item>I didn\'t forget. Did you?</item>
-        <item>Tap Done and I\'ll be proud of you.</item>
-        <item>This one is important, I can feel it.</item>
-        <item>Hello? It\'s me, your reminder!</item>
+        <item>Tap Done and make me proud.</item>
+        <item>It\'s important, I feel it.</item>
+        <item>Hello? It\'s your reminder!</item>
     </string-array>
 </resources>
