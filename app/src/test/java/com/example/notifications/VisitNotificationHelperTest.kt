@@ -3,14 +3,26 @@ package com.example.notifications
 import android.Manifest
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
+import com.example.R
 import com.example.model.PetInteraction
 import com.example.model.PetMood
 import com.example.model.ReactionType
+import com.example.visits.VisitReplies
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,12 +72,58 @@ class VisitNotificationHelperTest {
         assertEquals("See you at 8, 100% sure", shown(ReactionType.KISS, "See you at 8, 100% sure").second)
     }
 
+    private fun visit(type: ReactionType) =
+        PetInteraction(id = "visit1", senderUid = "pip_uid", recipientUid = "own_uid", senderPetName = "Pip", type = type.name, note = "")
+
+    @Test
+    fun `it drops onto the screen with a knock and the character`() {
+        assertTrue(VisitNotificationHelper.showVisitNotification(context, visit(ReactionType.HUG)))
+        val channel = manager.getNotificationChannel("visits_popup")
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertEquals("android.resource://${context.packageName}/raw/notify_visit", channel.sound.toString())
+        assertTrue(channel.shouldVibrate())
+
+        val popup = Notification.Builder.recoverBuilder(context, shadowOf(manager).allNotifications.single())
+            .createHeadsUpContentView().apply(context, FrameLayout(context))
+        assertEquals("Pip came to hug you!", popup.findViewById<TextView>(R.id.notification_title).text.toString())
+        assertNotNull(popup.findViewById<ImageView>(R.id.notification_character).drawable)
+    }
+
+    @Test
+    fun `who made visits quiet keeps them quiet`() {
+        manager.createNotificationChannel(NotificationChannel("pawsy_visits", "Friend Visits", NotificationManager.IMPORTANCE_LOW))
+        repeat(2) { assertFalse(VisitNotificationHelper.showVisitNotification(context, visit(ReactionType.HUG))) }
+        assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel("visits_popup").importance)
+        assertNull(manager.getNotificationChannel("pawsy_visits"))
+    }
+
+    @Test
+    fun `without permission the app knocks itself`() {
+        shadowOf(manager).setNotificationsEnabled(false)
+        assertFalse(VisitNotificationHelper.showVisitNotification(context, visit(ReactionType.HUG)))
+        assertEquals(0, shadowOf(manager).size())
+    }
+
+    @Test
+    fun `it can be answered without opening the app`() {
+        VisitNotificationHelper.showVisitNotification(context, visit(ReactionType.ANGRY))
+        val actions = shadowOf(manager).allNotifications.single().actions
+        val replies = actions.map { VisitReplyReceiver.replyOf(shadowOf(it.actionIntent).savedIntent)!! }
+        assertEquals("A sulking friend can be reconciled", listOf(ReactionType.MAKE_UP, ReactionType.HUG), replies.map { it.type })
+        for (reply in replies) assertEquals(listOf("visit1", "pip_uid", "Pip", "own_uid"), listOf(reply.visitId, reply.friendUid, reply.friendPetName, reply.ownUid))
+
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        VisitReplyReceiver().onReceive(context, shadowOf(actions[1].actionIntent).savedIntent)
+        assertEquals(1, WorkManager.getInstance(context).getWorkInfosForUniqueWork(VisitReplies.workName("pip_uid")).get().size)
+        assertEquals("An answered visit is over", 0, shadowOf(manager).size())
+    }
+
     @Test
     fun `the channel follows the language of the phone`() {
         shown(ReactionType.HUG)
-        assertEquals("Friend Visits", manager.getNotificationChannel("pawsy_visits").name.toString())
+        assertEquals("Friend Visits", manager.getNotificationChannel("visits_popup").name.toString())
         RuntimeEnvironment.setQualifiers("tr")
         shown(ReactionType.HUG)
-        assertEquals("Arkadaş ziyaretleri", manager.getNotificationChannel("pawsy_visits").name.toString())
+        assertEquals("Arkadaş ziyaretleri", manager.getNotificationChannel("visits_popup").name.toString())
     }
 }

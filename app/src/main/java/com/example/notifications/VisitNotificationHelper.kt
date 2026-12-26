@@ -1,42 +1,42 @@
 package com.example.notifications
 
-import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
-import com.example.model.PetInteraction
+import com.example.model.DualSceneRenderer
 import com.example.model.HeldProp
+import com.example.model.Pet3DRenderer
+import com.example.model.PetInteraction
+import com.example.model.PetPoseState
 import com.example.model.ReactionType
 import com.example.model.VisitTexts
 import com.example.model.labelRes
+import com.example.widget.PawsyWidgetState
 
 /**
  * Posts a friendly real-time Android system notification ("Ben geldim!")
  * when a friend character arrives on the user's screen.
  */
 object VisitNotificationHelper {
-    private const val CHANNEL_ID = "pawsy_visits"
+    private val channel = PopupChannel(
+        id = "visits_popup",
+        formerId = "pawsy_visits",
+        nameRes = R.string.visit_channel_name,
+        descriptionRes = R.string.visit_channel_description,
+        sound = R.raw.notify_visit,
+        // Three knocks, like the sound
+        vibration = longArrayOf(0, 70, 110, 70, 110, 120)
+    )
 
-    fun showVisitNotification(context: Context, interaction: PetInteraction) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
-        }
-
-        ensureChannel(context)
+    /** True if the notification knocks on its own, so that the app does not have to. */
+    fun showVisitNotification(context: Context, interaction: PetInteraction): Boolean {
+        val notifications = NotificationManagerCompat.from(context)
+        if (!notifications.areNotificationsEnabled()) return false
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -47,33 +47,78 @@ object VisitNotificationHelper {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        val sender = interaction.senderPetName
-            .ifBlank { interaction.senderOwnerLabel }
-            .ifBlank { context.getString(R.string.visit_unknown_sender) }
-        val title = context.getString(titleOf(interaction), sender)
-        val note = VisitTexts.shown(context, interaction.typeEnum, interaction.note)
-        val body = interaction.senderMoodEnum
-            ?.let { context.getString(R.string.visit_note_with_mood, context.getString(it.labelRes), note) }
-            ?: note
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+        val builder = cardOf(context, interaction).builder(context, channel)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .build()
-
-        try {
-            NotificationManagerCompat.from(context).notify(
-                interaction.id.hashCode(),
-                notification
-            )
-        } catch (_: SecurityException) {
-            // Gracefully ignore if notification permission was revoked
+        for (type in answersTo(interaction.typeEnum)) {
+            val answer = VisitReplyReceiver.answer(context, interaction, type) ?: break
+            builder.addAction(0, context.getString(type.labelRes), answer)
         }
+
+        return try {
+            notifications.notify(idOf(interaction), builder.build())
+            channel.isAudible(context)
+        } catch (_: SecurityException) {
+            false // the permission was just taken away
+        }
+    }
+
+    /** The visit plays in the app now, or it has been answered. */
+    fun cancel(context: Context, visitId: String) = NotificationManagerCompat.from(context).cancel(visitId.hashCode())
+
+    private fun idOf(visit: PetInteraction) = visit.id.hashCode()
+
+    private fun cardOf(context: Context, visit: PetInteraction): CharacterCard {
+        val type = visit.typeEnum
+        val sender = visit.senderPetName
+            .ifBlank { visit.senderOwnerLabel }
+            .ifBlank { context.getString(R.string.visit_unknown_sender) }
+        val note = VisitTexts.shown(context, type, visit.note)
+        val home = PawsyWidgetState.home(context)
+        return CharacterCard(
+            title = context.getString(titleOf(visit), sender),
+            text = visit.senderMoodEnum
+                ?.let { context.getString(R.string.visit_note_with_mood, context.getString(it.labelRes), note) }
+                ?: note,
+            shortText = note,
+            color = colorOf(type),
+            face = CharacterCard.face(visit.senderSpeciesEnum, visit.senderAvatarStyleObj, faceOf(type)),
+            scene = CharacterCard.scene { canvas ->
+                val width = CharacterCard.SCENE_WIDTH.toFloat()
+                val height = CharacterCard.SCENE_HEIGHT.toFloat()
+                if (home == null) {
+                    Pet3DRenderer.drawPet(
+                        canvas, width, height, visit.senderSpeciesEnum, faceOf(type), transparentMode = true, avatarStyle = visit.senderAvatarStyleObj
+                    )
+                } else DualSceneRenderer.drawDualScene(
+                    canvas, width, height,
+                    visitorSpecies = visit.senderSpeciesEnum, visitorStyle = visit.senderAvatarStyleObj,
+                    hostSpecies = home.species, hostStyle = home.style,
+                    reaction = type, progress = 0.5f, transparentMode = true,
+                    visitorMood = visit.senderMoodEnum, hostMood = home.mood, note = visit.note
+                )
+            }
+        )
+    }
+
+    private fun colorOf(type: ReactionType): Int = when (type) {
+        ReactionType.VISIT, ReactionType.GREETING, ReactionType.SIT, ReactionType.TEA_COFFEE, ReactionType.MAKE_UP -> CharacterCard.MINT
+        ReactionType.GOOD_NIGHT_KISS -> CharacterCard.NIGHT
+        ReactionType.ANGRY, ReactionType.BACK_TO_BACK, ReactionType.SPARKLE, ReactionType.SELFIE -> CharacterCard.PLUM
+        ReactionType.HUG, ReactionType.KISS, ReactionType.FLOWER, ReactionType.CHOCOLATE -> CharacterCard.CORAL
+    }
+
+    private fun faceOf(type: ReactionType): PetPoseState = when (type) {
+        ReactionType.ANGRY, ReactionType.BACK_TO_BACK -> PetPoseState(yawDeg = -12f, angryAmount = 0.8f)
+        ReactionType.KISS, ReactionType.GOOD_NIGHT_KISS -> PetPoseState(yawDeg = -12f, kissAmount = 0.85f)
+        else -> PetPoseState(yawDeg = -12f, waveStrength = 0.95f, wavePhase = 0.6f)
+    }
+
+    /** Somebody who sulks wants to make up. */
+    private fun answersTo(type: ReactionType): List<ReactionType> = when (type) {
+        ReactionType.ANGRY, ReactionType.BACK_TO_BACK -> listOf(ReactionType.MAKE_UP, ReactionType.HUG)
+        else -> listOf(ReactionType.HUG, ReactionType.KISS)
     }
 
     @StringRes
@@ -94,20 +139,5 @@ object VisitNotificationHelper {
         ReactionType.VISIT -> R.string.visit_title_knock
         ReactionType.GREETING -> R.string.visit_title_greeting
         ReactionType.SPARKLE -> R.string.visit_title_sparkle
-    }
-
-    private fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        // Also when it exists already: Android then only takes over the name and description, in the current language
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            context.getString(R.string.visit_channel_name),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = context.getString(R.string.visit_channel_description)
-            enableVibration(true)
-        }
-        manager.createNotificationChannel(channel)
     }
 }

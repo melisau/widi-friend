@@ -302,6 +302,7 @@ class PawsyViewModel(
             }
             if (latestUnseen != null) {
                 VisitInbox.claim(appContext, latestUnseen)
+                VisitNotificationHelper.cancel(appContext, latestUnseen.id)
                 triggerIncomingAnimation(latestUnseen)
                 // Older ones are in the feed; left unseen they would come up at every later start.
                 val older = items.filter {
@@ -323,10 +324,9 @@ class PawsyViewModel(
         items.forEach { if (it.id.isNotBlank()) seenInteractionIds.add(it.id) }
 
         if (freshIncoming != null) {
-            if (VisitInbox.claim(appContext, freshIncoming)) {
+            val hasKnocked = VisitInbox.claim(appContext, freshIncoming) &&
                 VisitNotificationHelper.showVisitNotification(appContext, freshIncoming)
-            }
-            triggerIncomingAnimation(freshIncoming)
+            triggerIncomingAnimation(freshIncoming, knock = !hasKnocked)
             // The others arrived together with it and are in the feed: their senders know it too
             viewModelScope.launch {
                 allFresh.drop(1).filter { it.statusEnum == InteractionStatus.SENT }
@@ -343,14 +343,10 @@ class PawsyViewModel(
         }
     }
 
-    private fun triggerIncomingAnimation(ix: PetInteraction) {
+    private fun triggerIncomingAnimation(ix: PetInteraction, knock: Boolean = true) {
         val type = ix.typeEnum
         val profile = (profileState.value as? UiState.Success)?.data
-        if (type == ReactionType.VISIT) {
-            KnockSoundPlayer.playKnock(3)
-        } else {
-            KnockSoundPlayer.playKnock(2)
-        }
+        if (knock) KnockSoundPlayer.playKnock(if (type == ReactionType.VISIT) 3 else 2)
         val visitorStyle = ix.senderAvatarStyleObj
         val event = StageAnimationEvent(
             id = System.nanoTime(),
