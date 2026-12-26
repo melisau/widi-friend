@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,9 +69,12 @@ import com.example.model.FriendRequest
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.UserProfile
+import com.example.ui.UiState
 import com.example.ui.components.AppCard
 import com.example.ui.components.AvatarThumbnail
 import com.example.ui.components.EmptyState
+import com.example.ui.components.ListLoading
+import com.example.ui.components.LoadFailed
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.ScreenPadding
 import com.example.ui.components.SectionTitle
@@ -98,10 +102,13 @@ fun FriendsScreen(
     onDeclineRequest: (FriendRequest) -> Unit,
     onBlockFriend: (FriendLink) -> Unit,
     onBlockRequester: (FriendRequest) -> Unit,
-    onUnblock: (BlockedUser) -> Unit
+    onUnblock: (BlockedUser) -> Unit,
+    /** Whether [friends] are there yet. */
+    loadState: UiState<*> = UiState.Success(Unit),
+    onRetry: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var codeInput by remember { mutableStateOf("") }
+    var codeInput by rememberSaveable { mutableStateOf("") }
     var friendToRemove by remember { mutableStateOf<FriendLink?>(null) }
     var friendToBlock by remember { mutableStateOf<FriendLink?>(null) }
     var requesterToBlock by remember { mutableStateOf<FriendRequest?>(null) }
@@ -265,7 +272,11 @@ fun FriendsScreen(
                 }
             }
 
-            if (friends.isEmpty()) {
+            if (loadState is UiState.Loading) {
+                item { ListLoading() }
+            } else if (loadState is UiState.Error) {
+                item { LoadFailed(loadState.message, onRetry) }
+            } else if (friends.isEmpty()) {
                 item { EmptyState(stringResource(R.string.friends_none), stringResource(R.string.friends_empty_hint)) }
             } else {
                 item { SectionTitle(stringResource(R.string.friends_connected, friends.size), Modifier.padding(top = 8.dp)) }

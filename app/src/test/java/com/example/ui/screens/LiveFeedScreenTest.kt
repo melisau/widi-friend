@@ -4,7 +4,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.example.model.PetInteraction
+import com.example.ui.UiState
+import com.google.firebase.Timestamp
+import org.junit.Assert.assertEquals
+import java.util.Date
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,5 +70,44 @@ class LiveFeedScreenTest {
         )
         listOf("Leo sana sarılmaya geldi!", "“Geldim! Kocaman sıcacık bir sarılma!”", "Sen → Leo: Öpücük", "“See you at 8”")
             .forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    @Test
+    fun `loading and errors do not look like an empty feed`() {
+        var retried = 0
+        val state = mutableStateOf<UiState<Unit>>(UiState.Loading)
+        compose.setContent {
+            LiveFeedScreen("me", emptyList(), onReply = { _, _ -> }, loadState = state.value, onRetry = { retried++ })
+        }
+        compose.onNodeWithTag("list_loading").assertIsDisplayed()
+        compose.onNodeWithText("Quiet sky right now").assertDoesNotExist()
+        state.value = UiState.Error("No luck")
+        compose.onNodeWithText("No luck").assertIsDisplayed()
+        compose.onNodeWithTag("retry_button").performClick()
+        assertEquals(1, retried)
+        state.value = UiState.Success(Unit)
+        compose.onNodeWithText("Quiet sky right now").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "tr-w400dp-h1600dp")
+    fun `moments are under their day`() {
+        val now = System.currentTimeMillis()
+        fun daysAgo(days: Int) = Timestamp(Date(now - days * 24 * 60 * 60_000L))
+        show(
+            visit("a", "SENT").copy(createdAt = daysAgo(0)),
+            visit("b", "SENT").copy(createdAt = daysAgo(1))
+        )
+        compose.onNodeWithText("Bugün").assertIsDisplayed()
+        compose.onNodeWithText("Dün").assertIsDisplayed()
+    }
+
+    @Test
+    fun `older moments come on demand`() {
+        show(*Array(31) { visit("v$it", "SENT") })
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("feed_older_button"))
+        compose.onNodeWithTag("feed_older_button").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("interaction_card_v30"))
+        compose.onNodeWithTag("feed_older_button").assertDoesNotExist()
     }
 }

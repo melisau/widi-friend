@@ -314,7 +314,6 @@
     <string name="code_unknown">%1$s koduyla kimse bulunamadı.</string>
     <string name="code_unreadable">Arkadaşının karakteri yüklenemedi.</string>
     <string name="code_own">Bu senin kendi kodun! Başka bir telefonla paylaş.</string>
-    <string name="code_failed">Arkadaş kodu bulunamadı.</string>
     <string name="home_waking">%1$s yeni uyandı. Güne başlamak için bir mod seç.</string>
     <string name="home_sleeps">%1$s saat %2$d:00\'ye kadar uyuyor. Uyandırmak için bir mod seç.</string>
     <string name="home_copy_code">Arkadaş kodunu kopyala</string>
@@ -374,4 +373,14 @@
     <string name="look_hair">Saç</string>
     <string name="look_outfit">Kıyafet</string>
     <string name="look_body">Boy ve ten</string>
+    <string name="retry">Tekrar dene</string>
+    <string name="offline_banner">İnternet yok. Gönderdiklerin bağlanınca iletilir.</string>
+    <string name="offline_later">İnternet yok. Bağlanınca tamamlanacak.</string>
+    <string name="offline_retry">Sunucuya ulaşılamadı. İnternetini kontrol edip tekrar dene.</string>
+    <string name="code_search_failed">Kod aranamadı. Lütfen tekrar dene.</string>
+    <string name="feed_today">Bugün</string>
+    <string name="feed_yesterday">Dün</string>
+    <string name="feed_older">Daha eskileri göster</string>
+    <string name="sign_out_title">Çıkış yapılsın mı?</string>
+    <string name="sign_out_text">Tekrar giriş yapana kadar bu telefona ziyaret gelmez. Karakterin ve arkadaşların silinmez.</string>
 </resources>
