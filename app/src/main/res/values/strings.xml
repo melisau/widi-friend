@@ -375,4 +375,35 @@
     <string name="look_hair">Hair</string>
     <string name="look_outfit">Outfit</string>
     <string name="look_body">Height and skin</string>
+
+    <string name="reminder_says">%1$s: %2$s</string>
+    <string name="visit_answer_sent">%1$s: on the way!</string>
+    <string-array name="reminder_lines_water">
+        <item>My glass is up. Your turn!</item>
+        <item>Three sips and I\'ll stop staring.</item>
+        <item>Your plants get water. What about you?</item>
+        <item>A glass now, a happy dance from me later.</item>
+        <item>Psst. The water misses you.</item>
+    </string-array>
+    <string-array name="reminder_lines_medicine">
+        <item>I\'m not leaving until you have it.</item>
+        <item>A small step, and then it\'s done.</item>
+        <item>First this, then everything else.</item>
+        <item>I remembered, so you don\'t have to.</item>
+        <item>Take care of yourself. For me too!</item>
+    </string-array>
+    <string-array name="reminder_lines_work">
+        <item>Desk, chair, go! I\'m right beside you.</item>
+        <item>Just begin. The rest follows.</item>
+        <item>Phone down in three, two, one...</item>
+        <item>Future you is already saying thanks.</item>
+        <item>I\'ll be quiet. You\'ll be great.</item>
+    </string-array>
+    <string-array name="reminder_lines_other">
+        <item>You asked me to tell you. So here I am!</item>
+        <item>I didn\'t forget. Did you?</item>
+        <item>Tap Done and I\'ll be proud of you.</item>
+        <item>This one is important, I can feel it.</item>
+        <item>Hello? It\'s me, your reminder!</item>
+    </string-array>
 </resources>

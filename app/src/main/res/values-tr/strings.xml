@@ -374,4 +374,35 @@
     <string name="look_hair">Saç</string>
     <string name="look_outfit">Kıyafet</string>
     <string name="look_body">Boy ve ten</string>
+
+    <string name="reminder_says">%1$s: %2$s</string>
+    <string name="visit_answer_sent">%1$s: yola çıktı!</string>
+    <string-array name="reminder_lines_water">
+        <item>Ben bardağımı kaldırdım, sıra sende!</item>
+        <item>Üç yudum iç, sana böyle bakmayı bırakayım.</item>
+        <item>Çiçeklere su var, sana yok mu?</item>
+        <item>Sen bir bardak iç, dansı benden.</item>
+        <item>Pişt! Su seni özlemiş.</item>
+    </string-array>
+    <string-array name="reminder_lines_medicine">
+        <item>Sen alana kadar buradan ayrılmıyorum.</item>
+        <item>Küçücük bir iş, hemen bitiyor.</item>
+        <item>Önce bu, sonra her şey.</item>
+        <item>Ben unutmadım, sen de unutma!</item>
+        <item>Kendine iyi bak. Benim için de!</item>
+    </string-array>
+    <string-array name="reminder_lines_work">
+        <item>Masa, sandalye, başla! Yanındayım.</item>
+        <item>Sen bir başla, gerisi gelir.</item>
+        <item>Telefonu bırakıyoruz: üç, iki, bir...</item>
+        <item>Yarınki sen şimdiden teşekkür ediyor.</item>
+        <item>Ben susuyorum, sen harikalar yarat.</item>
+    </string-array>
+    <string-array name="reminder_lines_other">
+        <item>Haber ver demiştin, geldim işte!</item>
+        <item>Ben unutmadım. Ya sen?</item>
+        <item>Tamam\'a bas, seninle gurur duyayım.</item>
+        <item>Bu önemli, içime doğdu.</item>
+        <item>Alo? Benim, hatırlatman!</item>
+    </string-array>
 </resources>

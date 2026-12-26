@@ -1,12 +1,15 @@
 package com.example.reminders
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -82,6 +85,23 @@ class RemindersTest {
         assertNull(Reminders.current(context, at(22, 9, 14)))
         assertEquals(at(23, 9), alarms.peekNextScheduledAlarm()!!.triggerAtMs)
         assertEquals(1, alarms.scheduledAlarms.size)
+    }
+
+    @Test
+    fun `the character says something else the next time, but nothing on a locked screen`() {
+        val pill = Reminder(kind = ReminderKind.MEDICINE, start = 9 * 60)
+        fun words(now: Long) = notifications.run {
+            ReminderNotification.show(context, pill, now)
+            allNotifications.single()
+        }
+        fun Notification.line() = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        val first = words(at(21, 9))
+        assertNotEquals(first.line(), words(at(22, 9)).line())
+        assertEquals("Time for your medicine!", first.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals(Notification.VISIBILITY_PRIVATE, first.visibility)
+        assertNull(first.publicVersion.contentView)
+        assertFalse(first.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE).toString().contains("medicine"))
+        assertEquals("reminders_popup", first.channelId)
     }
 
     @Test

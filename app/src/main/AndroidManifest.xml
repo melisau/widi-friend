@@ -59,6 +59,11 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- The answers on the notification about a visit -->
+        <receiver
+            android:name=".notifications.VisitReplyReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
