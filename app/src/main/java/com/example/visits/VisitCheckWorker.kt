@@ -15,10 +15,7 @@ import androidx.work.WorkerParameters
 import com.example.R
 import com.example.data.OwnHome
 import com.example.data.PetRepository
-import com.example.model.PetInteraction
-import com.example.notifications.VisitNotificationHelper
 import com.example.weather.LocalWeather
-import com.example.widget.PawsyWidgetState
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -42,7 +39,7 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val db = FirebaseFirestore.getInstance(applicationContext.getString(R.string.firestore_database_id))
             val repository = PetRepository(db)
             val unseen = withTimeout(TIMEOUT_MS) { repository.unseenVisits(userId) }
-            VisitInbox.newest(applicationContext, userId, unseen, System.currentTimeMillis())?.let(::announce)
+            VisitInbox.announceNewest(applicationContext, userId, unseen)
             // Friends see the night, the morning and the weather change too
             withTimeout(TIMEOUT_MS) {
                 OwnHome.shareIfChanged(applicationContext, userId) { repository.shareHome(userId, it) }
@@ -56,13 +53,6 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             Log.w("VisitCheck", "Could not look for visits", e)
             Result.success()
         }
-    }
-
-    /** The visit stays unseen on the server, so the app plays it when it is opened. */
-    private fun announce(visit: PetInteraction) {
-        if (!VisitInbox.claim(applicationContext, visit)) return
-        PawsyWidgetState.saveVisit(applicationContext, visit, PawsyWidgetState.home(applicationContext))
-        VisitNotificationHelper.showVisitNotification(applicationContext, visit)
     }
 
     private companion object {

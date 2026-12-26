@@ -439,7 +439,7 @@
     <string name="delete_not_confirmed">Hesabın doğrulanamadı, hiçbir şey silinmedi.</string>
     <string name="privacy_title">Gizlilik</string>
     <string name="privacy_what_title">Hangi bilgiler saklanır</string>
-    <string name="privacy_what_text">Google hesabından adın, e-posta adresin ve profil resminin adresi. Uygulamadan karakterin, takma adın, modun, arkadaş kodun, arkadaşların, isteklerin, engellediklerin ve gönderip aldığın ziyaretler ile notları.</string>
+    <string name="privacy_what_text">Google hesabından adın, e-posta adresin ve profil resminin adresi. Uygulamadan karakterin, takma adın, modun, arkadaş kodun, arkadaşların, isteklerin, engellediklerin ve gönderip aldığın ziyaretler ile notları. Ziyaretleri hemen haber verebilmek için bu telefondaki kurulumun kimlik numarası.</string>
     <string name="privacy_who_title">Kim görür</string>
     <string name="privacy_who_text">Arkadaş kodunu bilen kişi karakterini ve takma adını görür. Onayladığın arkadaşların ayrıca modunu, havanı ve onlara gönderdiklerini görür. E-posta adresini ve kimi engellediğini uygulamada kimse görmez.</string>
     <string name="privacy_where_title">Nerede durur</string>

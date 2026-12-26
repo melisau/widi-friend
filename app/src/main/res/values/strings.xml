@@ -440,7 +440,7 @@
     <string name="delete_not_confirmed">Couldn\'t confirm your account, so nothing was deleted.</string>
     <string name="privacy_title">Privacy</string>
     <string name="privacy_what_title">What is stored</string>
-    <string name="privacy_what_text">From your Google account: your name, email address and the address of your profile picture. From the app: your character, nickname, mood, friend code, friends, requests and blocks, and the visits you send and receive with their notes.</string>
+    <string name="privacy_what_text">From your Google account: your name, email address and the address of your profile picture. From the app: your character, nickname, mood, friend code, friends, requests and blocks, and the visits you send and receive with their notes. To announce visits at once: an ID number of the app on this phone.</string>
     <string name="privacy_who_title">Who sees it</string>
     <string name="privacy_who_text">Whoever has your friend code sees your character and nickname. Friends you approved also see your mood, your weather and what you send them. Nobody in the app sees your email address or whom you blocked.</string>
     <string name="privacy_where_title">Where it is stored</string>
