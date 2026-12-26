@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,11 +59,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -120,23 +121,22 @@ fun ProfileWidgetScreen(
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
-    var selectedSpecies by remember(profile.petSpecies) { mutableStateOf(profile.speciesEnum) }
-    var selectedAvatarStyle by remember(profile.avatarStyle, profile.petSpecies) {
-        mutableStateOf(profile.avatarStyleObj)
-    }
-    var petName by remember(profile.petName) { mutableStateOf(profile.petName) }
-    var displayName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    // Not saved yet: stays when the phone is turned or another tab is opened
+    var selectedSpecies by rememberSaveable(profile.petSpecies) { mutableStateOf(profile.speciesEnum) }
+    var selectedAvatarStyle by rememberSaveable(
+        profile.avatarStyle, profile.petSpecies,
+        stateSaver = Saver<AvatarStyle, String>({ it.encode() }, { AvatarStyle.decode(it, profile.speciesEnum) })
+    ) { mutableStateOf(profile.avatarStyleObj) }
+    var petName by rememberSaveable(profile.petName) { mutableStateOf(profile.petName) }
+    var displayName by rememberSaveable(profile.displayName) { mutableStateOf(profile.displayName) }
     var previewBackView by remember { mutableStateOf(false) }
     var customizerYaw by remember { mutableFloatStateOf(0f) }
     val widget by rememberWidgetState()
     val weatherEffect = widget.weatherEffect
 
-    LaunchedEffect(profile.userId) {
-        selectedSpecies = profile.speciesEnum
-        selectedAvatarStyle = profile.avatarStyleObj
-        petName = profile.petName
-        displayName = profile.displayName
-    }
+    val isChanged = selectedSpecies != profile.speciesEnum || selectedAvatarStyle != profile.avatarStyleObj ||
+        petName != profile.petName || displayName != profile.displayName
 
     // Live walking preview animation directly inside the transparent widget preview!
     val previewAnim = rememberInfiniteTransition(label = "transparent_widget_preview")
@@ -148,6 +148,14 @@ fun ProfileWidgetScreen(
     )
     val previewWalkX = sin(previewTime * 2f * PI).toFloat() * 0.85f
     val previewYaw = if (cos(previewTime * 2f * PI) >= 0.0) 62f else -62f
+
+    if (confirmSignOut) SignOutDialog(
+        onDismiss = { confirmSignOut = false },
+        onSignOut = {
+            confirmSignOut = false
+            onSignOut()
+        }
+    )
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -277,7 +285,7 @@ fun ProfileWidgetScreen(
                     )
                     Button(
                         onClick = { onSaveProfile(displayName, petName, selectedSpecies, selectedAvatarStyle) },
-                        enabled = !isBusy,
+                        enabled = !isBusy && isChanged,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp)
@@ -410,7 +418,7 @@ fun ProfileWidgetScreen(
 
             item {
                 TextButton(
-                    onClick = onSignOut,
+                    onClick = { confirmSignOut = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -421,6 +429,21 @@ fun ProfileWidgetScreen(
         }
     }
 }
+
+@Composable
+private fun SignOutDialog(onDismiss: () -> Unit, onSignOut: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.sign_out_title)) },
+    text = { Text(stringResource(R.string.sign_out_text)) },
+    confirmButton = {
+        TextButton(onClick = onSignOut, modifier = Modifier.testTag("confirm_sign_out_button")) {
+            Text(stringResource(R.string.settings_sign_out))
+        }
+    },
+    dismissButton = {
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_cancel)) }
+    }
+)
 
 private enum class LookTab(@StringRes val labelRes: Int) {
     HAIR(R.string.look_hair), OUTFIT(R.string.look_outfit), BODY(R.string.look_body)

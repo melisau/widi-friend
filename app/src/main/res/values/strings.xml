@@ -336,7 +336,6 @@
     <string name="code_unknown">No pet found with code %1$s.</string>
     <string name="code_unreadable">Could not load friend pet.</string>
     <string name="code_own">That\'s your own friend code! Share it with another phone.</string>
-    <string name="code_failed">Friend code not found.</string>
     <string name="home_waking">%1$s just woke up. Pick a mood to start the day.</string>
     <string name="home_sleeps">%1$s sleeps until %2$d:00. Pick a mood to wake up.</string>
     <string name="home_copy_code">Copy friend code</string>
@@ -406,4 +405,14 @@
         <item>It\'s important, I feel it.</item>
         <item>Hello? It\'s your reminder!</item>
     </string-array>
+    <string name="retry">Try again</string>
+    <string name="offline_banner">No internet. What you send goes out once you are connected.</string>
+    <string name="offline_later">No internet. It will be done once you are connected.</string>
+    <string name="offline_retry">Couldn\'t reach the server. Check your internet and try again.</string>
+    <string name="code_search_failed">Couldn\'t search for the code. Please try again.</string>
+    <string name="feed_today">Today</string>
+    <string name="feed_yesterday">Yesterday</string>
+    <string name="feed_older">Show older moments</string>
+    <string name="sign_out_title">Sign out?</string>
+    <string name="sign_out_text">You will get no visits on this phone until you sign in again. Your character and friends are kept.</string>
 </resources>

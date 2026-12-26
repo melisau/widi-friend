@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +82,9 @@ fun HomePetScreen(
     onAddVisitorAsFriend: () -> Unit,
     onReplyVisitor: (ReactionType) -> Unit,
     onOpenVisitPicker: () -> Unit,
-    onGoToFriends: () -> Unit
+    onGoToFriends: () -> Unit,
+    /** Whether [friends] are there yet. */
+    friendsLoaded: Boolean = true
 ) {
     val widget by rememberWidgetState()
     val now by rememberNow()
@@ -89,7 +92,7 @@ fun HomePetScreen(
     var showReminders by remember { mutableStateOf(false) }
     // At night and in the morning it follows the hour, until a mood is picked
     val shownMood = DayRhythm.shownMood(profile.moodEnum, widget.moodAt, now)
-    var customNote by remember { mutableStateOf("") }
+    var customNote by rememberSaveable { mutableStateOf("") }
     val selectedFriend = friends.firstOrNull { it.friendUid == selectedFriendUid }
     val isVisitorFriend = activeEvent?.incomingInteraction?.senderUid?.let { senderUid ->
         friends.any { it.friendUid == senderUid }
@@ -186,8 +189,9 @@ fun HomePetScreen(
             }
 
             item {
-                if (friends.isEmpty()) ConnectCard(onGoToFriends)
+                if (friends.isEmpty() && friendsLoaded) ConnectCard(onGoToFriends)
                 else Button(
+                    enabled = friends.isNotEmpty(),
                     onClick = onOpenVisitPicker,
                     modifier = Modifier
                         .fillMaxWidth()
