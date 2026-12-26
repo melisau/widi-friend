@@ -78,6 +78,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,9 +119,12 @@ fun ProfileWidgetScreen(
     profile: UserProfile,
     isBusy: Boolean,
     onSaveProfile: (String, String, PetSpecies, AvatarStyle) -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onDeleteAccount: () -> Unit
 ) {
     val context = LocalContext.current
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     // Not saved yet: stays when the phone is turned or another tab is opened
     var selectedSpecies by rememberSaveable(profile.petSpecies) { mutableStateOf(profile.speciesEnum) }
@@ -149,12 +153,13 @@ fun ProfileWidgetScreen(
     val previewWalkX = sin(previewTime * 2f * PI).toFloat() * 0.85f
     val previewYaw = if (cos(previewTime * 2f * PI) >= 0.0) 62f else -62f
 
-    if (confirmSignOut) SignOutDialog(
-        onDismiss = { confirmSignOut = false },
-        onSignOut = {
-            confirmSignOut = false
-            onSignOut()
-        }
+    if (confirmSignOut) ConfirmDialog(
+        R.string.sign_out_title, R.string.sign_out_text, R.string.settings_sign_out, "confirm_sign_out_button",
+        onDismiss = { confirmSignOut = false }, onConfirm = onSignOut
+    )
+    if (confirmDelete) ConfirmDialog(
+        R.string.delete_title, R.string.delete_text, R.string.delete_continue, "confirm_delete_button",
+        onDismiss = { confirmDelete = false }, onConfirm = onDeleteAccount
     )
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -417,28 +422,57 @@ fun ProfileWidgetScreen(
             }
 
             item {
-                TextButton(
-                    onClick = { confirmSignOut = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("sign_out_button"),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text(stringResource(R.string.settings_sign_out)) }
+                AppCard {
+                    SectionTitle(stringResource(R.string.settings_account))
+                    Column {
+                        AccountAction(R.string.privacy_title, "privacy_button", onClick = onOpenPrivacy)
+                        AccountAction(R.string.settings_sign_out, "sign_out_button") { confirmSignOut = true }
+                        AccountAction(R.string.settings_delete, "delete_account_button", isDangerous = true) { confirmDelete = true }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SignOutDialog(onDismiss: () -> Unit, onSignOut: () -> Unit) = AlertDialog(
+private fun AccountAction(label: Int, testTag: String, isDangerous: Boolean = false, onClick: () -> Unit) = Box(
+    contentAlignment = Alignment.CenterStart,
+    modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .clip(MaterialTheme.shapes.small)
+        .clickable(role = Role.Button, onClick = onClick)
+        .testTag(testTag)
+) {
+    Text(
+        text = stringResource(label),
+        style = MaterialTheme.typography.bodyLarge,
+        color = if (isDangerous) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    )
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: Int,
+    text: Int,
+    action: Int,
+    testTag: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) = AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(stringResource(R.string.sign_out_title)) },
-    text = { Text(stringResource(R.string.sign_out_text)) },
+    title = { Text(stringResource(title)) },
+    text = { Text(stringResource(text)) },
     confirmButton = {
-        TextButton(onClick = onSignOut, modifier = Modifier.testTag("confirm_sign_out_button")) {
-            Text(stringResource(R.string.settings_sign_out))
-        }
+        TextButton(
+            onClick = {
+                onDismiss()
+                onConfirm()
+            },
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.testTag(testTag)
+        ) { Text(stringResource(action)) }
     },
     dismissButton = {
         TextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_cancel)) }

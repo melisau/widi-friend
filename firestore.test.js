@@ -637,3 +637,59 @@ test("Interactions enforce participant isolation, valid types, status lock, and 
     })
   );
 });
+
+test("Deleting an account removes everything about it, in the order of PetRepository.deleteAllData", async () => {
+  const past = new Date(Date.now() - 5000);
+  const link = (uid) => ({ friendUid: uid, friendCode: "AAA111", petName: "P", petSpecies: "GIRL", ownerLabel: "O", createdAt: past, updatedAt: past });
+  const visit = (from, to) => ({ senderUid: from, recipientUid: to, participantUids: [from, to], type: "HUG", note: "", status: "SEEN" });
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await db.doc(`users/${ALICE_UID}`).set({ userId: ALICE_UID });
+    await db.doc(`users/${BOB_UID}`).set({ userId: BOB_UID });
+    await db.doc("friendCodes/PAW123").set({ ownerUid: ALICE_UID });
+    await db.doc(`homes/${ALICE_UID}`).set({ petName: "Mochi" });
+    await db.doc(`users/${ALICE_UID}/friends/${BOB_UID}`).set(link(BOB_UID));
+    await db.doc(`users/${BOB_UID}/friends/${ALICE_UID}`).set(link(ALICE_UID));
+    await db.doc(`users/${ALICE_UID}/friendRequests/${CHARLIE_UID}`).set({ fromUid: CHARLIE_UID });
+    await db.doc(`users/${CHARLIE_UID}/friendRequests/${ALICE_UID}`).set({ fromUid: ALICE_UID });
+    await db.doc(`users/${ALICE_UID}/blocks/x`).set({ blockedUid: "x" });
+    await db.doc("interactions/sent").set(visit(ALICE_UID, BOB_UID));
+    await db.doc("interactions/received").set(visit(BOB_UID, ALICE_UID));
+    await db.doc("interactions/others").set(visit(BOB_UID, CHARLIE_UID));
+  });
+
+  const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const remove = async (refs) => {
+    const batch = db.batch();
+    refs.forEach((ref) => batch.delete(ref));
+    await assertSucceeds(batch.commit());
+  };
+  const own = async (name) => (await assertSucceeds(db.collection(`users/${ALICE_UID}/${name}`).get())).docs.map((d) => d.ref);
+
+  // Twice: a try that was cut short is repeated
+  for (let round = 0; round < 2; round++) {
+    await remove([
+      db.doc(`homes/${ALICE_UID}`),
+      ...(await own("friends")), ...(await own("friendRequests")), ...(await own("blocks")),
+      db.doc(`users/${BOB_UID}/friends/${ALICE_UID}`),
+      db.doc(`users/${BOB_UID}/friendRequests/${ALICE_UID}`),
+      db.doc(`users/${CHARLIE_UID}/friendRequests/${ALICE_UID}`),
+    ]);
+    const visits = await assertSucceeds(db.collection("interactions").where("participantUids", "array-contains", ALICE_UID).get());
+    await remove(visits.docs.map((d) => d.ref));
+    const code = await assertSucceeds(db.doc("friendCodes/PAW123").get());
+    await remove([...(code.exists ? [code.ref] : []), db.doc(`users/${ALICE_UID}`)]);
+  }
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const all = context.firestore();
+    const left = [];
+    for (const name of ["users", "homes", "friendCodes", "interactions"]) {
+      (await all.collection(name).get()).forEach((d) => left.push(d.ref.path));
+    }
+    for (const name of ["friends", "friendRequests", "blocks"]) {
+      (await all.collectionGroup(name).get()).forEach((d) => left.push(d.ref.path));
+    }
+    assert.deepEqual(left.sort(), ["interactions/others", `users/${BOB_UID}`]);
+  });
+});

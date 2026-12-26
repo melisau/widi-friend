@@ -39,6 +39,9 @@ object OwnHome {
             .apply()
     }
 
+    /** Nothing is shared any more until the app shows a profile again. */
+    fun forget(context: Context) = prefs(context).edit().clear().apply()
+
     /** Null until the app has seen the profile of [userId] on this phone. */
     fun current(context: Context, userId: String, now: Long): PetHome? {
         val prefs = prefs(context)

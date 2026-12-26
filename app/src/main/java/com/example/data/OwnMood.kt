@@ -9,7 +9,7 @@ import com.example.model.UserProfile
  * long as the server still holds its substitute, so a mood chosen on another phone wins.
  */
 object OwnMood {
-    private const val PREFS = "own_mood"
+    internal const val PREFS = "own_mood"
     private const val KEY = "mood"
 
     fun save(context: Context, mood: PetMood) =

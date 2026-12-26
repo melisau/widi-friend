@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.DayRhythm
 import com.example.model.FriendLink
+import com.example.model.FriendStreak
 import com.example.model.PetMood
 import com.example.model.QuickWish
 import com.example.model.ReactionType
@@ -62,6 +63,7 @@ import com.example.ui.components.ReminderSheet
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.ScreenPadding
 import com.example.ui.components.SectionTitle
+import com.example.ui.components.StreakReminder
 import com.example.ui.components.fieldColors
 import com.example.ui.components.icon
 import com.example.ui.components.rememberNow
@@ -84,7 +86,9 @@ fun HomePetScreen(
     onOpenVisitPicker: () -> Unit,
     onGoToFriends: () -> Unit,
     /** Whether [friends] are there yet. */
-    friendsLoaded: Boolean = true
+    friendsLoaded: Boolean = true,
+    streaks: Map<String, FriendStreak> = emptyMap(),
+    onKeepStreak: (FriendLink) -> Unit = {}
 ) {
     val widget by rememberWidgetState()
     val now by rememberNow()
@@ -202,6 +206,11 @@ fun HomePetScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.visit_title_sheet))
                 }
+            }
+
+            // The longest streak that would end tonight
+            friends.filter { streaks[it.friendUid]?.isAtRisk == true }.maxByOrNull { streaks.getValue(it.friendUid).days }?.let { friend ->
+                item { StreakReminder(friend.petName, streaks.getValue(friend.friendUid), onClick = { onKeepStreak(friend) }) }
             }
 
             item {

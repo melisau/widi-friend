@@ -6,7 +6,7 @@ import com.example.model.PetInteraction
 
 /** Remembers up to when visits were announced, so the app and the background check never do it twice. */
 object VisitInbox {
-    private const val PREFS = "visit_inbox"
+    internal const val PREFS = "visit_inbox"
     private const val DAY_MS = 24 * 60 * 60 * 1000L
 
     /** The newest visit to [userId] that nobody has seen and that was not announced yet. */

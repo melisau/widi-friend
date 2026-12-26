@@ -40,12 +40,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +69,7 @@ import com.example.R
 import com.example.model.AvatarStyle
 import com.example.model.PetSpecies
 import com.example.ui.components.AvatarThumbnail
+import com.example.ui.screens.PrivacyScreen
 import com.example.ui.theme.KissColor
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -200,6 +203,49 @@ fun signOut(
     }
 }
 
+enum class Identity { CONFIRMED, CANCELLED, FAILED }
+
+/** Asks for the Google account again: Firebase deletes an account only right after signing in. */
+suspend fun confirmIdentity(context: Context, credentialManager: CredentialManager): Identity {
+    val activity = context.findActivity() ?: return Identity.FAILED
+    val user = Firebase.auth.currentUser ?: return Identity.FAILED
+    return try {
+        val option = GetSignInWithGoogleOption.Builder(context.getString(R.string.default_web_client_id)).build()
+        val credential = credentialManager
+            .getCredential(activity, GetCredentialRequest.Builder().addCredentialOption(option).build()).credential
+        val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
+        // Refused if it is another account
+        user.reauthenticate(GoogleAuthProvider.getCredential(token, null)).await()
+        Identity.CONFIRMED
+    } catch (e: GetCredentialCancellationException) {
+        Identity.CANCELLED
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(AUTH_TAG, "Could not confirm the account", e)
+        Identity.FAILED
+    }
+}
+
+/** Signs out in any case; false if the empty account could not be deleted. */
+suspend fun deleteSignIn(context: Context): Boolean = withContext(NonCancellable) {
+    try {
+        // First, or the next screen would sign in again by itself
+        CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+    } catch (e: Exception) {
+        Log.w(AUTH_TAG, "Failed to clear credential state: ${e.message}")
+    }
+    try {
+        Firebase.auth.currentUser?.delete()?.await()
+        true
+    } catch (e: Exception) {
+        Log.w(AUTH_TAG, "Could not delete the account", e)
+        false
+    } finally {
+        Firebase.auth.signOut()
+    }
+}
+
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit
@@ -208,6 +254,7 @@ fun AuthScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var isCheckingSession by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -225,6 +272,16 @@ fun AuthScreen(
             },
             scope = scope
         )
+    }
+
+    if (showPrivacy) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+        ) { PrivacyScreen(onBack = { showPrivacy = false }) }
+        return
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "auth_float")
@@ -377,6 +434,14 @@ fun AuthScreen(
                     )
                 }
             }
+
+            TextButton(
+                onClick = { showPrivacy = true },
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .height(48.dp)
+                    .testTag("auth_privacy_button")
+            ) { Text(stringResource(R.string.privacy_title)) }
 
             if (errorMessage != null) {
                 Spacer(modifier = Modifier.height(12.dp))

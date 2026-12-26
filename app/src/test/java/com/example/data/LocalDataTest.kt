@@ -1,0 +1,53 @@
+package com.example.data
+
+import android.app.AlarmManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.example.model.PetMood
+import com.example.model.UserProfile
+import com.example.reminders.Reminder
+import com.example.reminders.ReminderKind
+import com.example.reminders.Reminders
+import com.example.widget.PawsyWidgetState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+
+@RunWith(RobolectricTestRunner::class)
+class LocalDataTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test
+    fun `nothing of a deleted account stays on the phone`() {
+        val profile = UserProfile(userId = "me", petName = "Rex", petSpecies = "BOY")
+        Reminders.save(context, Reminder.suggestion(ReminderKind.MEDICINE))
+        OwnHome.remember(context, profile)
+        OwnMood.save(context, PetMood.WORKING)
+        Intro.setPending(context, "me", true)
+        SentRequests.remember(context, "me", "mia")
+        PawsyWidgetState.saveAndRefresh(
+            context, title = "Rex", message = "", badge = "", species = profile.speciesEnum, reactionType = null, mood = PetMood.HAPPY
+        )
+
+        LocalData.forget(context)
+
+        assertEquals(emptyList<Reminder>(), Reminders.all(context))
+        assertNull(shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm)
+        assertNull(OwnHome.current(context, "me", now = 0))
+        assertFalse(Intro.isPending(context, "me"))
+        assertEquals(emptySet<String>(), SentRequests.of(context, "me"))
+        assertEquals("Luna", PawsyWidgetState.read(context).title)
+    }
+
+    @Test
+    fun `requests are remembered for each account`() {
+        SentRequests.remember(context, "me", "mia")
+        SentRequests.remember(context, "me", "leo")
+        assertEquals(setOf("mia", "leo"), SentRequests.of(context, "me"))
+        assertEquals(emptySet<String>(), SentRequests.of(context, "you"))
+    }
+}
