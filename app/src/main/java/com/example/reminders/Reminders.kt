@@ -113,7 +113,7 @@ object Reminders {
             .putWaiting(before.filter { it.reminder.id !in dueIds } + due)
             .apply()
         val shown = due + backAgain
-        for (item in shown) ReminderNotification.show(context, item.reminder)
+        for (item in shown) ReminderNotification.show(context, item.reminder, now)
         schedule(context, now)
         if (shown.isNotEmpty()) PawsyWidgetState.refreshAll(context, onDrawn) else onDrawn()
     }

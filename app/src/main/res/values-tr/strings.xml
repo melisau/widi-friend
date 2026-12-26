@@ -373,6 +373,37 @@
     <string name="look_hair">Saç</string>
     <string name="look_outfit">Kıyafet</string>
     <string name="look_body">Boy ve ten</string>
+
+    <string name="reminder_says">%1$s: %2$s</string>
+    <string name="visit_answer_sent">%1$s: yola çıktı!</string>
+    <string-array name="reminder_lines_water">
+        <item>Ben içtim, sıra sende!</item>
+        <item>İç de sana böyle bakmayayım.</item>
+        <item>Çiçeğe su var, sana yok mu?</item>
+        <item>Sen iç, dansı benden!</item>
+        <item>Pişt! Su seni özlemiş.</item>
+    </string-array>
+    <string-array name="reminder_lines_medicine">
+        <item>Sen alana kadar buradayım.</item>
+        <item>Küçücük iş, hemen biter.</item>
+        <item>Önce bu, sonra her şey.</item>
+        <item>Bak, ben unutmadım!</item>
+        <item>Kendine iyi bak, olur mu?</item>
+    </string-array>
+    <string-array name="reminder_lines_work">
+        <item>Haydi başla, yanındayım!</item>
+        <item>Sen başla, gerisi gelir.</item>
+        <item>Telefonu bırak. Üç, iki...</item>
+        <item>Yarınki sen çok sevinecek.</item>
+        <item>Ben sustum, sahne senin.</item>
+    </string-array>
+    <string-array name="reminder_lines_other">
+        <item>Haber ver demiştin, geldim!</item>
+        <item>Ben unutmadım. Ya sen?</item>
+        <item>Tamam\'a bas, gurur duyayım.</item>
+        <item>Bu önemli, içime doğdu.</item>
+        <item>Alo? Benim, hatırlatman!</item>
+    </string-array>
     <string name="retry">Tekrar dene</string>
     <string name="offline_banner">İnternet yok. Gönderdiklerin bağlanınca iletilir.</string>
     <string name="offline_later">İnternet yok. Bağlanınca tamamlanacak.</string>

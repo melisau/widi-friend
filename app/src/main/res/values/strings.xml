@@ -374,6 +374,37 @@
     <string name="look_hair">Hair</string>
     <string name="look_outfit">Outfit</string>
     <string name="look_body">Height and skin</string>
+
+    <string name="reminder_says">%1$s: %2$s</string>
+    <string name="visit_answer_sent">%1$s: on the way!</string>
+    <string-array name="reminder_lines_water">
+        <item>My glass is up. Your turn!</item>
+        <item>Drink, or I keep staring.</item>
+        <item>Plants get water. You too!</item>
+        <item>You drink, I dance. Deal?</item>
+        <item>Psst. The water misses you.</item>
+    </string-array>
+    <string-array name="reminder_lines_medicine">
+        <item>I\'m staying until it\'s done.</item>
+        <item>A tiny step, then it\'s done.</item>
+        <item>First this, then the rest.</item>
+        <item>See? I remembered!</item>
+        <item>Take good care of yourself.</item>
+    </string-array>
+    <string-array name="reminder_lines_work">
+        <item>Go! I\'m right beside you.</item>
+        <item>Just begin, the rest follows</item>
+        <item>Phone down. Three, two...</item>
+        <item>Tomorrow you will be glad.</item>
+        <item>I\'m quiet. Your stage!</item>
+    </string-array>
+    <string-array name="reminder_lines_other">
+        <item>You asked me, so here I am!</item>
+        <item>I didn\'t forget. Did you?</item>
+        <item>Tap Done and make me proud.</item>
+        <item>It\'s important, I feel it.</item>
+        <item>Hello? It\'s your reminder!</item>
+    </string-array>
     <string name="retry">Try again</string>
     <string name="offline_banner">No internet. What you send goes out once you are connected.</string>
     <string name="offline_later">No internet. It will be done once you are connected.</string>

@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
@@ -49,6 +50,17 @@ class TurkishTextsTest {
             fun used(value: String) = placeholder.findAll(value).map { it.value }.toSet()
             assertEquals(key, used(text), used(turkish.getValue(key)))
         }
+    }
+
+    @Test
+    fun `the character has as many lines in Turkish`() {
+        val lists = listOf(R.array.reminder_lines_water, R.array.reminder_lines_medicine, R.array.reminder_lines_work, R.array.reminder_lines_other)
+        fun lines() = lists.map { context.resources.getStringArray(it).toList() }
+        val english = lines()
+        RuntimeEnvironment.setQualifiers("tr")
+        val turkish = lines()
+        assertEquals(english.map { it.size }, turkish.map { it.size })
+        assertEquals(emptySet<String>(), english.flatten().intersect(turkish.flatten().toSet()))
     }
 
     private fun texts(folder: String): Map<String, String> = buildMap {
