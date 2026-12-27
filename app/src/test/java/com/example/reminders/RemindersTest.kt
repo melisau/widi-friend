@@ -156,4 +156,31 @@ class RemindersTest {
         Reminders.deliver(context, at(21, 9))
         assertEquals(water, Reminders.current(context, at(21, 9)))
     }
+
+    @Test
+    fun `specific times ring only at chosen hours and round trip through json`() {
+        val exact = Reminder(
+            kind = ReminderKind.MEDICINE,
+            text = "Antibiotic",
+            start = 8 * 60 + 15,
+            specificTimes = listOf(21 * 60 + 30, 8 * 60 + 15, 14 * 60 + 45, 8 * 60 + 15)
+        )
+        assertEquals(listOf(8 * 60 + 15, 14 * 60 + 45, 21 * 60 + 30), exact.sortedSpecificTimes)
+        assertEquals(at(21, 8, 15), exact.next(at(21, 7)))
+        assertEquals(at(21, 14, 45), exact.next(at(21, 8, 15)))
+        assertEquals(at(21, 21, 30), exact.next(at(21, 14, 45)))
+        assertEquals(at(22, 8, 15), exact.next(at(21, 21, 30)))
+        assertEquals(at(21, 14, 45), exact.lastDue(at(21, 9), at(21, 16)))
+        assertEquals(390 * 60_000L, exact.staysMs)
+
+        val restored = Reminder.fromJson(exact.toJson())
+        assertEquals(exact.copy(specificTimes = exact.sortedSpecificTimes), restored)
+
+        Reminders.save(context, restored, at(21, 10))
+        assertEquals(at(21, 14, 45), alarms.peekNextScheduledAlarm()!!.triggerAtMs)
+        Reminders.deliver(context, at(21, 14, 45))
+        assertEquals(restored, Reminders.current(context, at(21, 14, 45)))
+        Reminders.done(context, restored.id, at(21, 14, 46))
+        assertEquals(at(21, 21, 30), alarms.peekNextScheduledAlarm()!!.triggerAtMs)
+    }
 }

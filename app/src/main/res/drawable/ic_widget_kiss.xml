@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Plump heart with tiny kiss sparkle -->
+    <path
+        android:fillColor="#FFD1DF"
+        android:pathData="M12,20.6c-0.3,0 -0.7,-0.1 -0.9,-0.3C6.8,16.8 3.5,13.8 3.5,9.6c0,-2.8 2.2,-5 4.9,-5c1.5,0 2.9,0.7 3.6,1.8c0.7,-1.1 2.1,-1.8 3.6,-1.8c2.7,0 4.9,2.2 4.9,5c0,4.2 -3.3,7.2 -7.6,10.7C12.7,20.5 12.3,20.6 12,20.6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.65"
+        android:pathData="M8.3,7.3c-1.1,0.1 -2,1 -2.1,2.1c0,0.4 0.3,0.7 0.7,0.7s0.7,-0.3 0.7,-0.6c0.1,-0.4 0.4,-0.7 0.8,-0.8c0.4,0 0.7,-0.4 0.6,-0.7C9,7.6 8.7,7.3 8.3,7.3z" />
+</vector>

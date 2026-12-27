@@ -62,7 +62,7 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <!-- Small sizes: the buttons that always fit; tapping the pet knocks -->
+    <!-- Small sizes: clear icon buttons that always fit; tapping the friend knocks -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -71,83 +71,51 @@
         android:orientation="horizontal"
         android:paddingTop="2dp">
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_btn_wave"
             android:layout_width="0dp"
-            android:layout_height="32dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
-            android:autoSizeMaxTextSize="10.5sp"
-            android:autoSizeMinTextSize="7sp"
-            android:autoSizeStepGranularity="0.5sp"
-            android:autoSizeTextType="uniform"
             android:background="@drawable/bg_widget_pill"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingLeft="3dp"
-            android:paddingRight="3dp"
-            android:text="@string/widget_action_wave"
-            android:textColor="#FFFFFF"
-            android:textSize="10.5sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/widget_action_wave"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_wave" />
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_btn_kiss"
             android:layout_width="0dp"
-            android:layout_height="32dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
-            android:autoSizeMaxTextSize="10.5sp"
-            android:autoSizeMinTextSize="7sp"
-            android:autoSizeStepGranularity="0.5sp"
-            android:autoSizeTextType="uniform"
             android:background="@drawable/bg_widget_pill"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingLeft="3dp"
-            android:paddingRight="3dp"
-            android:text="@string/widget_action_kiss"
-            android:textColor="#FFD1DF"
-            android:textSize="10.5sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/widget_action_kiss"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_kiss" />
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_btn_rest"
             android:layout_width="0dp"
-            android:layout_height="32dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
-            android:autoSizeMaxTextSize="10.5sp"
-            android:autoSizeMinTextSize="7sp"
-            android:autoSizeStepGranularity="0.5sp"
-            android:autoSizeTextType="uniform"
             android:background="@drawable/bg_widget_pill"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingLeft="3dp"
-            android:paddingRight="3dp"
-            android:text="@string/widget_action_rest"
-            android:textColor="#D9F0FF"
-            android:textSize="10.5sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/widget_action_rest"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_rest" />
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_btn_sleep"
             android:layout_width="0dp"
-            android:layout_height="32dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
-            android:autoSizeMaxTextSize="10.5sp"
-            android:autoSizeMinTextSize="7sp"
-            android:autoSizeStepGranularity="0.5sp"
-            android:autoSizeTextType="uniform"
             android:background="@drawable/bg_widget_pill"
-            android:gravity="center"
-            android:maxLines="1"
-            android:paddingLeft="3dp"
-            android:paddingRight="3dp"
-            android:text="@string/widget_action_sleep"
-            android:textColor="#D8CCFF"
-            android:textSize="10.5sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/widget_action_sleep"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_sleep" />
     </LinearLayout>
 </LinearLayout>
