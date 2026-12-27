@@ -1,0 +1,77 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { listenForVisits } = require("./listen");
+
+const NOW = 1_800_000_000_000;
+const visit = (at, status = "SENT") => ({ status, createdAt: { toMillis: () => at } });
+
+function setup({ saved = null, tell } = {}) {
+  const queries = [];
+  const db = {
+    collection: () => ({
+      where: (_field, _op, from) => ({
+        orderBy: () => ({
+          onSnapshot: (next, error) => {
+            const query = { from: from.toMillis(), next, error, stopped: false };
+            queries.push(query);
+            return () => { query.stopped = true; };
+          },
+        }),
+      }),
+    }),
+  };
+  const store = { value: saved, read: () => store.value, write: (until) => { store.value = until; } };
+  const told = [];
+  const errors = [];
+  const listener = listenForVisits({
+    db, store, now: () => NOW, retryDelays: [1, 1],
+    tell: tell ?? (async (id) => told.push(id)),
+    onError: (error) => errors.push(error.message),
+  });
+  const arrive = async (docs, type = "added") => {
+    queries.at(-1).next({ docChanges: () => Object.entries(docs).map(([id, data]) => ({ type, doc: { id, data: () => data } })) });
+    await listener.idle();
+  };
+  return { queries, store, told, errors, listener, arrive };
+}
+
+test("a new visit is told once, a change of it or one that was opened is not", async () => {
+  const { told, store, arrive, listener } = setup();
+  await arrive({ a: visit(NOW + 1) });
+  await arrive({ a: visit(NOW + 1, "SEEN") }, "modified");
+  await arrive({ b: visit(NOW + 2, "SEEN") });
+  listener.renew();
+  await arrive({ a: visit(NOW + 1), c: visit(NOW + 3) });
+  assert.deepEqual(told, ["a", "c"]);
+  assert.equal(store.value, NOW + 3);
+});
+
+test("the first start leaves old visits alone, a later one makes up for a day at most", () => {
+  assert.equal(setup().queries[0].from, NOW - 60_000);
+  assert.equal(setup({ saved: NOW - 3_600_000 }).queries[0].from, NOW - 3_660_000);
+  assert.equal(setup({ saved: 5 }).queries[0].from, NOW - 24 * 3_600_000 - 60_000);
+});
+
+test("a failed try is repeated, and one visit that never works does not hold up the next", async () => {
+  const tries = [];
+  const { arrive, errors, store } = setup({
+    tell: async (id) => {
+      tries.push(id);
+      if (id === "bad" || tries.length === 1) throw new Error("down");
+    },
+  });
+  await arrive({ a: visit(NOW + 1), bad: visit(NOW + 2), c: visit(NOW + 3) });
+  assert.deepEqual(tries, ["a", "a", "bad", "bad", "bad", "c"]);
+  assert.equal(errors.length, 4);
+  assert.equal(store.value, NOW + 3);
+});
+
+test("a listener that broke starts again", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { queries, errors } = setup();
+  queries[0].error(new Error("gone"));
+  t.mock.timers.tick(30_000);
+  assert.equal(queries.length, 2);
+  assert.ok(queries[0].stopped);
+  assert.deepEqual(errors, ["gone"]);
+});

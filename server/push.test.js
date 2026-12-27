@@ -65,10 +65,7 @@ test("nothing is sent to somebody without a phone", async () => {
   assert.equal(messaging.sent.length, 0);
 });
 
-test("the function listens to the database of the app", () => {
+test("the server listens to the database of the app", () => {
   const { database } = JSON.parse(fs.readFileSync(path.join(__dirname, "../firebase.json"), "utf8")).firestore[0];
-  const { tellAboutVisit } = require("./index");
-  const trigger = tellAboutVisit.__endpoint.eventTrigger;
-  assert.equal(trigger.eventFilters.database, database);
-  assert.equal(trigger.eventFilterPathPatterns.document, "interactions/{visitId}");
+  assert.ok(fs.readFileSync(path.join(__dirname, "index.js"), "utf8").includes(`const DATABASE = "${database}"`));
 });

@@ -443,7 +443,7 @@
     <string name="privacy_who_title">Kim görür</string>
     <string name="privacy_who_text">Arkadaş kodunu bilen kişi karakterini ve takma adını görür. Onayladığın arkadaşların ayrıca modunu, havanı ve onlara gönderdiklerini görür. E-posta adresini ve kimi engellediğini uygulamada kimse görmez.</string>
     <string name="privacy_where_title">Nerede durur</string>
-    <string name="privacy_where_text">Uygulamanın giriş ve veri için kullandığı Google Firebase sunucularında. Uygulamada reklam ve kullanım takibi yoktur, verilerin satılmaz.</string>
+    <string name="privacy_where_text">Uygulamanın giriş ve veri için kullandığı Google Firebase sunucularında. Ziyaret bildirimleri uygulamanın kendi sunucusundan geçer, ziyaretler orada saklanmaz. Uygulamada reklam ve kullanım takibi yoktur, verilerin satılmaz.</string>
     <string name="privacy_place_title">Konum</string>
     <string name="privacy_place_text">Yalnızca bulunduğun yerin havasını açarsan kullanılır. Yerin yaklaşık 10 kilometreye yuvarlanır, hava durumu için Open-Meteo.com\'a gönderilir ve bu telefonda saklanır. Arkadaşların havayı görür, yerini görmez.</string>
     <string name="privacy_phone_title">Yalnızca bu telefonda</string>
