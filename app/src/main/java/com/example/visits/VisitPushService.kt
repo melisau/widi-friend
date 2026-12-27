@@ -22,7 +22,7 @@ import kotlinx.coroutines.withTimeout
 import java.util.Date
 
 /**
- * Lets the server tell this phone about a visit at once (functions/push.js). [VisitChecks] goes on
+ * Lets the server tell this phone about a visit at once (server/push.js). [VisitChecks] goes on
  * next to it, for phones without Google Play services and for messages that got lost.
  */
 object VisitPush {
@@ -46,7 +46,7 @@ object VisitPush {
         answerSoon { repository(context).rememberDevice(userId, deviceId) }
     }
 
-    /** What functions/push.js has sent, null if it is something else. */
+    /** What server/push.js has sent, null if it is something else. */
     internal fun visitOf(data: Map<String, String>): PetInteraction? {
         if (data["kind"] != "visit") return null
         return PetInteraction(

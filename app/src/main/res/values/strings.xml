@@ -444,7 +444,7 @@
     <string name="privacy_who_title">Who sees it</string>
     <string name="privacy_who_text">Whoever has your friend code sees your character and nickname. Friends you approved also see your mood, your weather and what you send them. Nobody in the app sees your email address or whom you blocked.</string>
     <string name="privacy_where_title">Where it is stored</string>
-    <string name="privacy_where_text">On the servers of Google Firebase, which the app uses for signing in and for its data. The app has no ads and no usage tracking, and your data is not sold.</string>
+    <string name="privacy_where_text">On the servers of Google Firebase, which the app uses for signing in and for its data. Visit notifications pass through the app\'s own server, which does not store the visits. The app has no ads and no usage tracking, and your data is not sold.</string>
     <string name="privacy_place_title">Location</string>
     <string name="privacy_place_text">Only if you switch on the weather where you are. Your place is rounded to about 10 kilometres, sent to Open-Meteo.com for the weather and kept on this phone. Friends see the weather, never the place.</string>
     <string name="privacy_phone_title">Only on this phone</string>

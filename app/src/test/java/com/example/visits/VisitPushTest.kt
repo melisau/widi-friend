@@ -22,7 +22,7 @@ class VisitPushTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val now = 1_800_000_000_000L
 
-    /** As functions/push.js sends it. */
+    /** As server/push.js sends it. */
     private fun data(id: String = "v1", at: Long = now) = mapOf(
         "kind" to "visit", "id" to id, "createdAt" to "$at", "senderUid" to "mia", "recipientUid" to "me",
         "senderPetName" to "Pip", "senderPetSpecies" to "PIP", "senderOwnerLabel" to "Mia", "senderMood" to "HAPPY",

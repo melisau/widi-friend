@@ -19,4 +19,8 @@ debug.keystore
 .android-preview/
 *-debug.log
 node_modules/
+# Keys of the server: this repository is public
+*firebase-key*.json
+*firebase-adminsdk*.json
+server/told-until
 

@@ -1,0 +1,26 @@
+[Unit]
+Description=widifriend: tells phones about visits
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/opt/widifriend/node/bin/node /opt/widifriend/app/index.js
+Restart=always
+RestartSec=30
+# A user of its own that exists only while this runs, and may write nowhere but in its own folder
+DynamicUser=yes
+StateDirectory=widifriend
+LoadCredential=firebase-key.json:/etc/widifriend/firebase-key.json
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+# Leaves the rest of the server to the others
+MemoryMax=300M
+CPUQuota=25%
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
