@@ -653,6 +653,7 @@ test("Deleting an account removes everything about it, in the order of PetReposi
     await db.doc(`users/${ALICE_UID}/friendRequests/${CHARLIE_UID}`).set({ fromUid: CHARLIE_UID });
     await db.doc(`users/${CHARLIE_UID}/friendRequests/${ALICE_UID}`).set({ fromUid: ALICE_UID });
     await db.doc(`users/${ALICE_UID}/blocks/x`).set({ blockedUid: "x" });
+    await db.doc(`users/${ALICE_UID}/devices/phone1`).set({ updatedAt: past });
     await db.doc("interactions/sent").set(visit(ALICE_UID, BOB_UID));
     await db.doc("interactions/received").set(visit(BOB_UID, ALICE_UID));
     await db.doc("interactions/others").set(visit(BOB_UID, CHARLIE_UID));
@@ -678,7 +679,7 @@ test("Deleting an account removes everything about it, in the order of PetReposi
     const visits = await assertSucceeds(db.collection("interactions").where("participantUids", "array-contains", ALICE_UID).get());
     await remove(visits.docs.map((d) => d.ref));
     const code = await assertSucceeds(db.doc("friendCodes/PAW123").get());
-    await remove([...(code.exists ? [code.ref] : []), db.doc(`users/${ALICE_UID}`)]);
+    await remove([...(await own("devices")), ...(code.exists ? [code.ref] : []), db.doc(`users/${ALICE_UID}`)]);
   }
 
   await testEnv.withSecurityRulesDisabled(async (context) => {
@@ -687,9 +688,25 @@ test("Deleting an account removes everything about it, in the order of PetReposi
     for (const name of ["users", "homes", "friendCodes", "interactions"]) {
       (await all.collection(name).get()).forEach((d) => left.push(d.ref.path));
     }
-    for (const name of ["friends", "friendRequests", "blocks"]) {
+    for (const name of ["friends", "friendRequests", "blocks", "devices"]) {
       (await all.collectionGroup(name).get()).forEach((d) => left.push(d.ref.path));
     }
     assert.deepEqual(left.sort(), ["interactions/others", `users/${BOB_UID}`]);
   });
+});
+
+test("Only the owner saves, sees and removes their phones, with nothing but the time", async () => {
+  const phone = (uid) => testEnv.authenticatedContext(uid).firestore().doc(`users/${ALICE_UID}/devices/fA1_b-2`);
+  const now = () => new Date(Date.now() - 1000);
+  await assertFails(phone(BOB_UID).set({ updatedAt: now() }));
+  await assertFails(phone(ALICE_UID).set({}));
+  await assertFails(phone(ALICE_UID).set({ updatedAt: now(), note: "x" }));
+  await assertFails(phone(ALICE_UID).set({ updatedAt: new Date(Date.now() + 60000) }));
+  await assertSucceeds(phone(ALICE_UID).set({ updatedAt: now() }));
+  await assertSucceeds(phone(ALICE_UID).set({ updatedAt: now() }));
+  await assertFails(phone(BOB_UID).get());
+  await assertFails(phone(BOB_UID).parent.get());
+  await assertFails(phone(BOB_UID).delete());
+  await assertFails(testEnv.unauthenticatedContext().firestore().doc(`users/${ALICE_UID}/devices/fA1_b-2`).get());
+  await assertSucceeds(phone(ALICE_UID).delete());
 });

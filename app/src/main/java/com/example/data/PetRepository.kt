@@ -14,6 +14,7 @@ import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.UserProfile
 import com.example.visits.VisitReply
+import com.google.android.gms.tasks.Task
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -55,6 +56,9 @@ class PetRepository(
 
     private fun blockRef(ownerUid: String, blockedUid: String) =
         db.collection("users").document(ownerUid).collection("blocks").document(blockedUid)
+
+    private fun deviceRef(ownerUid: String, deviceId: String) =
+        db.collection("users").document(ownerUid).collection("devices").document(deviceId)
 
     private fun homeRef(ownerUid: String) = db.collection("homes").document(ownerUid)
 
@@ -152,6 +156,28 @@ class PetRepository(
             handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
+    }
+
+    /** From now on the server tells the phone [deviceId] about visits to [userId]. */
+    suspend fun rememberDevice(userId: String, deviceId: String): Result<Unit> =
+        changeDevice(userId, deviceId) { it.set(mapOf("updatedAt" to FieldValue.serverTimestamp())) }
+
+    suspend fun forgetDevice(userId: String, deviceId: String): Result<Unit> =
+        changeDevice(userId, deviceId) { it.delete() }
+
+    private suspend fun changeDevice(
+        userId: String,
+        deviceId: String,
+        change: (DocumentReference) -> Task<Void>
+    ): Result<Unit> = try {
+        check(requireUserId() == userId) { "Account changed; please retry." }
+        change(deviceRef(userId, deviceId)).await()
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.WRITE, "users/$userId/devices")
+        Result.failure(e)
     }
 
     /** Whether a saved friend has saved me too, or at least has a request of mine. */
@@ -706,7 +732,14 @@ class PetRepository(
                     .get(Source.SERVER).await().documents.map { it.reference }
             )
             val code = db.collection("friendCodes").document(profile.friendCode).get(Source.SERVER).await()
-            delete(listOfNotNull(code.reference.takeIf { code.getString("ownerUid") == uid }, userRef))
+            val devices = try {
+                own("devices")
+            } catch (e: FirebaseFirestoreException) {
+                // Rules from before there were devices: then none could be saved either
+                if (!isRefused(e)) throw e
+                emptyList()
+            }
+            delete(devices + listOfNotNull(code.reference.takeIf { code.getString("ownerUid") == uid }, userRef))
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

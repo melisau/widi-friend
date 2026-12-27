@@ -297,6 +297,20 @@ service cloud.firestore {
                                  userId != blockedUid &&
                                  isValidBlock(incoming(), blockedUid);
       }
+
+      // --- /users/{userId}/devices/{deviceId}: the phones that are told about a visit at once ---
+      match /devices/{deviceId} {
+        allow get, delete: if isSignedIn() && isValidId(userId) && isValidId(deviceId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create, update: if isSignedIn() &&
+                                 isValidId(userId) &&
+                                 isValidId(deviceId) &&
+                                 request.auth.uid == userId &&
+                                 incoming().keys().hasOnly(['updatedAt']) &&
+                                 incoming().keys().hasAll(['updatedAt']) &&
+                                 isValidTimestamp(incoming().updatedAt);
+      }
     }
 
     // --- /homes/{userId}: the little that approved friends see, never a place ---

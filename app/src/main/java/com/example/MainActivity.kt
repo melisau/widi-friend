@@ -105,6 +105,7 @@ import com.example.ui.screens.PrivacyScreen
 import com.example.ui.screens.ProfileWidgetScreen
 import com.example.ui.theme.PawsyTheme
 import com.example.visits.VisitChecks
+import com.example.visits.VisitPush
 import com.example.weather.LocalWeather
 import com.example.widget.PawsyWidgetState
 import com.google.firebase.Firebase
@@ -256,7 +257,10 @@ private fun PawsyAppContent(
         }
     }
 
-    LaunchedEffect(currentUserId) { VisitChecks.start(context.applicationContext) }
+    LaunchedEffect(currentUserId) {
+        VisitChecks.start(context.applicationContext)
+        VisitPush.start(context.applicationContext, currentUserId)
+    }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -497,7 +501,10 @@ private fun PawsyAppContent(
                                     onSaveProfile = viewModel::updateMyPet,
                                     onSignOut = {
                                         VisitChecks.stop(context.applicationContext)
-                                        signOut(credentialManager, scope)
+                                        signOut(
+                                            credentialManager, scope,
+                                            beforeSignOut = { VisitPush.stop(context.applicationContext, currentUserId) }
+                                        )
                                     },
                                     onOpenPrivacy = { showPrivacy = true },
                                     onDeleteAccount = {

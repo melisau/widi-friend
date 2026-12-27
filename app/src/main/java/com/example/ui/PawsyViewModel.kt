@@ -343,8 +343,10 @@ class PawsyViewModel(
         items.forEach { if (it.id.isNotBlank()) seenInteractionIds.add(it.id) }
 
         if (freshIncoming != null) {
-            val hasKnocked = VisitInbox.claim(appContext, freshIncoming) &&
+            // The push may have been faster and has shown it already
+            val hasKnocked = if (VisitInbox.claim(appContext, freshIncoming)) {
                 VisitNotificationHelper.showVisitNotification(appContext, freshIncoming)
+            } else VisitNotificationHelper.isAudible(appContext)
             triggerIncomingAnimation(freshIncoming, knock = !hasKnocked)
             // The others arrived together with it and are in the feed: their senders know it too
             viewModelScope.launch {

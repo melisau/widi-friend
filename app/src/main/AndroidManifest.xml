@@ -65,6 +65,18 @@
         <receiver
             android:name=".notifications.VisitReplyReceiver"
             android:exported="false" />
+
+        <!-- Visits that the server announces at once. Phones are known by their installation id, not by a token. -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+        <service
+            android:name=".visits.VisitPushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

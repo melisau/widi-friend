@@ -64,6 +64,10 @@ object VisitNotificationHelper {
         }
     }
 
+    /** Whether a notification that is already there has knocked. */
+    fun isAudible(context: Context): Boolean =
+        NotificationManagerCompat.from(context).areNotificationsEnabled() && channel.isAudible(context)
+
     /** The visit plays in the app now, or it has been answered. */
     fun cancel(context: Context, visitId: String) = NotificationManagerCompat.from(context).cancel(visitId.hashCode())
 
