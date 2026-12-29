@@ -28,6 +28,20 @@ class CharacterSheetTest {
     }
 
     @Test
+    fun `draw ready characters and faces`() {
+        val turns = listOf(0f, 40f, 90f, 135f, 180f, -90f)
+        turning("ready_women", ReadyCharacter.women.map { it.species to it.style }, turns)
+        turning("ready_men", ReadyCharacter.men.map { it.species to it.style }, turns)
+        val woman = AvatarStyle.defaultFor(PetSpecies.GIRL)
+        val man = AvatarStyle.defaultFor(PetSpecies.BOY)
+        val faces = EyeShape.entries.map { PetSpecies.GIRL to woman.copy(eyeShape = it, eyeColor = EyeColor.entries[it.ordinal]) } +
+            EyeShape.entries.map { PetSpecies.BOY to man.copy(eyeShape = it, eyeColor = EyeColor.entries[it.ordinal]) } +
+            Glasses.entries.map { PetSpecies.GIRL to woman.copy(glasses = it, frameColor = FrameColor.entries[it.ordinal]) } +
+            Beard.entries.map { PetSpecies.BOY to man.copy(beard = it) }
+        turning("faces", faces, listOf(0f, 40f, -90f))
+    }
+
+    @Test
     fun `draw couple and reactions`() {
         val poses = listOf(
             PetPoseState(), PetPoseState(yawDeg = 45f), PetPoseState(yawDeg = 90f), PetPoseState(yawDeg = 180f),
@@ -187,7 +201,7 @@ class CharacterSheetTest {
         val looks = PetSpecies.entries.filter { !it.isHuman }.map { it to AvatarStyle.defaultFor(it) } +
             HairStyle.entries.flatMap { hair ->
                 listOf(PetSpecies.GIRL, PetSpecies.BOY).map { it to AvatarStyle.defaultFor(it).copy(hairStyle = hair) }
-            }
+            } + (ReadyCharacter.women + ReadyCharacter.men).map { it.species to it.style }
         for ((species, style) in looks) {
             var previous: IntArray? = null
             for (yaw in 0..360 step 3) {
@@ -233,6 +247,23 @@ class CharacterSheetTest {
                 canvas.save()
                 canvas.translate((index % columns) * w.toFloat(), (row * rowsEach + index / columns) * h.toFloat())
                 Pet3DRenderer.drawPet(canvas, w.toFloat(), h.toFloat(), species, pose, transparentMode = true)
+                canvas.restore()
+            }
+        }
+        save(name, bitmap)
+    }
+
+    /** One column for each look, one row for each turn. */
+    private fun turning(name: String, looks: List<Pair<PetSpecies, AvatarStyle>>, turns: List<Float>) {
+        val cell = 260
+        val bitmap = Bitmap.createBitmap(cell * looks.size, cell * turns.size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(222, 226, 236))
+        looks.forEachIndexed { column, (species, style) ->
+            turns.forEachIndexed { row, yaw ->
+                canvas.save()
+                canvas.translate(column * cell.toFloat(), row * cell.toFloat())
+                Pet3DRenderer.drawPet(canvas, cell.toFloat(), cell.toFloat(), species, PetPoseState(yawDeg = yaw), transparentMode = true, avatarStyle = style)
                 canvas.restore()
             }
         }

@@ -54,7 +54,9 @@ private class HairShape(
     val curtain: Boolean = false,
     /** Where the long hair starts, measured from the nose; behind 94 degrees it is tucked behind the ears. */
     val curtainFrom: Float = 62f * RAD,
-    val ears: Boolean = true
+    val ears: Boolean = true,
+    /** Size of the hair ball around the head, which has the size 1. */
+    val volume: Float = 1.09f
 )
 
 private val HAIR_SHAPES: Map<HairStyle, HairShape> = HairStyle.entries.associateWith { style ->
@@ -68,6 +70,14 @@ private val HAIR_SHAPES: Map<HairStyle, HairShape> = HairStyle.entries.associate
         HairStyle.CURLY -> HairShape(floatArrayOf(-1f, 0.02f, -0.78f, -0.34f, -0.54f, -0.22f, -0.28f, -0.38f, 0f, -0.24f, 0.28f, -0.38f, 0.54f, -0.22f, 0.78f, -0.34f, 1f, 0.02f), true, 0.62f, ears = false)
         HairStyle.SPIKY -> HairShape(floatArrayOf(-1f, -0.02f, -0.74f, -0.40f, -0.44f, -0.12f, -0.18f, -0.50f, 0.10f, -0.10f, 0.36f, -0.50f, 0.62f, -0.16f, 0.80f, -0.40f, 1f, -0.02f), false, 0.56f)
         HairStyle.SWEPT -> HairShape(floatArrayOf(-1f, 0.02f, -0.84f, -0.32f, -0.60f, -0.58f, -0.22f, -0.66f, 0.10f, -0.72f, 0.58f, -0.60f, 0.84f, -0.34f, 1f, 0.02f), true, 0.74f)
+        HairStyle.BUN, HairStyle.BUNS -> HairShape(floatArrayOf(-1f, 0.02f, -0.86f, -0.26f, -0.58f, -0.52f, -0.10f, -0.70f, 0.40f, -0.60f, 0.82f, -0.30f, 1f, 0.02f), true, 0.52f, volume = 1.06f)
+        HairStyle.BRAIDS -> HairShape(floatArrayOf(-1f, -0.02f, -0.80f, -0.24f, -0.42f, -0.46f, 0f, -0.78f, 0.42f, -0.46f, 0.80f, -0.24f, 1f, -0.02f), true, 0.62f)
+        HairStyle.BANGS -> HairShape(floatArrayOf(-1f, 0.04f, -0.86f, -0.16f, -0.70f, -0.27f, 0f, -0.31f, 0.70f, -0.27f, 0.86f, -0.16f, 1f, 0.04f), true, 0.72f, curtain = true, ears = false)
+        HairStyle.PIXIE -> HairShape(floatArrayOf(-1f, 0.18f, -0.84f, -0.10f, -0.50f, -0.24f, 0.05f, -0.30f, 0.46f, -0.62f, 0.80f, -0.34f, 1f, 0.12f), true, 0.60f)
+        HairStyle.PARTED -> HairShape(floatArrayOf(-1f, -0.02f, -0.82f, -0.34f, -0.52f, -0.70f, -0.20f, -0.52f, 0.30f, -0.34f, 0.74f, -0.24f, 1f, -0.02f), true, 0.52f)
+        HairStyle.QUIFF -> HairShape(floatArrayOf(-1f, -0.10f, -0.86f, -0.44f, -0.50f, -0.58f, 0f, -0.62f, 0.50f, -0.58f, 0.86f, -0.44f, 1f, -0.10f), true, 0.46f, volume = 1.05f)
+        HairStyle.BUZZ -> HairShape(floatArrayOf(-1f, -0.12f, -0.88f, -0.46f, -0.55f, -0.56f, 0f, -0.60f, 0.55f, -0.56f, 0.88f, -0.46f, 1f, -0.12f), true, 0.46f, volume = 1.02f)
+        HairStyle.AFRO -> HairShape(floatArrayOf(-1f, 0.02f, -0.80f, -0.32f, -0.52f, -0.40f, -0.26f, -0.50f, 0f, -0.44f, 0.26f, -0.50f, 0.52f, -0.40f, 0.80f, -0.32f, 1f, 0.02f), true, 0.62f, ears = false, volume = 1.14f)
     }
 }
 
@@ -94,6 +104,16 @@ private val CURLS = floatArrayOf(
     0f, 40f, 45f, 34f, 90f, 34f, 135f, 34f, 180f, 34f, 225f, 34f, 270f, 34f, 315f, 34f,
     72f, 4f, 112f, 2f, 152f, 0f, 192f, 2f, 232f, 0f, 288f, 4f, 260f, 2f,
     88f, -26f, 130f, -30f, 165f, -32f, 200f, -32f, 235f, -30f, 272f, -26f
+)
+
+/** Hair brushed up from the forehead. */
+private val QUIFF = floatArrayOf(
+    -38f, 58f, 1.36f, -14f, 60f, 1.50f, 12f, 60f, 1.52f, 38f, 58f, 1.40f,
+    -60f, 72f, 1.30f, 60f, 72f, 1.32f, 110f, 74f, 1.26f, 250f, 74f, 1.26f, 180f, 70f, 1.22f
+)
+/** Short ends at the neck and one at the crown. */
+private val PIXIE_ENDS = floatArrayOf(
+    150f, 66f, 1.24f, 215f, 60f, 1.24f, 116f, -24f, 1.18f, 148f, -30f, 1.20f, 180f, -30f, 1.20f, 212f, -30f, 1.20f, 244f, -24f, 1.18f
 )
 
 private const val INK = 0xFF3B2320.toInt()
@@ -176,6 +196,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
 
         if (shape.curtain) backCurtain()
         if (style.hairStyle == HairStyle.PONYTAIL && rig.cosY > 0f) ponytail()
+        tiedHair(inFront = false)
         // Somebody who sits has the thighs in front of the body
         val legsInFront = pose.sitAmount > 0.4f && rig.cosY > -0.2f
         if (!legsInFront) legs()
@@ -189,6 +210,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         head()
         if (shape.curtain) frontCurtain()
         if (style.hairStyle == HairStyle.PONYTAIL && rig.cosY <= 0f) ponytail()
+        tiedHair(inFront = true)
         if (leftOverFace) arm(false, left)
         if (rightOverFace) arm(true, right)
         canvas.restore()
@@ -390,7 +412,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         val turn = side * rig.faceYaw
         // Where the face reaches the outline there is no hair in front of the cheek.
         val faceAtEdge = smooth((turn + shape.side - 72f * RAD) / (18f * RAD)) * smooth((HALF_PI + shape.side - turn) / (18f * RAD))
-        return 1.09f + 0.05f * max(0f, -turn / HALF_PI).coerceAtMost(1f) * rig.cosY.coerceAtLeast(0f).let { 1f - it } -
+        return shape.volume + 0.05f * max(0f, -turn / HALF_PI).coerceAtMost(1f) * rig.cosY.coerceAtLeast(0f).let { 1f - it } -
             0.15f * faceAtEdge * smooth((t + 0.62f) / 0.34f)
     }
 
@@ -403,7 +425,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
                 val i = if (side == 1) k else STEPS - k
                 val t = -1f + (nape + 1f) * (1f - cos(i / STEPS.toFloat() * HALF_PI))
                 val x = side * rx * headWidth(t) * hairRadius(side.toFloat(), t)
-                val y = headCy + ry * (if (t < 0f) t * 1.13f else t)
+                val y = headCy + ry * (if (t < 0f) t * (shape.volume + 0.04f) else t)
                 if (p.isEmpty) p.moveTo(x, y) else p.lineTo(x, y)
             }
             if (side == 1) {
@@ -421,7 +443,10 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             HairStyle.SPIKY -> tufts(extras, SPIKES, 0.30f, 0f)
             HairStyle.MESSY -> tufts(extras, TUFTS, 0.42f, 0.16f)
             HairStyle.SWEPT -> tufts(extras, WAVES, 0.46f, 0.06f)
-            HairStyle.CURLY -> curls(extras)
+            HairStyle.QUIFF -> tufts(extras, QUIFF, 0.34f, 0.02f)
+            HairStyle.PIXIE -> tufts(extras, PIXIE_ENDS, 0.36f, 0.10f)
+            HairStyle.CURLY -> curls(extras, 1f)
+            HairStyle.AFRO -> curls(extras, 1.13f)
             else -> Unit
         }
         // Outline everything first, then fill everything: the pieces melt into one silhouette.
@@ -430,8 +455,13 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         canvas.drawPath(p, fill)
         if (!extras.isEmpty) canvas.drawPath(extras, fill)
 
-        if (style.hairStyle == HairStyle.CURLY) curlLines() else strands()
-        shine()
+        when (style.hairStyle) {
+            HairStyle.CURLY -> curlLines(1f)
+            HairStyle.AFRO -> curlLines(1.13f)
+            HairStyle.BUZZ -> Unit
+            else -> strands()
+        }
+        if (style.hairStyle != HairStyle.BUZZ) shine()
     }
 
     private fun tufts(p: Path, spots: FloatArray, halfBase: Float, droop: Float) {
@@ -455,22 +485,22 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         }
     }
 
-    private fun curls(p: Path) {
+    private fun curls(p: Path, size: Float) {
         for (i in CURLS.indices step 2) {
             val az = CURLS[i] * RAD + rig.faceYaw
             val el = CURLS[i + 1] * RAD
-            p.addCircle(cos(el) * sin(az) * rx * 0.98f, headCy - sin(el) * ry * 1.02f, rx * 0.33f, Path.Direction.CW)
+            p.addCircle(cos(el) * sin(az) * rx * 0.98f * size, headCy - sin(el) * ry * 1.02f * size, rx * 0.33f * size, Path.Direction.CW)
         }
     }
 
-    private fun curlLines() {
+    private fun curlLines(size: Float) {
         val brush = rig.line(withAlpha(hair.shadowHex, 170), ink * 1.4f)
         for (i in CURLS.indices step 2) {
             val az = CURLS[i] * RAD + rig.faceYaw
             val el = CURLS[i + 1] * RAD
             if (cos(el) * cos(az) < 0.25f) continue
-            val x = cos(el) * sin(az) * rx * 0.98f
-            val y = headCy - sin(el) * ry * 1.02f
+            val x = cos(el) * sin(az) * rx * 0.98f * size
+            val y = headCy - sin(el) * ry * 1.02f * size
             val r = rx * 0.15f
             canvas.drawArc(x - r, y - r, x + r, y + r, 20f + i * 37f, 230f, false, brush)
         }
@@ -488,8 +518,8 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             val end = if (abs(across) < 1f) fringeAt(across) - 0.06f else shape.nape - 0.04f
             for (j in 0..5) {
                 val t = -0.86f + (end + 0.86f) * j / 5f
-                val x = rx * 1.04f * headWidth(t) * sin(angle)
-                val y = headCy + ry * t * (if (t < 0f) 1.10f else 1f)
+                val x = rx * (shape.volume - 0.05f) * headWidth(t) * sin(angle)
+                val y = headCy + ry * t * (if (t < 0f) shape.volume + 0.01f else 1f)
                 if (j == 0) p.moveTo(x, y) else p.lineTo(x, y)
             }
         }
@@ -514,6 +544,9 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         }
         return f[f.size - 1]
     }
+
+    /** How far around the head the skin of the face reaches at height [t]. */
+    private fun sideAt(t: Float) = shape.side + (SIDE_BOTTOM - shape.side) * smooth((t - 0.05f) / 0.45f)
 
     /** The visible part of the face, cut out of the hair ball. */
     private fun skinWindow(skinFill: Shader) {
@@ -543,8 +576,6 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             lastY = y
             lastClamped = clamped
         }
-
-        fun sideAt(t: Float) = shape.side + (SIDE_BOTTOM - shape.side) * smooth((t - 0.05f) / 0.45f)
 
         val f = shape.fringe
         for (i in 0 until f.size - 2 step 2) {
@@ -592,24 +623,81 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
     private fun face() {
         val faceY = headCy + ry * 0.16f + pose.lookY * b * 0.04f
         val blush = if (pose.angryAmount > 0.3f) 0xFFFF5252.toInt() else 0xFFFF8DA1.toInt()
+        val size = if (style.eyeShape == EyeShape.BIG) 1.20f else 1f
         val look = CharacterRig.EyeLook(
-            color = 0xFF2A1816.toInt(), iris = 0xFF85503A.toInt(), rx = 0.098f, ry = if (isGirl) 0.130f else 0.116f,
-            lashes = isGirl, brow = blend(hair.shadowHex, INK, 0.35f), browWidth = if (isGirl) 0.044f else 0.058f
+            color = 0xFF2A1816.toInt(), iris = style.eyeColor.hex, rx = 0.098f * size, ry = (if (isGirl) 0.130f else 0.116f) * size,
+            lashes = isGirl, brow = blend(hair.shadowHex, INK, 0.35f), browWidth = if (isGirl) 0.044f else 0.058f, shape = style.eyeShape
         )
-        if (!isGirl) {
-            canvas.save()
-            canvas.clipPath(headPath())
-            rig.onFace(0f, headCy + ry * 0.80f, rx * 0.80f) { stubble(it) }
-            canvas.restore()
-        }
+        if (!isGirl) beard(faceY)
         for (side in intArrayOf(-1, 1)) {
             rig.onFace(side * 0.60f, faceY + b * 0.155f, rx * 0.95f) { rig.cheek(b, blush, it) }
-            rig.onFace(side * 0.40f, faceY, rx * 0.97f) { rig.eye(b, side < 0, look, it) }
+            rig.onFace(side * EYE_AZIMUTH, faceY, rx * 0.97f) { rig.eye(b, side < 0, look, it) }
         }
         rig.onFace(0f, faceY + b * 0.095f, rx * 0.98f) {
             rig.oval(0f, 0f, b * 0.022f, b * 0.016f, rig.fill(withAlpha(skinInk, (it * 150).toInt())))
         }
+        // Nobody sleeps with glasses on
+        if (style.glasses != Glasses.NONE && pose.lieAmount < 0.5f) {
+            rig.glasses(style.glasses, style.frameColor.hex, b, rx * 0.97f, faceY, if (shape.ears) 88f * RAD else shape.side, headCy + ry * 0.12f)
+        }
         rig.onFace(0f, faceY + b * 0.185f, rx * 0.93f) { rig.mouth(b, 0xFF542B27.toInt(), it, catMouth = false) }
+    }
+
+    private fun beard(faceY: Float) {
+        val tone = blend(hair.hex, hair.shadowHex, 0.45f)
+        when (style.beard) {
+            Beard.NONE -> Unit
+            Beard.STUBBLE -> {
+                canvas.save()
+                canvas.clipPath(headPath())
+                rig.onFace(0f, headCy + ry * 0.80f, rx * 0.80f) { stubble(it) }
+                canvas.restore()
+            }
+            Beard.MUSTACHE -> mustache(faceY, tone)
+            Beard.GOATEE -> {
+                // Only around the tip of the chin
+                beardPatch(tone, 0.46f) { across -> 0.74f + 0.235f * smooth((abs(across) - 0.10f) / 0.36f) }
+                mustache(faceY, tone)
+            }
+            Beard.FULL -> {
+                // From ear to ear: low at the mouth, high at the ears
+                beardPatch(tone, 1f) { across -> 0.66f - 0.56f * smooth((abs(across) - 0.30f) / 0.70f) }
+                mustache(faceY, tone)
+            }
+        }
+    }
+
+    private fun mustache(faceY: Float, tone: Int) = rig.onFace(0f, faceY + b * 0.140f, rx * 0.97f) {
+        val p = rig.path
+        p.reset()
+        for (side in intArrayOf(1, -1)) {
+            p.moveTo(0f, -b * 0.028f)
+            p.quadTo(side * b * 0.080f, -b * 0.050f, side * b * 0.160f, -b * 0.014f)
+            p.quadTo(side * b * 0.085f, b * 0.044f, 0f, b * 0.014f)
+            p.close()
+        }
+        canvas.drawPath(p, rig.fill(withAlpha(tone, (it * 255).toInt())))
+    }
+
+    /** Hair on the chin up to [reach] across the face (1 = the ears); [edge] is how high it grows there. */
+    private inline fun beardPatch(tone: Int, reach: Float, edge: (across: Float) -> Float) {
+        val yaw = rig.faceYaw
+        if (abs(yaw) >= FACE_GONE) return
+        val p = rig.path
+        p.reset()
+        // Along the upper edge, then down one side to the tip of the chin and up the other one
+        for (k in 0..24) edge(reach * (k / 12f - 1f)).let { beardPoint(p, reach * (k / 12f - 1f), it) }
+        val end = edge(reach)
+        for (k in 0..SIDE_STEPS) beardPoint(p, reach, end + (1f - end) * k / SIDE_STEPS)
+        for (k in SIDE_STEPS downTo 0) beardPoint(p, -reach, end + (1f - end) * k / SIDE_STEPS)
+        p.close()
+        canvas.drawPath(p, rig.fill(withAlpha(tone, (smooth((FACE_GONE - abs(yaw)) / (24f * RAD)) * 255).toInt())))
+    }
+
+    private fun beardPoint(p: Path, across: Float, t: Float) {
+        val x = rx * headWidth(t) * sin((rig.faceYaw + across * sideAt(t)).coerceIn(-HALF_PI, HALF_PI))
+        val y = headCy + ry * t
+        if (p.isEmpty) p.moveTo(x, y) else p.lineTo(x, y)
     }
 
     private fun stubble(alpha: Float) {
@@ -624,7 +712,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
     // --- long hair ---------------------------------------------------------------
 
     private fun curtainBottom() = when (style.hairStyle) {
-        HairStyle.LONG -> shoulderY + (hipY - shoulderY) * 0.78f
+        HairStyle.LONG, HairStyle.BANGS -> shoulderY + (hipY - shoulderY) * 0.78f
         HairStyle.WAVY -> shoulderY + (hipY - shoulderY) * 0.50f
         else -> headCy + ry * 1.10f
     }
@@ -632,7 +720,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
     /** Distance of the hair from the axis of the head; k = 0 at the temples, 1 at the tips. */
     private fun curtainRadius(k: Float) = rx * when (style.hairStyle) {
         HairStyle.WAVY -> 1.09f + 0.10f * k + 0.045f * sin(k * 9f)
-        HairStyle.LONG -> 1.07f + 0.05f * sin(k * 7f) - 0.05f * k
+        HairStyle.LONG, HairStyle.BANGS -> 1.07f + 0.05f * sin(k * 7f) - 0.05f * k
         else -> 1.09f + 0.12f * sin(k * 2.6f) - 0.05f * k
     }
 
@@ -673,7 +761,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         for (i in 0 until waves) {
             val a = lo + (hi - lo) * i / waves
             val c = lo + (hi - lo) * (i + 1) / waves
-            val dip = ry * (if (style.hairStyle == HairStyle.LONG) 0.15f else 0.16f)
+            val dip = ry * (if (style.hairStyle == HairStyle.LONG || style.hairStyle == HairStyle.BANGS) 0.15f else 0.16f)
             p.quadTo((a + c) * 0.5f * r, bottom + dip * 1.6f, c * r, bottom + (if (i == waves - 1) 0f else dip * 0.2f))
         }
         for (i in 10 downTo 0) {
@@ -728,7 +816,62 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         rig.oval(tieX, tieY, rx * 0.19f, ry * 0.13f, rig.fill(SCRUNCHIE))
     }
 
+    /** Buns and braids: those on the far side of the head go behind it. */
+    private fun tiedHair(inFront: Boolean) {
+        when (style.hairStyle) {
+            HairStyle.BUN -> bun(180f, 56f, 0.37f, inFront)
+            HairStyle.BUNS -> for (side in intArrayOf(-1, 1)) bun(side * 78f, 48f, 0.36f, inFront)
+            HairStyle.BRAIDS -> for (side in intArrayOf(-1, 1)) braid(side, inFront)
+            else -> Unit
+        }
+    }
+
+    private fun bun(azimuth: Float, elevation: Float, size: Float, inFront: Boolean) {
+        val az = azimuth * RAD + rig.faceYaw
+        if (cos(az) > 0f != inFront) return
+        val el = elevation * RAD
+        val r = rx * size
+        val x = cos(el) * sin(az) * rx * 1.26f
+        val y = headCy - sin(el) * ry * 1.30f
+        canvas.drawCircle(x, y, r, rig.line(hairInk, ink * 2f))
+        canvas.drawCircle(x, y, r, rig.fill(RadialGradient(x - r * 0.3f, y - r * 0.4f, r * 1.6f, intArrayOf(hair.highlightHex, hair.hex, hair.shadowHex), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)))
+        val swirl = rig.line(withAlpha(hair.shadowHex, 150), ink * 1.1f)
+        canvas.drawArc(x - r * 0.62f, y - r * 0.62f, x + r * 0.62f, y + r * 0.62f, 200f, 220f, false, swirl)
+        canvas.drawArc(x - r * 0.28f, y - r * 0.28f, x + r * 0.28f, y + r * 0.28f, 20f, 230f, false, swirl)
+    }
+
+    private fun braid(side: Int, inFront: Boolean) {
+        val angle = rig.faceYaw + side * 82f * RAD
+        if (cos(angle) > 0f != inFront) return
+        val x = sin(angle) * rx * 1.02f
+        val top = headCy + ry * 0.42f
+        val bottom = shoulderY + (hipY - shoulderY) * 0.62f
+        val step = (bottom - top) / BRAID_KNOTS
+        val sway = sin(pose.walkCycle) * rx * 0.05f
+        val end = x + sway
+        // The loose end below the band
+        val p = rig.path
+        p.reset()
+        p.moveTo(end - b * 0.055f, bottom)
+        p.quadTo(end - b * 0.115f, bottom + b * 0.12f, end, bottom + b * 0.19f)
+        p.quadTo(end + b * 0.115f, bottom + b * 0.12f, end + b * 0.055f, bottom)
+        p.close()
+        canvas.drawPath(p, rig.line(hairInk, ink * 2f))
+        canvas.drawPath(p, rig.fill(hair.shadowHex))
+        for (k in BRAID_KNOTS - 1 downTo 0) {
+            val cx = x + sway * k / BRAID_KNOTS + (if (k % 2 == 0) 1f else -1f) * b * 0.012f
+            val cy = top + step * (k + 0.5f)
+            val w = b * (0.125f - 0.010f * k)
+            val h = step * 0.72f
+            rig.oval(cx, cy, w, h, rig.line(hairInk, ink * 2f))
+            rig.oval(cx, cy, w, h, rig.fill(blend(hair.hex, hair.shadowHex, 0.12f * k)))
+            canvas.drawLine(cx - w * 0.45f, cy - h * 0.2f, cx + w * 0.30f, cy + h * 0.45f, rig.line(withAlpha(hair.shadowHex, 150), ink))
+        }
+        canvas.drawLine(end - b * 0.05f, bottom, end + b * 0.05f, bottom, rig.line(SCRUNCHIE, b * 0.055f))
+    }
+
     private companion object {
+        const val BRAID_KNOTS = 4
         const val STEPS = 18
         const val SIDE_STEPS = 10
         const val SIDE_BOTTOM = 86f * RAD

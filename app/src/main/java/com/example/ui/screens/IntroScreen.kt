@@ -3,7 +3,6 @@ package com.example.ui.screens
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,9 +53,10 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.AvatarStyle
 import com.example.model.PetSpecies
+import com.example.model.ReadyCharacter
 import com.example.model.UserProfile
-import com.example.ui.components.AvatarChoice
 import com.example.ui.components.AvatarThumbnail
+import com.example.ui.components.CharacterPicker
 import com.example.ui.components.fieldColors
 import com.example.widget.PawsyWidgetState
 
@@ -71,14 +72,18 @@ fun IntroScreen(
     val context = LocalContext.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     var species by rememberSaveable { mutableStateOf(profile.speciesEnum) }
+    var style by rememberSaveable(
+        stateSaver = Saver<AvatarStyle, String>({ it.encode() }, { AvatarStyle.decode(it, profile.speciesEnum) })
+    ) { mutableStateOf(profile.avatarStyleObj) }
     var petName by rememberSaveable { mutableStateOf(profile.petName) }
     var displayName by rememberSaveable { mutableStateOf(profile.displayName) }
 
     BackHandler(enabled = step > 0) { step-- }
 
     fun next() {
-        if (step == 0 && (species != profile.speciesEnum || petName != profile.petName || displayName != profile.displayName)) {
-            val style = if (species == profile.speciesEnum) profile.avatarStyleObj else AvatarStyle.defaultFor(species)
+        val isChanged = species != profile.speciesEnum || style != profile.avatarStyleObj ||
+            petName != profile.petName || displayName != profile.displayName
+        if (step == 0 && isChanged) {
             onSaveProfile(displayName, petName, species, style)
         }
         if (step == STEPS - 1) onDone() else step++
@@ -108,36 +113,25 @@ fun IntroScreen(
             ) {
                 AvatarThumbnail(
                     species = species,
-                    avatarStyle = if (species == profile.speciesEnum) profile.avatarStyleObj else AvatarStyle.defaultFor(species),
+                    avatarStyle = style,
                     contentDescription = petName,
                     size = 176.dp
                 )
                 when (step) {
                     0 -> {
                         StepText(R.string.intro_character_title, R.string.intro_character_text)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            PetSpecies.entries.forEach { choice ->
-                                AvatarChoice(
-                                    label = choice.defaultName,
-                                    species = choice,
-                                    avatarStyle = AvatarStyle.defaultFor(choice),
-                                    selected = species == choice,
-                                    onClick = {
-                                        // A name that nobody typed goes with the character
-                                        if (petName.isBlank() || PetSpecies.entries.any { it.defaultName == petName }) {
-                                            petName = choice.defaultName
-                                        }
-                                        species = choice
-                                    },
-                                    testTag = "intro_species_${choice.name.lowercase()}"
-                                )
-                            }
-                        }
+                        CharacterPicker(
+                            species = species,
+                            style = style,
+                            saved = null,
+                            onChoose = { character ->
+                                species = character.species
+                                style = character.style
+                                // A name that nobody typed goes with the character
+                                if (ReadyCharacter.isOwnName(petName, saved = profile.petName)) petName = character.name
+                            },
+                            tagPrefix = "intro_species_"
+                        )
                         NameField(petName, 24, R.string.settings_character_name, "intro_pet_name") { petName = it }
                         NameField(displayName, 40, R.string.settings_nickname, "intro_display_name") { displayName = it }
                     }

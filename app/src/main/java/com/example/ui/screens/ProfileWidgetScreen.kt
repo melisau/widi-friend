@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import android.widget.Toast
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -11,7 +10,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,10 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Doorbell
 import androidx.compose.material.icons.rounded.FilterNone
@@ -53,8 +48,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -72,7 +65,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -80,29 +72,25 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.audio.KnockSoundPlayer
 import com.example.model.AvatarStyle
-import com.example.model.HairColor
-import com.example.model.HairStyle
-import com.example.model.HeightType
 import com.example.model.HomeScene
-import com.example.model.OutfitColor
 import com.example.model.Pet3DRenderer
 import com.example.model.PetPoseState
 import com.example.model.PetSpecies
-import com.example.model.SkinTone
+import com.example.model.ReadyCharacter
 import com.example.model.UserProfile
 import com.example.model.WeatherEffect
 import com.example.model.WeatherLayer
 import com.example.model.WeatherOverlayRenderer
 import com.example.ui.components.AppCard
-import com.example.ui.components.AvatarChoice
+import com.example.ui.components.CharacterPicker
 import com.example.ui.components.ChoicePill
 import com.example.ui.components.LocalWeatherSwitch
+import com.example.ui.components.LookEditor
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.ScreenPadding
 import com.example.ui.components.SectionTitle
@@ -166,7 +154,8 @@ fun ProfileWidgetScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
+                .widthIn(max = 600.dp)
+                .testTag("settings_list"),
             contentPadding = ScreenPadding,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -230,40 +219,20 @@ fun ProfileWidgetScreen(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        PetSpecies.entries.forEach { species ->
-                            AvatarChoice(
-                                label = species.defaultName,
-                                species = species,
-                                avatarStyle = if (selectedSpecies == species) selectedAvatarStyle else AvatarStyle.defaultFor(species),
-                                selected = selectedSpecies == species,
-                                onClick = {
-                                    if (species != selectedSpecies) {
-                                        selectedSpecies = species
-                                        // Hair and outfit that go with the new character
-                                        if (species.isHuman) selectedAvatarStyle = AvatarStyle.defaultFor(species)
-                                        if (petName.isBlank() || PetSpecies.entries.any { it.defaultName.equals(petName, ignoreCase = true) }) {
-                                            petName = species.defaultName
-                                        }
-                                    }
-                                },
-                                testTag = "select_species_${species.name.lowercase()}",
-                                description = when (species) {
-                                    PetSpecies.GIRL -> stringResource(R.string.settings_woman)
-                                    PetSpecies.BOY -> stringResource(R.string.settings_man)
-                                    else -> "${species.defaultName}, ${stringResource(species.taglineRes)}"
-                                }
-                            )
-                        }
-                    }
+                    CharacterPicker(
+                        species = selectedSpecies,
+                        style = selectedAvatarStyle,
+                        saved = ReadyCharacter(profile.speciesEnum, profile.petName, profile.avatarStyleObj),
+                        onChoose = { character ->
+                            selectedSpecies = character.species
+                            selectedAvatarStyle = character.style
+                            if (ReadyCharacter.isOwnName(petName, saved = profile.petName)) petName = character.name
+                        },
+                        tagPrefix = "select_species_"
+                    )
 
                     AnimatedVisibility(visible = selectedSpecies.isHuman) {
-                        LookEditor(selectedAvatarStyle, onChange = { selectedAvatarStyle = it })
+                        LookEditor(selectedSpecies, selectedAvatarStyle, onChange = { selectedAvatarStyle = it })
                     }
 
                     TextField(
@@ -478,138 +447,3 @@ private fun ConfirmDialog(
         TextButton(onClick = onDismiss) { Text(stringResource(R.string.friend_cancel)) }
     }
 )
-
-private enum class LookTab(@StringRes val labelRes: Int) {
-    HAIR(R.string.look_hair), OUTFIT(R.string.look_outfit), BODY(R.string.look_body)
-}
-
-/** Everything about the look of a human character, one part at a time. */
-@Composable
-private fun LookEditor(style: AvatarStyle, onChange: (AvatarStyle) -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(LookTab.HAIR) }
-    Column(
-        modifier = Modifier.testTag("avatar_customizer_card"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        SecondaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
-            LookTab.entries.forEach { entry ->
-                Tab(
-                    selected = tab == entry,
-                    onClick = { tab = entry },
-                    text = { Text(stringResource(entry.labelRes), style = MaterialTheme.typography.titleSmall) },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("look_tab_${entry.name.lowercase()}")
-                )
-            }
-        }
-        // As high as the highest part, so that nothing below jumps
-        Column(modifier = Modifier.heightIn(min = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            when (tab) {
-                LookTab.HAIR -> {
-                    OptionRow {
-                        HairStyle.entries.forEach { hair ->
-                            ChoicePill(
-                                label = stringResource(hair.labelRes),
-                                selected = style.hairStyle == hair,
-                                onClick = { onChange(style.copy(hairStyle = hair)) },
-                                testTag = "hair_style_${hair.name.lowercase()}"
-                            )
-                        }
-                    }
-                    OptionRow {
-                        HairColor.entries.forEach { color ->
-                            ColorSwatch(
-                                swatchColor = Color(color.hex),
-                                label = stringResource(color.labelRes),
-                                selected = style.hairColor == color,
-                                onClick = { onChange(style.copy(hairColor = color)) },
-                                testTag = "hair_color_${color.name.lowercase()}"
-                            )
-                        }
-                    }
-                }
-                LookTab.OUTFIT -> OptionRow {
-                    OutfitColor.entries.forEach { outfit ->
-                        ColorSwatch(
-                            swatchColor = Color(outfit.hex),
-                            label = stringResource(outfit.labelRes),
-                            selected = style.outfitColor == outfit,
-                            onClick = { onChange(style.copy(outfitColor = outfit)) },
-                            testTag = "outfit_color_${outfit.name.lowercase()}"
-                        )
-                    }
-                }
-                LookTab.BODY -> {
-                    OptionRow {
-                        HeightType.entries.forEach { h ->
-                            ChoicePill(
-                                label = stringResource(h.labelRes),
-                                selected = style.height == h,
-                                onClick = { onChange(style.copy(height = h)) },
-                                testTag = "height_${h.name.lowercase()}"
-                            )
-                        }
-                    }
-                    OptionRow {
-                        SkinTone.entries.forEach { skin ->
-                            ColorSwatch(
-                                swatchColor = Color(skin.midHex),
-                                label = stringResource(skin.labelRes),
-                                selected = style.skinTone == skin,
-                                onClick = { onChange(style.copy(skinTone = skin)) },
-                                testTag = "skin_tone_${skin.name.lowercase()}"
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OptionRow(options: @Composable RowScope.() -> Unit) = Row(
-    modifier = Modifier
-        .fillMaxWidth()
-        .horizontalScroll(rememberScrollState()),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    content = options
-)
-
-@Composable
-private fun ColorSwatch(
-    swatchColor: Color,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = label }
-            .testTag(testTag)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
-                .padding(4.dp)
-                .size(36.dp)
-                .background(swatchColor, CircleShape)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-        ) {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = stringResource(R.string.settings_selected_option, label),
-                    tint = if (swatchColor.luminance() > 0.4f) BerryInk else Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-    }
-}

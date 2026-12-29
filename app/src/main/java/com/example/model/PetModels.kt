@@ -90,7 +90,16 @@ enum class HairStyle(@StringRes val labelRes: Int) {
     SHORT(R.string.hair_short),
     CURLY(R.string.hair_curly),
     SPIKY(R.string.hair_spiky),
-    SWEPT(R.string.hair_swept);
+    SWEPT(R.string.hair_swept),
+    BUN(R.string.hair_bun),
+    BUNS(R.string.hair_buns),
+    BRAIDS(R.string.hair_braids),
+    BANGS(R.string.hair_bangs),
+    PIXIE(R.string.hair_pixie),
+    PARTED(R.string.hair_parted),
+    QUIFF(R.string.hair_quiff),
+    BUZZ(R.string.hair_buzz),
+    AFRO(R.string.hair_afro);
 
     companion object {
         fun fromRaw(raw: String?, fallback: HairStyle = WAVY): HairStyle =
@@ -105,7 +114,13 @@ enum class HairColor(@StringRes val labelRes: Int, val hex: Int, val highlightHe
     AUBURN(R.string.hair_color_auburn, android.graphics.Color.parseColor("#9E4630"), android.graphics.Color.parseColor("#CC6F56"), android.graphics.Color.parseColor("#6B2B1C")),
     PINK(R.string.hair_color_pink, android.graphics.Color.parseColor("#D97A9D"), android.graphics.Color.parseColor("#F5B0CA"), android.graphics.Color.parseColor("#A34C6C")),
     SILVER(R.string.hair_color_silver, android.graphics.Color.parseColor("#A6AAB8"), android.graphics.Color.parseColor("#D8DCE6"), android.graphics.Color.parseColor("#737887")),
-    DARK_BROWN(R.string.hair_color_dark_brown, android.graphics.Color.parseColor("#40291F"), android.graphics.Color.parseColor("#74503E"), android.graphics.Color.parseColor("#261712"));
+    DARK_BROWN(R.string.hair_color_dark_brown, android.graphics.Color.parseColor("#40291F"), android.graphics.Color.parseColor("#74503E"), android.graphics.Color.parseColor("#261712")),
+    CARAMEL(R.string.hair_color_caramel, android.graphics.Color.parseColor("#A8713F"), android.graphics.Color.parseColor("#D6A26B"), android.graphics.Color.parseColor("#744823")),
+    GINGER(R.string.hair_color_ginger, android.graphics.Color.parseColor("#D06A2C"), android.graphics.Color.parseColor("#F39A5B"), android.graphics.Color.parseColor("#97431A")),
+    BURGUNDY(R.string.hair_color_burgundy, android.graphics.Color.parseColor("#7A2540"), android.graphics.Color.parseColor("#AD4C68"), android.graphics.Color.parseColor("#4F1427")),
+    BLUE(R.string.hair_color_blue, android.graphics.Color.parseColor("#4574C4"), android.graphics.Color.parseColor("#82A9EC"), android.graphics.Color.parseColor("#2B4C8C")),
+    LILAC(R.string.hair_color_lilac, android.graphics.Color.parseColor("#9A7BD0"), android.graphics.Color.parseColor("#C9B2F2"), android.graphics.Color.parseColor("#6C5099")),
+    MINT(R.string.hair_color_mint, android.graphics.Color.parseColor("#4FAE98"), android.graphics.Color.parseColor("#93DCCA"), android.graphics.Color.parseColor("#2F7867"));
 
     companion object {
         fun fromRaw(raw: String?): HairColor =
@@ -158,11 +173,21 @@ data class AvatarStyle(
     val hairColor: HairColor = HairColor.BROWN,
     val height: HeightType = HeightType.MEDIUM,
     val outfitColor: OutfitColor = OutfitColor.ROSE,
-    val skinTone: SkinTone = SkinTone.LIGHT
+    val skinTone: SkinTone = SkinTone.LIGHT,
+    val eyeShape: EyeShape = EyeShape.ROUND,
+    val eyeColor: EyeColor = EyeColor.BROWN,
+    val glasses: Glasses = Glasses.NONE,
+    val frameColor: FrameColor = FrameColor.BLACK,
+    val beard: Beard = Beard.NONE
 ) {
-    /** The trailing "2" marks styles saved since the current default looks; older apps ignore it. */
+    /**
+     * At most 80 characters, which is what firestore.rules accept. The "2" marks styles saved since the
+     * current default looks. Older apps ignore it and what follows, and show a hair style that they do
+     * not know as the default one.
+     */
     fun encode(): String =
-        "${hairStyle.name}|${hairColor.name}|${height.name}|${outfitColor.name}|${skinTone.name}|2"
+        "${hairStyle.name}|${hairColor.name}|${height.name}|${outfitColor.name}|${skinTone.name}|2|" +
+            "${eyeShape.code}|${eyeColor.code}|${glasses.code}|${frameColor.code}|${beard.code}"
 
     companion object {
         // Saved automatically before the default looks changed, so nobody picked them on purpose.
@@ -175,7 +200,8 @@ data class AvatarStyle(
                 hairColor = HairColor.DARK_BROWN,
                 height = HeightType.TALL,
                 outfitColor = OutfitColor.WHITE,
-                skinTone = SkinTone.LIGHT
+                skinTone = SkinTone.LIGHT,
+                beard = Beard.STUBBLE
             )
             else -> AvatarStyle(
                 hairStyle = HairStyle.LONG,
@@ -196,7 +222,13 @@ data class AvatarStyle(
                 hairColor = HairColor.fromRaw(parts[1]),
                 height = HeightType.fromRaw(parts[2]),
                 outfitColor = OutfitColor.fromRaw(parts[3]),
-                skinTone = SkinTone.fromRaw(parts[4])
+                skinTone = SkinTone.fromRaw(parts[4]),
+                // Not there in looks saved before faces could be changed
+                eyeShape = EyeShape.fromCode(parts.getOrNull(6), def.eyeShape),
+                eyeColor = EyeColor.fromCode(parts.getOrNull(7), def.eyeColor),
+                glasses = Glasses.fromCode(parts.getOrNull(8), def.glasses),
+                frameColor = FrameColor.fromCode(parts.getOrNull(9), def.frameColor),
+                beard = Beard.fromCode(parts.getOrNull(10), def.beard)
             )
         }
     }
