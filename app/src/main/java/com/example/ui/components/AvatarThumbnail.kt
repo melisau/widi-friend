@@ -18,13 +18,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import com.example.model.AvatarStyle
+import com.example.model.HeightType
 import com.example.model.Pet3DRenderer
 import com.example.model.PetPoseState
 import com.example.model.PetSpecies
 
+/** How far down the head of a person of medium height is in a square picture. */
+private const val HEAD_CENTER = 0.39f
+
 /**
  * Renders a circular avatar thumbnail showing the real customized chibi character
- * for human species (GIRL / BOY) or the adorable plushie photo for pet species.
+ * for human species (GIRL / BOY) or the adorable plushie photo for pet species. With [headZoom] it
+ * shows a person's head that much larger, and everybody at the same height.
  */
 @Composable
 fun AvatarThumbnail(
@@ -32,7 +37,8 @@ fun AvatarThumbnail(
     avatarStyle: AvatarStyle,
     contentDescription: String,
     size: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    headZoom: Float? = null
 ) {
     Box(
         modifier = modifier
@@ -43,15 +49,18 @@ fun AvatarThumbnail(
         if (species.isHuman) {
             // Drawn once and kept as a picture, so lists and moving screens stay light
             val pixels = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
-            val picture = remember(species, avatarStyle, pixels) {
+            val picture = remember(species, avatarStyle, pixels, headZoom) {
                 Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888).also { bitmap ->
+                    val canvas = Canvas(bitmap)
+                    val body = pixels * (headZoom ?: 1f)
+                    if (headZoom != null) canvas.translate((pixels - body) / 2f, pixels * 0.54f - body * HEAD_CENTER)
                     Pet3DRenderer.drawPet(
-                        canvas = Canvas(bitmap),
-                        width = pixels.toFloat(),
-                        height = pixels.toFloat(),
+                        canvas = canvas,
+                        width = body,
+                        height = body,
                         species = species,
                         pose = PetPoseState(),
-                        avatarStyle = avatarStyle
+                        avatarStyle = if (headZoom == null) avatarStyle else avatarStyle.copy(height = HeightType.MEDIUM)
                     )
                 }.asImageBitmap()
             }

@@ -319,7 +319,7 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
         canvas.restore()
     }
 
-    class EyeLook(val color: Int, val iris: Int, val rx: Float, val ry: Float, val lashes: Boolean, val brow: Int, val browWidth: Float = 0.040f)
+    class EyeLook(val color: Int, val iris: Int, val rx: Float, val ry: Float, val lashes: Boolean, val brow: Int, val browWidth: Float = 0.040f, val shape: EyeShape = EyeShape.ROUND)
 
     fun eye(u: Float, isLeft: Boolean, look: EyeLook, alpha: Float) {
         val a = (alpha * 255).toInt()
@@ -328,18 +328,39 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
         val ry = u * look.ry
         val lid = if (isLeft) pose.blinkAmount else max(pose.blinkAmount, pose.winkAmount)
         val closed = lid > 0.6f || (pose.kissAmount > 0.35f && !isLeft)
-        if (closed) {
+        if (!closed && look.shape == EyeShape.SMILING) {
+            canvas.drawArc(-rx * 1.15f, -ry * 0.55f, rx * 1.15f, ry * 0.95f, 195f, 150f, false, line(withAlpha(look.color, a), u * 0.052f))
+            if (look.lashes) canvas.drawLine(outward * rx * 1.08f, ry * 0.02f, outward * rx * 1.50f, -ry * 0.22f, line(withAlpha(look.color, a), u * 0.036f))
+        } else if (closed) {
             canvas.drawArc(-rx, -u * 0.02f, rx, u * 0.10f, 195f, 150f, false, line(withAlpha(look.color, a), u * 0.05f))
         } else {
             canvas.save()
             canvas.scale(1f, 1f - lid * 0.85f)
-            oval(0f, 0f, rx, ry, fill(withAlpha(look.color, a)))
+            if (look.shape == EyeShape.CAT) canvas.rotate(-outward * 13f)
+            if (look.shape == EyeShape.ROUND || look.shape == EyeShape.BIG) {
+                oval(0f, 0f, rx, ry, fill(withAlpha(look.color, a)))
+            } else {
+                eyeOutline(look.shape, rx, ry)
+                canvas.drawPath(path, fill(withAlpha(look.color, a)))
+                canvas.clipPath(path)
+            }
             oval(0f, ry * 0.40f, rx * 0.74f, ry * 0.46f, fill(withAlpha(look.iris, a)))
             val gaze = pose.lookX * rx * 0.2f
             canvas.drawCircle(-rx * 0.30f + gaze, -ry * 0.38f, rx * 0.38f, fill(withAlpha(Color.WHITE, a)))
             canvas.drawCircle(rx * 0.34f + gaze, ry * 0.34f, rx * 0.17f, fill(withAlpha(Color.WHITE, (a * 0.85f).toInt())))
             canvas.restore()
-            if (look.lashes) {
+            if (look.shape == EyeShape.SLEEPY) {
+                // The heavy lid, lower at the outer corner
+                val open = ry * (1f - lid * 0.85f)
+                path.reset()
+                path.moveTo(-outward * rx * 1.02f, -open * 0.12f)
+                path.quadTo(0f, -open * 0.86f, outward * rx * 1.12f, open * 0.02f)
+                canvas.drawPath(path, line(withAlpha(look.color, a), u * 0.040f))
+                if (look.lashes) canvas.drawLine(outward * rx * 1.12f, open * 0.02f, outward * rx * 1.50f, open * 0.04f, line(withAlpha(look.color, a), u * 0.036f))
+            } else if (look.shape == EyeShape.ALMOND || look.shape == EyeShape.CAT) {
+                val tip = if (look.shape == EyeShape.CAT) -ry * 0.62f else -ry * 0.12f
+                if (look.lashes) canvas.drawLine(outward * rx * 1.12f, tip, outward * rx * 1.58f, tip - ry * 0.34f, line(withAlpha(look.color, a), u * 0.038f))
+            } else if (look.lashes) {
                 val lash = line(withAlpha(look.color, a), u * 0.036f)
                 canvas.drawArc(-rx * 1.12f, -ry * 1.10f, rx * 1.12f, ry * 0.8f, 205f, 130f, false, lash)
                 canvas.drawLine(outward * rx * 0.95f, -ry * 0.55f, outward * rx * 1.45f, -ry * 0.88f, lash)
@@ -358,6 +379,23 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
             path.quadTo(0f, min(inner, outer) - u * 0.035f * (1f - frown) * (1f - worry), outward * rx * 0.95f, outer)
             canvas.drawPath(path, brow)
         }
+    }
+
+    /** Puts the outline of an eye that is not simply oval into [path]. */
+    private fun eyeOutline(shape: EyeShape, rx: Float, ry: Float) {
+        path.reset()
+        if (shape == EyeShape.SLEEPY) {
+            path.moveTo(-rx, -ry * 0.10f)
+            path.quadTo(0f, -ry * 0.86f, rx, -ry * 0.10f)
+            path.cubicTo(rx * 1.05f, ry * 0.62f, rx * 0.55f, ry, 0f, ry)
+            path.cubicTo(-rx * 0.55f, ry, -rx * 1.05f, ry * 0.62f, -rx, -ry * 0.10f)
+        } else {
+            // Pointed at both corners
+            path.moveTo(-rx * 1.28f, ry * 0.08f)
+            path.cubicTo(-rx * 0.70f, -ry * 1.05f, rx * 0.70f, -ry * 1.05f, rx * 1.28f, ry * 0.08f)
+            path.cubicTo(rx * 0.70f, ry * 1.05f, -rx * 0.70f, ry * 1.05f, -rx * 1.28f, ry * 0.08f)
+        }
+        path.close()
     }
 
     fun cheek(u: Float, color: Int, alpha: Float) {
