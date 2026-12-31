@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -59,6 +57,7 @@ import com.example.model.QuickWish
 import com.example.model.ReactionType
 import com.example.model.UserProfile
 import com.example.model.VisitTexts
+import com.example.model.WeatherEffect
 import com.example.model.labelRes
 import com.example.model.noteRes
 
@@ -152,14 +151,10 @@ fun VisitPickerSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(176.dp)
-                            .clip(MaterialTheme.shapes.large)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(backdropTop, target.speciesEnum.backdropColor.copy(alpha = 0.65f))
-                                )
-                            ),
+                            .clip(MaterialTheme.shapes.large),
                         contentAlignment = Alignment.Center
                     ) {
+                        RoomBackdrop(target.speciesEnum, WeatherEffect.NONE, tint = backdropTop.copy(alpha = backdropTop.alpha * 0.4f))
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             drawIntoCanvas { c ->
                                 DualSceneRenderer.drawDualScene(

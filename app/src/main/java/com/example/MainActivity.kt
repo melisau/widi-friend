@@ -94,6 +94,7 @@ import com.example.ui.components.LoadFailed
 import com.example.ui.components.OfflineBanner
 import com.example.ui.components.VisitPickerSheet
 import com.example.ui.components.rememberIsOnline
+import com.example.ui.components.pageGlow
 import com.example.ui.components.rememberNow
 import com.example.ui.components.rememberWidgetState
 import com.example.ui.screens.FriendHomeScreen
@@ -353,6 +354,7 @@ private fun PawsyAppContent(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
+                    .pageGlow()
                     .padding(innerPadding)
             ) {
                 if (showsTabs && useRail) {

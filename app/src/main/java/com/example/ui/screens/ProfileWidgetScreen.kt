@@ -91,6 +91,7 @@ import com.example.ui.components.CharacterPicker
 import com.example.ui.components.ChoicePill
 import com.example.ui.components.LocalWeatherSwitch
 import com.example.ui.components.LookEditor
+import com.example.ui.components.RoomBackdrop
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.ScreenPadding
 import com.example.ui.components.SectionTitle
@@ -169,7 +170,6 @@ fun ProfileWidgetScreen(
                             .fillMaxWidth()
                             .height(200.dp)
                             .clip(MaterialTheme.shapes.medium)
-                            .background(selectedSpecies.backdropColor)
                             .pointerInput(Unit) {
                                 detectHorizontalDragGestures { _, dragAmount ->
                                     var v = (customizerYaw + dragAmount * 0.85f) % 360f
@@ -180,6 +180,7 @@ fun ProfileWidgetScreen(
                                 }
                             }
                     ) {
+                        RoomBackdrop(selectedSpecies, weatherEffect, decorated = false)
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             drawIntoCanvas { c ->
                                 Pet3DRenderer.drawPet(

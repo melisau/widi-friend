@@ -45,8 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -66,6 +70,14 @@ import com.example.model.labelRes
 /** The parts that every screen is made of. */
 
 val ScreenPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
+
+/** Behind every screen: a warm glow at the top that fades into the page. */
+@Composable
+fun Modifier.pageGlow(): Modifier {
+    val page = MaterialTheme.colorScheme.background
+    val glow = lerp(page, MaterialTheme.colorScheme.primaryContainer, if (page.luminance() < 0.5f) 0.28f else 0.75f)
+    return drawBehind { drawRect(Brush.verticalGradient(listOf(glow, page), endY = 360.dp.toPx())) }
+}
 
 @Composable
 fun ScreenHeader(title: String, actions: @Composable RowScope.() -> Unit = {}) {
