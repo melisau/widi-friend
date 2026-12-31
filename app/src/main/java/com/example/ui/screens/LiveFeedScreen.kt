@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.rounded.Done
@@ -187,7 +188,11 @@ private fun InteractionCard(
             Text(
                 text = "“${VisitTexts.shown(LocalContext.current, reaction, interaction.note)}”",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    // A speech bubble that comes from the picture above it
+                    .background(reaction.badgeColor.copy(alpha = 0.13f), RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             )
         }
 

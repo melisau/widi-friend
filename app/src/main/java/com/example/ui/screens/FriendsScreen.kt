@@ -2,6 +2,11 @@ package com.example.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import com.example.ui.theme.CoralDeep
+import com.example.ui.theme.PlumDeep
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -128,38 +133,9 @@ fun FriendsScreen(
             item { ScreenHeader(stringResource(R.string.friends_title)) }
 
             // Both ways to a new friend: the own code to give away and a field for theirs
+            item { FriendCodeCard(profile, onCopy = { copyCodeToClipboard(context, profile.friendCode) }, onShare = { shareFriendCode(context, profile) }) }
             item {
                 AppCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.friends_my_code),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = profile.friendCode.ifBlank { "------" },
-                                style = MaterialTheme.typography.displaySmall.copy(letterSpacing = 2.sp),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        IconButton(
-                            onClick = { copyCodeToClipboard(context, profile.friendCode) },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("copy_my_code_button")
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.home_copy_code))
-                        }
-                        IconButton(
-                            onClick = { shareFriendCode(context, profile) },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("share_my_code_button")
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.friends_share_title))
-                        }
-                    }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -453,6 +429,41 @@ private fun BlockedCard(person: BlockedUser, onUnblock: () -> Unit) {
                 onClick = onUnblock,
                 modifier = Modifier.testTag("unblock_btn_${person.blockedUid}")
             ) { Text(stringResource(R.string.friend_unblock)) }
+        }
+    }
+}
+
+/** The own code with the own character, like a card to hand over. */
+@Composable
+private fun FriendCodeCard(profile: UserProfile, onCopy: () -> Unit, onShare: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(Brush.linearGradient(listOf(CoralDeep, PlumDeep)))
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AvatarThumbnail(profile.speciesEnum, profile.avatarStyleObj, contentDescription = "", size = 64.dp)
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(
+                text = stringResource(R.string.friends_my_code),
+                style = MaterialTheme.typography.titleSmall,
+                color = Color.White
+            )
+            Text(
+                text = profile.friendCode.ifBlank { "------" },
+                style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 1.sp),
+                color = Color.White,
+                maxLines = 1
+            )
+        }
+        val colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White)
+        IconButton(onClick = onCopy, colors = colors, modifier = Modifier.size(48.dp).testTag("copy_my_code_button")) {
+            Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.home_copy_code))
+        }
+        IconButton(onClick = onShare, colors = colors, modifier = Modifier.size(48.dp).testTag("share_my_code_button")) {
+            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.friends_share_title))
         }
     }
 }

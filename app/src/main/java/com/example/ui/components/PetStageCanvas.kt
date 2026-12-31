@@ -82,10 +82,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -96,6 +94,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.model.AvatarStyle
 import com.example.model.Company
@@ -517,9 +516,6 @@ fun InteractivePetStage(
         null -> ownMood.badgeColor.copy(alpha = 0.20f)
     }
 
-    // The light rooms would turn a dark card grey
-    val backdropAlpha = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.08f else 0.45f
-
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -530,15 +526,6 @@ fun InteractivePetStage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            stageTopColor,
-                            shownSpecies.backdropColor.copy(alpha = backdropAlpha),
-                            MaterialTheme.colorScheme.surfaceContainerLowest
-                        )
-                    )
-                )
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -676,6 +663,8 @@ fun InteractivePetStage(
 
             Box(
                 modifier = Modifier
+                    // The room fills the whole card, so it goes behind the name too
+                    .zIndex(-1f)
                     .fillMaxWidth()
                     .height(220.dp)
                     .pointerInput(Unit) {
@@ -694,13 +683,16 @@ fun InteractivePetStage(
                     }
                     .testTag("tap_pet_avatar")
             ) {
+                // Sun, moon and clouds are outside the window; only rain and snow also come closer
+                val nearWeather = if (weatherEffect.isSky) WeatherEffect.NONE else weatherEffect
+                RoomBackdrop(shownSpecies, weatherEffect, tint = stageTopColor.copy(alpha = stageTopColor.alpha * 0.4f))
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawIntoCanvas { composeCanvas ->
                         WeatherOverlayRenderer.drawWeather(
                             canvas = composeCanvas.nativeCanvas,
                             width = size.width,
                             height = size.height,
-                            effect = weatherEffect,
+                            effect = nearWeather,
                             progress = dualProgress,
                             loopSeconds = 2.8f,
                             layer = WeatherLayer.BACK
@@ -741,7 +733,7 @@ fun InteractivePetStage(
                             canvas = composeCanvas.nativeCanvas,
                             width = size.width,
                             height = size.height,
-                            effect = weatherEffect,
+                            effect = nearWeather,
                             progress = dualProgress,
                             loopSeconds = 2.8f,
                             layer = WeatherLayer.FRONT

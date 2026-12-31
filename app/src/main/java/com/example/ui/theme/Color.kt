@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 // Warm Cozy Plushie Daylight Palette
 val CoralBlush = Color(0xFFFF6B81)
 val CoralDeep = Color(0xFFCF3557) // white text on it has a contrast of 4.9
+val PlumDeep = Color(0xFF8A3A78) // with white text 7.0; the far end of the friend card
 val CoralSoftContainer = Color(0xFFFFE3E8)
 val CoralOnContainer = Color(0xFF561021)
 
