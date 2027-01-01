@@ -203,11 +203,11 @@ fun AvatarChoice(
     onClick: () -> Unit,
     testTag: String,
     description: String = label,
-    headZoom: Float? = null
+    focus: LookFocus? = null
 ) {
     val source = remember { MutableInteractionSource() }
     CircleChoice(label, selected, source, onClick, Modifier.testTag(testTag).semantics { contentDescription = description }) {
-        AvatarThumbnail(species = species, avatarStyle = avatarStyle, contentDescription = "", size = 56.dp, headZoom = headZoom)
+        AvatarThumbnail(species = species, avatarStyle = avatarStyle, contentDescription = "", size = 56.dp, focus = focus)
     }
 }
 

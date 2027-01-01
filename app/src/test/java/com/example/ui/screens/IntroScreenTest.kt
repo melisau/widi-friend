@@ -38,7 +38,6 @@ class IntroScreenTest {
     fun `the character is saved, then the code and the widget are shown`() {
         show()
         click("intro_species_kind_men")
-        click("intro_species_boy")
         compose.onNodeWithTag("intro_pet_name").assertTextContains("Leo")
         click("intro_next")
         compose.onNodeWithText("PAW123").assertIsDisplayed()

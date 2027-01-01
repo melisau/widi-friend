@@ -42,25 +42,40 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AvatarStyle
 import com.example.model.Beard
+import com.example.model.BottomStyle
+import com.example.model.Bracelet
+import com.example.model.ClothColor
+import com.example.model.ExtraColor
 import com.example.model.EyeColor
 import com.example.model.EyeShape
 import com.example.model.FrameColor
 import com.example.model.Glasses
 import com.example.model.HairColor
+import com.example.model.HairExtra
 import com.example.model.HairStyle
 import com.example.model.HeightType
+import com.example.model.JewelColor
+import com.example.model.Necklace
 import com.example.model.OutfitColor
 import com.example.model.PetSpecies
+import com.example.model.Ring
+import com.example.model.ShoeStyle
 import com.example.model.SkinTone
+import com.example.model.TopStyle
 import com.example.ui.theme.BerryInk
 
 private enum class LookTab(@StringRes val labelRes: Int) {
-    HAIR(R.string.look_hair), EYES(R.string.look_eyes), GLASSES(R.string.look_glasses),
-    BEARD(R.string.look_beard), OUTFIT(R.string.look_outfit), BODY(R.string.look_body)
+    HAIR(R.string.look_hair), BEARD(R.string.look_beard), CLOTHES(R.string.look_outfit), EXTRAS(R.string.look_extras),
+    EYES(R.string.look_eyes), GLASSES(R.string.look_glasses), BODY(R.string.look_body)
 }
 
-/** Eyes and beards are small, so their pictures show little more than the face. */
-private const val FACE_ZOOM = 2.1f
+private enum class ClothesPart(@StringRes val labelRes: Int) {
+    TOP(R.string.look_top), BOTTOM(R.string.look_bottom), SHOES(R.string.look_shoes)
+}
+
+private enum class ExtrasPart(@StringRes val labelRes: Int) {
+    HAIR_EXTRA(R.string.look_hair_extra), NECKLACE(R.string.look_necklace), RING(R.string.look_ring), BRACELET(R.string.look_bracelet)
+}
 
 /** Everything about the look of a human character, one part at a time. */
 @Composable
@@ -83,54 +98,26 @@ fun LookEditor(species: PetSpecies, style: AvatarStyle, onChange: (AvatarStyle) 
                 )
             }
         }
-
-        /** Choices shown on the character itself. */
-        @Composable
-        fun <T : Enum<T>> Looks(options: List<T>, chosen: T, tag: String, label: (T) -> Int, zoom: Float = HEAD_ZOOM, shown: (AvatarStyle) -> AvatarStyle = { it }, with: (T) -> AvatarStyle) =
-            OptionRow(options, chosen, spacing = 4) { option ->
-                AvatarChoice(
-                    label = stringResource(label(option)),
-                    species = species,
-                    avatarStyle = shown(with(option)),
-                    selected = option == chosen,
-                    onClick = { onChange(with(option)) },
-                    testTag = "${tag}_${option.name.lowercase()}",
-                    headZoom = zoom
-                )
-            }
-
-        @Composable
-        fun <T : Enum<T>> Colors(options: List<T>, chosen: T, tag: String, label: (T) -> Int, color: (T) -> Int, with: (T) -> AvatarStyle) =
-            OptionRow(options, chosen, spacing = 8) { option ->
-                ColorSwatch(
-                    swatchColor = Color(color(option)),
-                    label = stringResource(label(option)),
-                    selected = option == chosen,
-                    onClick = { onChange(with(option)) },
-                    testTag = "${tag}_${option.name.lowercase()}"
-                )
-            }
-
-        // As high as the highest part, so that nothing below jumps
         Column(modifier = Modifier.heightIn(min = 152.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (tab) {
                 LookTab.HAIR -> {
-                    Looks(HairStyle.entries, style.hairStyle, "hair_style", { it.labelRes }) { style.copy(hairStyle = it) }
-                    Colors(HairColor.entries, style.hairColor, "hair_color", { it.labelRes }, { it.hex }) { style.copy(hairColor = it) }
+                    Looks(species, HairStyle.entries, style.hairStyle, "hair_style", { it.labelRes }, LookFocus.HEAD, onChange) { style.copy(hairStyle = it) }
+                    Colors(HairColor.entries, style.hairColor, "hair_color", { it.labelRes }, { it.hex }, onChange) { style.copy(hairColor = it) }
                 }
+                LookTab.BEARD -> Looks(species, Beard.entries, style.beard, "beard", { it.labelRes }, LookFocus.FACE, onChange) { style.copy(beard = it) }
+                LookTab.CLOTHES -> Clothes(species, style, onChange)
+                LookTab.EXTRAS -> Extras(species, style, onChange)
                 LookTab.EYES -> {
                     // The pictures leave out the glasses, which would hide the eyes
-                    Looks(EyeShape.entries, style.eyeShape, "eyes", { it.labelRes }, FACE_ZOOM, { it.copy(glasses = Glasses.NONE) }) { style.copy(eyeShape = it) }
-                    Colors(EyeColor.entries, style.eyeColor, "eye_color", { it.labelRes }, { it.hex }) { style.copy(eyeColor = it) }
+                    Looks(species, EyeShape.entries, style.eyeShape, "eyes", { it.labelRes }, LookFocus.FACE, onChange, { it.copy(glasses = Glasses.NONE) }) { style.copy(eyeShape = it) }
+                    Colors(EyeColor.entries, style.eyeColor, "eye_color", { it.labelRes }, { it.hex }, onChange) { style.copy(eyeColor = it) }
                 }
                 LookTab.GLASSES -> {
-                    Looks(Glasses.entries, style.glasses, "glasses", { it.labelRes }, FACE_ZOOM) { style.copy(glasses = it) }
+                    Looks(species, Glasses.entries, style.glasses, "glasses", { it.labelRes }, LookFocus.FACE, onChange) { style.copy(glasses = it) }
                     if (style.glasses != Glasses.NONE) {
-                        Colors(FrameColor.entries, style.frameColor, "frame", { it.labelRes }, { it.hex }) { style.copy(frameColor = it) }
+                        Colors(FrameColor.entries, style.frameColor, "frame", { it.labelRes }, { it.hex }, onChange) { style.copy(frameColor = it) }
                     }
                 }
-                LookTab.BEARD -> Looks(Beard.entries, style.beard, "beard", { it.labelRes }, FACE_ZOOM) { style.copy(beard = it) }
-                LookTab.OUTFIT -> Colors(OutfitColor.entries, style.outfitColor, "outfit_color", { it.labelRes }, { it.hex }) { style.copy(outfitColor = it) }
                 LookTab.BODY -> {
                     OptionRow(HeightType.entries, style.height, spacing = 8) { height ->
                         ChoicePill(
@@ -140,22 +127,126 @@ fun LookEditor(species: PetSpecies, style: AvatarStyle, onChange: (AvatarStyle) 
                             testTag = "height_${height.name.lowercase()}"
                         )
                     }
-                    Colors(SkinTone.entries, style.skinTone, "skin_tone", { it.labelRes }, { it.midHex }) { style.copy(skinTone = it) }
+                    Colors(SkinTone.entries, style.skinTone, "skin_tone", { it.labelRes }, { it.midHex }, onChange) { style.copy(skinTone = it) }
                 }
             }
         }
     }
 }
 
-/** One line of choices that starts where the [chosen] one is. */
 @Composable
-private fun <T : Enum<T>> OptionRow(options: List<T>, chosen: T, spacing: Int, option: @Composable (T) -> Unit) = key(options) {
-    LazyRow(
-        state = rememberLazyListState(initialFirstVisibleItemIndex = (options.indexOf(chosen) - 1).coerceAtLeast(0)),
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(spacing.dp)
-    ) {
-        items(options, key = { it.name }) { option(it) }
+private fun Clothes(species: PetSpecies, style: AvatarStyle, onChange: (AvatarStyle) -> Unit) {
+    var part by rememberSaveable { mutableStateOf(ClothesPart.TOP) }
+    val isWoman = species == PetSpecies.GIRL
+    Parts(ClothesPart.entries, part, { it.labelRes }) { part = it }
+    when (part) {
+        ClothesPart.TOP -> {
+            Looks(species, TopStyle.entries.filter { isWoman || !it.forWomen }, style.top, "top", { it.labelRes }, LookFocus.TOP, onChange) { style.copy(top = it) }
+            Colors(OutfitColor.entries, style.outfitColor, "outfit_color", { it.labelRes }, { it.hex }, onChange) { style.copy(outfitColor = it) }
+        }
+        ClothesPart.BOTTOM -> {
+            // A dress covers them, so choosing one takes the dress off
+            val isDress = style.top == TopStyle.DRESS
+            val dressed = if (isDress) style.copy(top = TopStyle.TEE) else style
+            Looks(species, BottomStyle.entries.filter { isWoman || !it.forWomen }, style.bottom.takeIf { !isDress }, "bottom", { it.labelRes }, LookFocus.BOTTOM, onChange) { dressed.copy(bottom = it) }
+            if (!isDress) Colors(ClothColor.entries, style.bottomColor, "bottom_color", { it.labelRes }, { it.pants(isWoman) }, onChange) { style.copy(bottomColor = it) }
+        }
+        ClothesPart.SHOES -> {
+            Looks(species, ShoeStyle.entries, style.shoes, "shoes", { it.labelRes }, LookFocus.FEET, onChange) { style.copy(shoes = it) }
+            Colors(ClothColor.entries, style.shoeColor, "shoe_color", { it.labelRes }, { it.shoes(isWoman) }, onChange) { style.copy(shoeColor = it) }
+        }
+    }
+}
+
+@Composable
+private fun Extras(species: PetSpecies, style: AvatarStyle, onChange: (AvatarStyle) -> Unit) {
+    var part by rememberSaveable { mutableStateOf(ExtrasPart.HAIR_EXTRA) }
+    Parts(ExtrasPart.entries, part, { it.labelRes }) { part = it }
+    val isWorn = when (part) {
+        ExtrasPart.HAIR_EXTRA -> {
+            Looks(species, HairExtra.entries, style.hairExtra, "hair_extra", { it.labelRes }, LookFocus.HEAD, onChange) { style.copy(hairExtra = it) }
+            if (style.hairExtra != HairExtra.NONE) {
+                Colors(ExtraColor.entries, style.extraColor, "extra_color", { it.labelRes }, { it.hex }, onChange) { style.copy(extraColor = it) }
+            }
+            false
+        }
+        ExtrasPart.NECKLACE -> {
+            Looks(species, Necklace.entries, style.necklace, "necklace", { it.labelRes }, LookFocus.NECK, onChange) { style.copy(necklace = it) }
+            style.necklace != Necklace.NONE
+        }
+        ExtrasPart.RING -> {
+            Looks(species, Ring.entries, style.ring, "ring", { it.labelRes }, LookFocus.RING, onChange) { style.copy(ring = it) }
+            style.ring != Ring.NONE
+        }
+        ExtrasPart.BRACELET -> {
+            Looks(species, Bracelet.entries, style.bracelet, "bracelet", { it.labelRes }, LookFocus.WRIST, onChange) { style.copy(bracelet = it) }
+            style.bracelet != Bracelet.NONE
+        }
+    }
+    // Necklace, ring and bracelet are of the same metal
+    if (isWorn) Colors(JewelColor.entries, style.jewelColor, "jewel_color", { it.labelRes }, { it.hex }, onChange) { style.copy(jewelColor = it) }
+}
+
+@Composable
+private fun <T : Enum<T>> Parts(parts: List<T>, chosen: T, label: (T) -> Int, onChoose: (T) -> Unit) = PillRow {
+    parts.forEach { part ->
+        ChoicePill(
+            label = stringResource(label(part)),
+            selected = part == chosen,
+            onClick = { onChoose(part) },
+            testTag = "look_part_${part.name.lowercase()}"
+        )
+    }
+}
+
+/** Choices shown on the character itself, each picture [shown] with the change that the choice makes. */
+@Composable
+private fun <T : Enum<T>> Looks(
+    species: PetSpecies, options: List<T>, chosen: T?, tag: String, label: (T) -> Int, focus: LookFocus,
+    onChange: (AvatarStyle) -> Unit, shown: (AvatarStyle) -> AvatarStyle = { it }, with: (T) -> AvatarStyle
+) = OptionRow(options, chosen, spacing = 4) { option ->
+    AvatarChoice(
+        label = stringResource(label(option)),
+        species = species,
+        avatarStyle = shown(with(option)),
+        selected = option == chosen,
+        onClick = { onChange(with(option)) },
+        testTag = "${tag}_${option.name.lowercase()}",
+        focus = focus
+    )
+}
+
+@Composable
+private fun <T : Enum<T>> Colors(
+    options: List<T>, chosen: T, tag: String, label: (T) -> Int, color: (T) -> Int,
+    onChange: (AvatarStyle) -> Unit, with: (T) -> AvatarStyle
+) = OptionRow(options, chosen, spacing = 8) { option ->
+    ColorSwatch(
+        swatchColor = Color(color(option)),
+        label = stringResource(label(option)),
+        selected = option == chosen,
+        onClick = { onChange(with(option)) },
+        testTag = "${tag}_${option.name.lowercase()}"
+    )
+}
+
+/** More choices than this stand in two lines, so that they are found without much scrolling. */
+private const val ONE_LINE = 7
+
+/** Choices that start where the [chosen] one is. */
+@Composable
+private fun <T : Enum<T>> OptionRow(options: List<T>, chosen: T?, spacing: Int, option: @Composable (T) -> Unit) {
+    val columns = options.chunked(if (options.size > ONE_LINE) 2 else 1)
+    key(options) {
+        LazyRow(
+            state = rememberLazyListState(initialFirstVisibleItemIndex = (columns.indexOfFirst { chosen in it } - 1).coerceAtLeast(0)),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.dp)
+        ) {
+            items(columns, key = { it.first().name }) { column ->
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.dp)) { column.forEach { option(it) } }
+            }
+        }
     }
 }
 

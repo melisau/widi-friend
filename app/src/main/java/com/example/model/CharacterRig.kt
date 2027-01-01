@@ -331,13 +331,27 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
         if (!closed && look.shape == EyeShape.SMILING) {
             canvas.drawArc(-rx * 1.15f, -ry * 0.55f, rx * 1.15f, ry * 0.95f, 195f, 150f, false, line(withAlpha(look.color, a), u * 0.052f))
             if (look.lashes) canvas.drawLine(outward * rx * 1.08f, ry * 0.02f, outward * rx * 1.50f, -ry * 0.22f, line(withAlpha(look.color, a), u * 0.036f))
+        } else if (!closed && (look.shape == EyeShape.DOT || look.shape == EyeShape.HEART)) {
+            canvas.save()
+            canvas.scale(1f, 1f - lid * 0.85f)
+            if (look.shape == EyeShape.HEART) {
+                heart(0f, 0f, ry * 1.42f, withAlpha(blend(look.iris, look.color, 0.55f), a))
+                heart(0f, 0f, ry * 1.16f, withAlpha(look.iris, a))
+                canvas.drawCircle(-rx * 0.48f, -ry * 0.36f, rx * 0.24f, fill(withAlpha(Color.WHITE, a)))
+            } else {
+                oval(0f, 0f, rx * 0.62f, rx * 0.72f, fill(withAlpha(blend(look.iris, look.color, 0.62f), a)))
+                canvas.drawCircle(-rx * 0.18f, -rx * 0.24f, rx * 0.19f, fill(withAlpha(Color.WHITE, a)))
+            }
+            canvas.restore()
+            if (look.lashes) canvas.drawLine(outward * rx * 0.80f, -ry * 0.50f, outward * rx * 1.30f, -ry * 0.80f, line(withAlpha(look.color, a), u * 0.034f))
         } else if (closed) {
             canvas.drawArc(-rx, -u * 0.02f, rx, u * 0.10f, 195f, 150f, false, line(withAlpha(look.color, a), u * 0.05f))
         } else {
             canvas.save()
             canvas.scale(1f, 1f - lid * 0.85f)
             if (look.shape == EyeShape.CAT) canvas.rotate(-outward * 13f)
-            if (look.shape == EyeShape.ROUND || look.shape == EyeShape.BIG) {
+            if (look.shape == EyeShape.DROOPY) canvas.rotate(outward * 15f)
+            if (look.shape in OVAL_EYES) {
                 oval(0f, 0f, rx, ry, fill(withAlpha(look.color, a)))
             } else {
                 eyeOutline(look.shape, rx, ry)
@@ -346,10 +360,13 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
             }
             oval(0f, ry * 0.40f, rx * 0.74f, ry * 0.46f, fill(withAlpha(look.iris, a)))
             val gaze = pose.lookX * rx * 0.2f
-            canvas.drawCircle(-rx * 0.30f + gaze, -ry * 0.38f, rx * 0.38f, fill(withAlpha(Color.WHITE, a)))
+            if (look.shape == EyeShape.SPARKLING) star(-rx * 0.22f + gaze, -ry * 0.32f, rx * 0.72f, withAlpha(Color.WHITE, a))
+            else canvas.drawCircle(-rx * 0.30f + gaze, -ry * 0.38f, rx * 0.38f, fill(withAlpha(Color.WHITE, a)))
             canvas.drawCircle(rx * 0.34f + gaze, ry * 0.34f, rx * 0.17f, fill(withAlpha(Color.WHITE, (a * 0.85f).toInt())))
             canvas.restore()
-            if (look.shape == EyeShape.SLEEPY) {
+            if (look.shape == EyeShape.DROOPY) {
+                if (look.lashes) canvas.drawLine(outward * rx * 1.12f, ry * 0.30f, outward * rx * 1.58f, ry * 0.34f, line(withAlpha(look.color, a), u * 0.038f))
+            } else if (look.shape == EyeShape.SLEEPY) {
                 // The heavy lid, lower at the outer corner
                 val open = ry * (1f - lid * 0.85f)
                 path.reset()
@@ -543,6 +560,7 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
         private const val LIE_ANGLE = 77f
         private const val BED_INK = 0xFF4C5488.toInt()
         private const val OPAQUE = 0xFF000000.toInt()
+        private val OVAL_EYES = setOf(EyeShape.ROUND, EyeShape.BIG, EyeShape.TALL, EyeShape.SPARKLING)
         private val BALL_STOPS = floatArrayOf(0f, 0.58f, 1f)
         private val CONFETTI = intArrayOf(0xFFFFB703.toInt(), 0xFFFF5C8A.toInt(), 0xFF2EC4B6.toInt(), 0xFF8B5CF6.toInt())
 

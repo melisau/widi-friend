@@ -13,12 +13,24 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import com.example.model.AvatarStyle
 import com.example.model.Beard
+import com.example.model.BottomStyle
+import com.example.model.Bracelet
+import com.example.model.ClothColor
+import com.example.model.ExtraColor
 import com.example.model.EyeColor
 import com.example.model.EyeShape
 import com.example.model.FrameColor
 import com.example.model.Glasses
+import com.example.model.HairExtra
+import com.example.model.HairStyle
+import com.example.model.JewelColor
+import com.example.model.Necklace
+import com.example.model.OutfitColor
 import com.example.model.PetSpecies
 import com.example.model.ReadyCharacter
+import com.example.model.Ring
+import com.example.model.ShoeStyle
+import com.example.model.TopStyle
 import com.example.model.UserProfile
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -87,13 +99,13 @@ class ProfileWidgetScreenTest {
         click("glasses_round")
         click("frame_brown")
         click("look_tab_beard")
-        click("beard_mustache")
+        click("beard_handlebar")
         restoration.emulateSavedInstanceStateRestore()
         tick()
         click("save_pet_profile_button")
         val ready = ReadyCharacter.men.first { it.name == "Can" }.style
         val changed = ready.copy(
-            eyeShape = EyeShape.BIG, eyeColor = EyeColor.GREEN, glasses = Glasses.ROUND, frameColor = FrameColor.BROWN, beard = Beard.MUSTACHE
+            eyeShape = EyeShape.BIG, eyeColor = EyeColor.GREEN, glasses = Glasses.ROUND, frameColor = FrameColor.BROWN, beard = Beard.HANDLEBAR
         )
         assertEquals(Triple("Can", PetSpecies.BOY, changed), saved)
     }
@@ -101,12 +113,67 @@ class ProfileWidgetScreenTest {
     @Test
     fun `women have no beard to choose`() {
         click("select_species_kind_men")
-        click("select_species_boy")
         click("look_tab_beard")
         click("select_species_kind_women")
-        click("select_species_girl")
         compose.onNodeWithTag("look_tab_beard").assertDoesNotExist()
         compose.onNodeWithTag("hair_style_long").assertExists()
+    }
+
+    /** The list showed men while the character and the pictures of the hair were still the woman. */
+    @Test
+    fun `choosing men shows a man at once, and the woman is still there afterwards`() {
+        click("hair_style_bob")
+        click("select_species_kind_men")
+        compose.onNodeWithTag("edit_pet_name_input").assertTextContains("Leo")
+        compose.onNodeWithTag("look_tab_beard").assertExists()
+        click("save_pet_profile_button")
+        assertEquals(Triple("Leo", PetSpecies.BOY, AvatarStyle.defaultFor(PetSpecies.BOY)), saved)
+        click("select_species_kind_women")
+        click("save_pet_profile_button")
+        assertEquals(Triple("Luna", PetSpecies.GIRL, AvatarStyle.defaultFor(PetSpecies.GIRL).copy(hairStyle = HairStyle.BOB)), saved)
+    }
+
+    @Test
+    fun `clothes and accessories can be chosen`() {
+        click("look_tab_clothes")
+        click("top_tee")
+        click("outfit_color_red")
+        click("look_part_bottom")
+        click("bottom_jeans")
+        click("bottom_color_black")
+        click("look_part_shoes")
+        click("shoes_boots")
+        click("shoe_color_white")
+        click("look_tab_extras")
+        compose.onNodeWithTag("extra_color_red").assertDoesNotExist()
+        click("hair_extra_crown")
+        click("extra_color_red")
+        click("look_part_necklace")
+        click("necklace_heart")
+        click("look_part_ring")
+        compose.onNodeWithTag("jewel_color_silver").assertDoesNotExist()
+        click("ring_stone")
+        click("jewel_color_silver")
+        click("look_part_bracelet")
+        click("bracelet_double")
+        click("save_pet_profile_button")
+        val changed = AvatarStyle.defaultFor(PetSpecies.GIRL).copy(
+            top = TopStyle.TEE, outfitColor = OutfitColor.RED, bottom = BottomStyle.JEANS, bottomColor = ClothColor.BLACK,
+            shoes = ShoeStyle.BOOTS, shoeColor = ClothColor.WHITE, hairExtra = HairExtra.CROWN, extraColor = ExtraColor.RED,
+            necklace = Necklace.HEART, ring = Ring.STONE, bracelet = Bracelet.DOUBLE, jewelColor = JewelColor.SILVER
+        )
+        assertEquals(Triple("Luna", PetSpecies.GIRL, changed), saved)
+    }
+
+    @Test
+    fun `men are not offered a dress or a skirt`() {
+        click("select_species_kind_men")
+        click("look_tab_clothes")
+        compose.onNodeWithTag("top_tee").assertExists()
+        compose.onNodeWithTag("top_dress").assertDoesNotExist()
+        click("look_part_bottom")
+        compose.onNodeWithTag("bottom_shorts").assertExists()
+        compose.onNodeWithTag("bottom_skirt").assertDoesNotExist()
     }
 
     @Test

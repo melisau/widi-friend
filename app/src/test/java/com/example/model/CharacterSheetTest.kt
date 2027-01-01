@@ -34,11 +34,25 @@ class CharacterSheetTest {
         turning("ready_men", ReadyCharacter.men.map { it.species to it.style }, turns)
         val woman = AvatarStyle.defaultFor(PetSpecies.GIRL)
         val man = AvatarStyle.defaultFor(PetSpecies.BOY)
-        val faces = EyeShape.entries.map { PetSpecies.GIRL to woman.copy(eyeShape = it, eyeColor = EyeColor.entries[it.ordinal]) } +
-            EyeShape.entries.map { PetSpecies.BOY to man.copy(eyeShape = it, eyeColor = EyeColor.entries[it.ordinal]) } +
+        val faces = EyeShape.entries.map { PetSpecies.GIRL to woman.copy(eyeShape = it, eyeColor = EyeColor.entries[it.ordinal % EyeColor.entries.size]) } +
+            EyeShape.entries.map { PetSpecies.BOY to man.copy(eyeShape = it, eyeColor = EyeColor.entries[it.ordinal % EyeColor.entries.size]) } +
             Glasses.entries.map { PetSpecies.GIRL to woman.copy(glasses = it, frameColor = FrameColor.entries[it.ordinal]) } +
             Beard.entries.map { PetSpecies.BOY to man.copy(beard = it) }
         turning("faces", faces, listOf(0f, 40f, -90f))
+        val clothes = TopStyle.entries.map { PetSpecies.GIRL to woman.copy(hairStyle = HairStyle.BUN, top = it, outfitColor = OutfitColor.entries[it.ordinal]) } +
+            TopStyle.entries.filter { !it.forWomen }.map { PetSpecies.BOY to man.copy(top = it, outfitColor = OutfitColor.entries[it.ordinal + 5]) } +
+            BottomStyle.entries.map { PetSpecies.GIRL to woman.copy(hairStyle = HairStyle.BUN, bottom = it, bottomColor = ClothColor.entries[it.ordinal + 3], shoes = ShoeStyle.entries[it.ordinal % 5], shoeColor = ClothColor.entries[it.ordinal + 5]) }
+        turning("clothes", clothes, listOf(0f, 40f, 90f, 180f))
+        val hair = HairStyle.entries.drop(HairStyle.TAILS.ordinal)
+        turning("new_hair", (hair.map { PetSpecies.GIRL to woman.copy(hairStyle = it, hairColor = HairColor.entries[it.ordinal - 5]) } +
+            hair.map { PetSpecies.BOY to man.copy(hairStyle = it) }), listOf(0f, 40f, 90f, 180f))
+        val extras = HairExtra.entries.drop(1).flatMap { extra ->
+            listOf(PetSpecies.GIRL to woman.copy(hairExtra = extra, extraColor = ExtraColor.entries[extra.ordinal], necklace = Necklace.entries[extra.ordinal % 6]), PetSpecies.GIRL to woman.copy(hairStyle = HairStyle.AFRO, hairExtra = extra, necklace = Necklace.entries[extra.ordinal % 6], top = TopStyle.TEE))
+        } + Ring.entries.drop(1).map { PetSpecies.BOY to man.copy(ring = it, bracelet = Bracelet.entries[it.ordinal], hairExtra = HairExtra.CROWN, extraColor = ExtraColor.GOLD, beard = Beard.entries[it.ordinal + 4]) } +
+            (PetSpecies.BOY to man.copy(bracelet = Bracelet.WATCH, top = TopStyle.SHIRT, ring = Ring.BAND))
+        turning("extras", extras, listOf(0f, 40f, 90f, 180f))
+        val sitting = PetPoseState(yawDeg = 30f, sitAmount = 1f)
+        sheetOf("sitting", clothes, sitting)
     }
 
     @Test
@@ -266,6 +280,20 @@ class CharacterSheetTest {
                 Pet3DRenderer.drawPet(canvas, cell.toFloat(), cell.toFloat(), species, PetPoseState(yawDeg = yaw), transparentMode = true, avatarStyle = style)
                 canvas.restore()
             }
+        }
+        save(name, bitmap)
+    }
+
+    private fun sheetOf(name: String, looks: List<Pair<PetSpecies, AvatarStyle>>, pose: PetPoseState) {
+        val cell = 260
+        val bitmap = Bitmap.createBitmap(cell * looks.size, cell, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(222, 226, 236))
+        looks.forEachIndexed { column, (species, style) ->
+            canvas.save()
+            canvas.translate(column * cell.toFloat(), 0f)
+            Pet3DRenderer.drawPet(canvas, cell.toFloat(), cell.toFloat(), species, pose, transparentMode = true, avatarStyle = style)
+            canvas.restore()
         }
         save(name, bitmap)
     }
