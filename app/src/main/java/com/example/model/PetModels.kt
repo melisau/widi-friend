@@ -99,7 +99,15 @@ enum class HairStyle(@StringRes val labelRes: Int) {
     PARTED(R.string.hair_parted),
     QUIFF(R.string.hair_quiff),
     BUZZ(R.string.hair_buzz),
-    AFRO(R.string.hair_afro);
+    AFRO(R.string.hair_afro),
+    TAILS(R.string.hair_tails),
+    HALFUP(R.string.hair_halfup),
+    LOWBUN(R.string.hair_lowbun),
+    MERMAID(R.string.hair_mermaid),
+    PLAIT(R.string.hair_plait),
+    MULLET(R.string.hair_mullet),
+    MOHAWK(R.string.hair_mohawk),
+    BALD(R.string.hair_bald);
 
     companion object {
         fun fromRaw(raw: String?, fallback: HairStyle = WAVY): HairStyle =
@@ -120,7 +128,15 @@ enum class HairColor(@StringRes val labelRes: Int, val hex: Int, val highlightHe
     BURGUNDY(R.string.hair_color_burgundy, android.graphics.Color.parseColor("#7A2540"), android.graphics.Color.parseColor("#AD4C68"), android.graphics.Color.parseColor("#4F1427")),
     BLUE(R.string.hair_color_blue, android.graphics.Color.parseColor("#4574C4"), android.graphics.Color.parseColor("#82A9EC"), android.graphics.Color.parseColor("#2B4C8C")),
     LILAC(R.string.hair_color_lilac, android.graphics.Color.parseColor("#9A7BD0"), android.graphics.Color.parseColor("#C9B2F2"), android.graphics.Color.parseColor("#6C5099")),
-    MINT(R.string.hair_color_mint, android.graphics.Color.parseColor("#4FAE98"), android.graphics.Color.parseColor("#93DCCA"), android.graphics.Color.parseColor("#2F7867"));
+    MINT(R.string.hair_color_mint, android.graphics.Color.parseColor("#4FAE98"), android.graphics.Color.parseColor("#93DCCA"), android.graphics.Color.parseColor("#2F7867")),
+    PLATINUM(R.string.hair_color_platinum, android.graphics.Color.parseColor("#E9DEC6"), android.graphics.Color.parseColor("#F1EADA"), android.graphics.Color.parseColor("#9A9383")),
+    HONEY(R.string.hair_color_honey, android.graphics.Color.parseColor("#C8923F"), android.graphics.Color.parseColor("#DBB882"), android.graphics.Color.parseColor("#84602A")),
+    CHESTNUT(R.string.hair_color_chestnut, android.graphics.Color.parseColor("#7B4630"), android.graphics.Color.parseColor("#A98778"), android.graphics.Color.parseColor("#512E20")),
+    RED(R.string.hair_color_red, android.graphics.Color.parseColor("#C23A3A"), android.graphics.Color.parseColor("#D77F7F"), android.graphics.Color.parseColor("#802626")),
+    CORAL(R.string.hair_color_coral, android.graphics.Color.parseColor("#EE8672"), android.graphics.Color.parseColor("#F4B0A3"), android.graphics.Color.parseColor("#9D584B")),
+    PURPLE(R.string.hair_color_purple, android.graphics.Color.parseColor("#6B3FA0"), android.graphics.Color.parseColor("#9F82C1"), android.graphics.Color.parseColor("#472A6A")),
+    NAVY(R.string.hair_color_navy, android.graphics.Color.parseColor("#2E3F73"), android.graphics.Color.parseColor("#7782A4"), android.graphics.Color.parseColor("#1E2A4C")),
+    GREEN(R.string.hair_color_green, android.graphics.Color.parseColor("#5A9A4B"), android.graphics.Color.parseColor("#94BD8A"), android.graphics.Color.parseColor("#3B6631"));
 
     companion object {
         fun fromRaw(raw: String?): HairColor =
@@ -147,7 +163,15 @@ enum class OutfitColor(@StringRes val labelRes: Int, val hex: Int, val darkHex: 
     LAVENDER(R.string.outfit_lavender, android.graphics.Color.parseColor("#A68AE0"), android.graphics.Color.parseColor("#7458B0"), android.graphics.Color.parseColor("#CAB6F5")),
     CHARCOAL(R.string.outfit_charcoal, android.graphics.Color.parseColor("#545666"), android.graphics.Color.parseColor("#333540"), android.graphics.Color.parseColor("#7B7E91")),
     WHITE(R.string.outfit_white, android.graphics.Color.parseColor("#F4EFE7"), android.graphics.Color.parseColor("#CFC6BA"), android.graphics.Color.parseColor("#FFFFFF")),
-    GRAY(R.string.outfit_gray, android.graphics.Color.parseColor("#9DA0A8"), android.graphics.Color.parseColor("#71747D"), android.graphics.Color.parseColor("#C3C5CB"));
+    GRAY(R.string.outfit_gray, android.graphics.Color.parseColor("#9DA0A8"), android.graphics.Color.parseColor("#71747D"), android.graphics.Color.parseColor("#C3C5CB")),
+    BLACK(R.string.outfit_black, android.graphics.Color.parseColor("#34323C"), android.graphics.Color.parseColor("#25242B"), android.graphics.Color.parseColor("#717076")),
+    RED(R.string.outfit_red, android.graphics.Color.parseColor("#CF4450"), android.graphics.Color.parseColor("#95313A"), android.graphics.Color.parseColor("#DD7C84")),
+    ORANGE(R.string.outfit_orange, android.graphics.Color.parseColor("#E98643"), android.graphics.Color.parseColor("#A86030"), android.graphics.Color.parseColor("#F0AA7B")),
+    PINK(R.string.outfit_pink, android.graphics.Color.parseColor("#F09BB8"), android.graphics.Color.parseColor("#AD7084"), android.graphics.Color.parseColor("#F4B9CD")),
+    NAVY(R.string.outfit_navy, android.graphics.Color.parseColor("#35497F"), android.graphics.Color.parseColor("#26355B"), android.graphics.Color.parseColor("#7280A5")),
+    TEAL(R.string.outfit_teal, android.graphics.Color.parseColor("#35A5A4"), android.graphics.Color.parseColor("#267776"), android.graphics.Color.parseColor("#72C0BF")),
+    GREEN(R.string.outfit_green, android.graphics.Color.parseColor("#4F9457"), android.graphics.Color.parseColor("#396B3F"), android.graphics.Color.parseColor("#84B489")),
+    BROWN(R.string.outfit_brown, android.graphics.Color.parseColor("#94694B"), android.graphics.Color.parseColor("#6B4C36"), android.graphics.Color.parseColor("#B49681"));
 
     companion object {
         fun fromRaw(raw: String?): OutfitColor =
@@ -178,7 +202,18 @@ data class AvatarStyle(
     val eyeColor: EyeColor = EyeColor.BROWN,
     val glasses: Glasses = Glasses.NONE,
     val frameColor: FrameColor = FrameColor.BLACK,
-    val beard: Beard = Beard.NONE
+    val beard: Beard = Beard.NONE,
+    val top: TopStyle = TopStyle.CLASSIC,
+    val bottom: BottomStyle = BottomStyle.TROUSERS,
+    val bottomColor: ClothColor = ClothColor.USUAL,
+    val shoes: ShoeStyle = ShoeStyle.SNEAKERS,
+    val shoeColor: ClothColor = ClothColor.USUAL,
+    val hairExtra: HairExtra = HairExtra.NONE,
+    val extraColor: ExtraColor = ExtraColor.PINK,
+    val necklace: Necklace = Necklace.NONE,
+    val ring: Ring = Ring.NONE,
+    val bracelet: Bracelet = Bracelet.NONE,
+    val jewelColor: JewelColor = JewelColor.GOLD
 ) {
     /**
      * At most 80 characters, which is what firestore.rules accept. The "2" marks styles saved since the
@@ -187,7 +222,10 @@ data class AvatarStyle(
      */
     fun encode(): String =
         "${hairStyle.name}|${hairColor.name}|${height.name}|${outfitColor.name}|${skinTone.name}|2|" +
-            "${eyeShape.code}|${eyeColor.code}|${glasses.code}|${frameColor.code}|${beard.code}"
+            "${eyeShape.code}|${eyeColor.code}|${glasses.code}|${frameColor.code}|${beard.code}|" +
+            // One letter each without separators: clothes, then what is worn with them
+            "${top.code}${bottom.code}${bottomColor.code}${shoes.code}${shoeColor.code}|" +
+            "${hairExtra.code}${extraColor.code}${necklace.code}${ring.code}${bracelet.code}${jewelColor.code}"
 
     companion object {
         // Saved automatically before the default looks changed, so nobody picked them on purpose.
@@ -208,7 +246,8 @@ data class AvatarStyle(
                 hairColor = HairColor.DARK_BROWN,
                 height = HeightType.MEDIUM,
                 outfitColor = OutfitColor.WHITE,
-                skinTone = SkinTone.LIGHT
+                skinTone = SkinTone.LIGHT,
+                necklace = Necklace.FINE
             )
         }
 
@@ -217,6 +256,8 @@ data class AvatarStyle(
             val parts = raw.split("|")
             if (parts.size < 5) return defaultFor(species)
             val def = defaultFor(species)
+            val clothes = parts.getOrNull(11).orEmpty()
+            val worn = parts.getOrNull(12).orEmpty()
             return AvatarStyle(
                 hairStyle = HairStyle.fromRaw(parts[0], def.hairStyle),
                 hairColor = HairColor.fromRaw(parts[1]),
@@ -228,7 +269,18 @@ data class AvatarStyle(
                 eyeColor = EyeColor.fromCode(parts.getOrNull(7), def.eyeColor),
                 glasses = Glasses.fromCode(parts.getOrNull(8), def.glasses),
                 frameColor = FrameColor.fromCode(parts.getOrNull(9), def.frameColor),
-                beard = Beard.fromCode(parts.getOrNull(10), def.beard)
+                beard = Beard.fromCode(parts.getOrNull(10), def.beard),
+                top = TopStyle.fromCode(clothes.getOrNull(0)),
+                bottom = BottomStyle.fromCode(clothes.getOrNull(1)),
+                bottomColor = ClothColor.fromCode(clothes.getOrNull(2)),
+                shoes = ShoeStyle.fromCode(clothes.getOrNull(3)),
+                shoeColor = ClothColor.fromCode(clothes.getOrNull(4)),
+                hairExtra = HairExtra.fromCode(worn.getOrNull(0), def.hairExtra),
+                extraColor = ExtraColor.fromCode(worn.getOrNull(1), def.extraColor),
+                necklace = Necklace.fromCode(worn.getOrNull(2), def.necklace),
+                ring = Ring.fromCode(worn.getOrNull(3), def.ring),
+                bracelet = Bracelet.fromCode(worn.getOrNull(4), def.bracelet),
+                jewelColor = JewelColor.fromCode(worn.getOrNull(5), def.jewelColor)
             )
         }
     }

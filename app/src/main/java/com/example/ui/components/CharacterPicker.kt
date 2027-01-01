@@ -38,7 +38,9 @@ private enum class CharacterKind(@StringRes val labelRes: Int, val characters: L
 
 /**
  * The ready characters: women, men or animals. A [saved] character that somebody made themselves
- * comes first, so that trying the others does not lose it.
+ * comes first, so that trying the others does not lose it. Another kind brings a character of that
+ * kind at once, so that everything else on the screen is about the same person: the one that was
+ * left there, or the first.
  */
 @Composable
 fun CharacterPicker(
@@ -48,10 +50,27 @@ fun CharacterPicker(
     onChoose: (ReadyCharacter) -> Unit,
     tagPrefix: String
 ) {
-    var kind by rememberSaveable { mutableStateOf(CharacterKind.of(species)) }
+    val kind = CharacterKind.of(species)
+    // Species, name and look of who was left in each kind
+    var left by rememberSaveable { mutableStateOf(HashMap<CharacterKind, Triple<PetSpecies, String, String>>()) }
+    var name by rememberSaveable { mutableStateOf(saved?.name ?: species.defaultName) }
     val ownLabel = stringResource(R.string.character_mine)
     fun isShown(character: ReadyCharacter) =
         character.species == species && (!species.isHuman || character.style == style)
+
+    fun choose(character: ReadyCharacter) {
+        name = character.name
+        onChoose(character)
+    }
+
+    fun show(other: CharacterKind) {
+        if (other == kind) return
+        val there = left[other]?.let { (species, name, look) -> ReadyCharacter(species, name, AvatarStyle.decode(look, species)) }
+            ?: saved?.takeIf { CharacterKind.of(it.species) == other }
+            ?: other.characters.first()
+        left = HashMap(left).apply { put(kind, Triple(species, name, style.encode())) }
+        choose(there)
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PillRow {
@@ -59,7 +78,7 @@ fun CharacterPicker(
                 ChoicePill(
                     label = stringResource(entry.labelRes),
                     selected = kind == entry,
-                    onClick = { kind = entry },
+                    onClick = { show(entry) },
                     testTag = "${tagPrefix}kind_${entry.name.lowercase()}"
                 )
             }
@@ -78,7 +97,7 @@ fun CharacterPicker(
                 if (own != null) item {
                     AvatarChoice(
                         label = ownLabel, species = own.species, avatarStyle = own.style, selected = isShown(own),
-                        onClick = { onChoose(own) }, testTag = "${tagPrefix}mine", headZoom = HEAD_ZOOM
+                        onClick = { choose(own) }, testTag = "${tagPrefix}mine", focus = LookFocus.HEAD
                     )
                 }
                 items(kind.characters, key = { it.key }) { character ->
@@ -87,7 +106,7 @@ fun CharacterPicker(
                         species = character.species,
                         avatarStyle = character.style,
                         selected = isShown(character),
-                        onClick = { onChoose(character) },
+                        onClick = { choose(character) },
                         testTag = "$tagPrefix${character.key}",
                         description = "${character.name}, " + stringResource(
                             when (character.species) {
@@ -96,12 +115,10 @@ fun CharacterPicker(
                                 else -> character.species.taglineRes
                             }
                         ),
-                        headZoom = HEAD_ZOOM
+                        focus = LookFocus.HEAD
                     )
                 }
             }
         }
     }
 }
-
-internal const val HEAD_ZOOM = 1.55f

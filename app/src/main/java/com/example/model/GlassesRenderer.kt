@@ -21,7 +21,7 @@ internal fun CharacterRig.glasses(kind: Glasses, frame: Int, u: Float, radius: F
     val turn = faceYaw + pose.lookX * 0.16f
     val halfWidth = when (kind) {
         Glasses.ROUND -> 0.172f
-        Glasses.HEART -> 0.190f
+        Glasses.HEART, Glasses.STAR -> 0.190f
         else -> 0.180f
     } * u
 
@@ -64,6 +64,8 @@ internal fun CharacterRig.glasses(kind: Glasses, frame: Int, u: Float, radius: F
             val glass = when (kind) {
                 Glasses.SUN -> withAlpha(0xFF2A2733.toInt(), (alpha * 238).toInt())
                 Glasses.HEART -> withAlpha(0xFFFF7FA6.toInt(), (alpha * 105).toInt())
+                Glasses.STAR -> withAlpha(0xFFFFD45C.toInt(), (alpha * 105).toInt())
+                Glasses.AVIATOR -> withAlpha(0xFF7A5A3A.toInt(), (alpha * 150).toInt())
                 else -> withAlpha(0xFFE4F3FF.toInt(), (alpha * 46).toInt())
             }
             canvas.drawPath(outline, fill(glass))
@@ -98,6 +100,19 @@ private fun lens(p: Path, kind: Glasses, side: Float, w: Float, u: Float) {
             p.cubicTo(-w * 1.55f, w * 0.05f, -w * 0.95f, -w * 1.40f, 0f, -w * 0.62f)
             p.cubicTo(w * 0.95f, -w * 1.40f, w * 1.55f, w * 0.05f, 0f, w * 1.02f)
         }
+        Glasses.AVIATOR -> {
+            val h = u * 0.165f
+            p.moveTo(-side * w * 0.80f, -h * 0.80f)
+            p.quadTo(side * w * 0.2f, -h * 1.02f, side * w * 1.02f, -h * 0.72f)
+            p.cubicTo(side * w * 1.15f, h * 0.55f, side * w * 0.60f, h * 1.15f, side * w * 0.10f, h * 1.05f)
+            p.cubicTo(-side * w * 0.55f, h * 0.90f, -side * w * 0.95f, h * 0.05f, -side * w * 0.80f, -h * 0.80f)
+        }
+        Glasses.STAR -> for (i in 0 until 10) {
+            val angle = (-90f + i * 36f) * CharacterRig.RAD
+            val reach = w * (if (i % 2 == 0) 1.22f else 0.66f)
+            if (i == 0) p.moveTo(cos(angle) * reach, sin(angle) * reach) else p.lineTo(cos(angle) * reach, sin(angle) * reach)
+        }
+        Glasses.NARROW -> p.addRoundRect(-w, -u * 0.095f, w, u * 0.095f, u * 0.045f, u * 0.045f, Path.Direction.CW)
         Glasses.SQUARE -> p.addRoundRect(-w, -u * 0.150f, w, u * 0.150f, u * 0.05f, u * 0.05f, Path.Direction.CW)
         else -> p.addOval(-w, -w, w, w, Path.Direction.CW)
     }
