@@ -31,6 +31,13 @@ data class ReadyCharacter(val species: PetSpecies, val name: String, val style: 
 
         val women: List<ReadyCharacter> = listOf(
             usual(PetSpecies.GIRL),
+            woman("Defne", Hair.HALFWAVE, Tint.BROWN, Tall.MEDIUM, Cloth.WHITE, SkinTone.LIGHT, EyeShape.SMILING, EyeColor.BROWN) {
+                wearing(TopStyle.BLOUSE, BottomStyle.TROUSERS, ClothColor.NAVY, ShoeStyle.FLATS, ClothColor.BROWN)
+                    .copy(figure = Figure.ADULT, bag = Bag.BEIGE)
+            },
+            woman("Lila", Hair.SPACEBUN, Tint.BROWN, Tall.SHORT, Cloth.WHITE, SkinTone.LIGHT, EyeShape.SMILING, EyeColor.BROWN) {
+                wearing(TopStyle.CLASSIC, BottomStyle.TROUSERS, ClothColor.USUAL, ShoeStyle.FLATS, ClothColor.PINK)
+            },
             woman("Ela", Hair.BUN, Tint.CARAMEL, Tall.MEDIUM, Cloth.SAGE, SkinTone.LIGHT, EyeShape.ALMOND, EyeColor.GREEN, Glasses.ROUND, FrameColor.GOLD) {
                 wearing(TopStyle.TURTLENECK, BottomStyle.SKIRT, ClothColor.BROWN, ShoeStyle.BOOTS, ClothColor.BROWN)
                     .copy(necklace = Necklace.CHAIN, ring = Ring.BAND)
@@ -66,6 +73,17 @@ data class ReadyCharacter(val species: PetSpecies, val name: String, val style: 
 
         val men: List<ReadyCharacter> = listOf(
             usual(PetSpecies.BOY),
+            man("Mert", Hair.COMBED, Tint.BROWN, Tall.MEDIUM, Cloth.WHITE, SkinTone.LIGHT, EyeShape.ROUND, EyeColor.BROWN, Beard.STUBBLE) {
+                wearing(TopStyle.OVERSHIRT, BottomStyle.TROUSERS, ClothColor.NAVY, ShoeStyle.SNEAKERS, ClothColor.BROWN)
+                    .copy(figure = Figure.ADULT, bag = Bag.BEIGE)
+            },
+            man("Ozan", Hair.FLOW, Tint.BROWN, Tall.MEDIUM, Cloth.SAGE, SkinTone.LIGHT, EyeShape.ROUND, EyeColor.BROWN, Beard.NONE) {
+                wearing(TopStyle.OVERSHIRT, BottomStyle.TROUSERS, ClothColor.BEIGE, ShoeStyle.SNEAKERS, ClothColor.BROWN)
+                    .copy(figure = Figure.ADULT, bag = Bag.BROWN)
+            },
+            man("Umut", Hair.TOUSLED, Tint.BROWN, Tall.SHORT, Cloth.WHITE, SkinTone.LIGHT, EyeShape.ROUND, EyeColor.BROWN, Beard.NONE) {
+                wearing(TopStyle.CLASSIC, BottomStyle.JEANS, ClothColor.NAVY, ShoeStyle.SNEAKERS, ClothColor.BROWN)
+            },
             man("Can", Hair.QUIFF, Tint.BLACK, Tall.TALL, Cloth.SKY, SkinTone.MEDIUM, EyeShape.ALMOND, EyeColor.BROWN, Beard.FULL) {
                 wearing(TopStyle.JACKET, BottomStyle.JEANS, ClothColor.DENIM, ShoeStyle.BOOTS, ClothColor.BROWN)
             },

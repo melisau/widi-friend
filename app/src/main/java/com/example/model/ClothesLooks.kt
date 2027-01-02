@@ -17,12 +17,14 @@ enum class TopStyle(val code: Char, @StringRes val labelRes: Int, val sleeves: S
     HOODIE('O', R.string.top_hoodie, Sleeves.LONG),
     TURTLENECK('N', R.string.top_turtleneck, Sleeves.LONG),
     JACKET('J', R.string.top_jacket, Sleeves.LONG),
+    OVERSHIRT('P', R.string.top_overshirt, Sleeves.ROLLED),
     JERSEY('E', R.string.top_jersey, Sleeves.SHORT),
     OVERALLS('V', R.string.top_overalls, Sleeves.SHORT),
-    DRESS('D', R.string.top_dress, Sleeves.SHORT, forWomen = true);
+    DRESS('D', R.string.top_dress, Sleeves.SHORT, forWomen = true),
+    BLOUSE('L', R.string.top_blouse, Sleeves.LONG, forWomen = true);
 
     /** [USUAL] is none for the woman and short ones for the man. */
-    enum class Sleeves { USUAL, SHORT, LONG }
+    enum class Sleeves { USUAL, SHORT, ROLLED, LONG }
 
     companion object {
         fun fromCode(code: Char?): TopStyle = entries.firstOrNull { it.code == code } ?: CLASSIC
@@ -51,6 +53,16 @@ enum class ShoeStyle(val code: Char, @StringRes val labelRes: Int) {
 
     companion object {
         fun fromCode(code: Char?): ShoeStyle = entries.firstOrNull { it.code == code } ?: SNEAKERS
+    }
+}
+
+/** How a person is built. Nothing is saved for the small one, which everybody was before this could be chosen. */
+enum class Figure(val code: Char, @StringRes val labelRes: Int) {
+    SMALL('S', R.string.figure_small),
+    ADULT('A', R.string.figure_adult);
+
+    companion object {
+        fun fromCode(code: Char?): Figure = entries.firstOrNull { it.code == code } ?: SMALL
     }
 }
 

@@ -1,6 +1,5 @@
 package com.example.model
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.Keep
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
@@ -23,7 +22,6 @@ import com.google.firebase.firestore.ServerTimestamp
 enum class PetSpecies(
     val defaultName: String,
     @StringRes val taglineRes: Int,
-    @DrawableRes val drawableRes: Int,
     val backdropColor: Color,
     val accentColor: Color,
     val isHuman: Boolean = false
@@ -31,7 +29,6 @@ enum class PetSpecies(
     GIRL(
         defaultName = "Luna",
         taglineRes = R.string.tagline_girl,
-        drawableRes = R.drawable.img_pet_mochi,
         backdropColor = Color(0xFFFFEAF0),
         accentColor = Color(0xFFD9647E),
         isHuman = true
@@ -39,7 +36,6 @@ enum class PetSpecies(
     BOY(
         defaultName = "Leo",
         taglineRes = R.string.tagline_boy,
-        drawableRes = R.drawable.img_pet_boba,
         backdropColor = Color(0xFFFFF3DC),
         accentColor = Color(0xFFD99A3B),
         isHuman = true
@@ -47,30 +43,44 @@ enum class PetSpecies(
     MOCHI(
         defaultName = "Mochi",
         taglineRes = R.string.tagline_mochi,
-        drawableRes = R.drawable.img_pet_mochi,
         backdropColor = MochiBackdrop,
         accentColor = Color(0xFFFF8552)
     ),
     PIP(
         defaultName = "Pip",
         taglineRes = R.string.tagline_pip,
-        drawableRes = R.drawable.img_pet_pip,
         backdropColor = PipBackdrop,
         accentColor = Color(0xFF2EC4B6)
     ),
     BOBA(
         defaultName = "Boba",
         taglineRes = R.string.tagline_boba,
-        drawableRes = R.drawable.img_pet_boba,
         backdropColor = BobaBackdrop,
         accentColor = Color(0xFFD96B43)
     ),
     LULU(
         defaultName = "Lulu",
         taglineRes = R.string.tagline_lulu,
-        drawableRes = R.drawable.img_pet_lulu,
         backdropColor = LuluBackdrop,
         accentColor = Color(0xFF8B5CF6)
+    ),
+    MILO(
+        defaultName = "Milo",
+        taglineRes = R.string.tagline_milo,
+        backdropColor = Color(0xFFFFEFD6),
+        accentColor = Color(0xFFE0893B)
+    ),
+    PANKO(
+        defaultName = "Panko",
+        taglineRes = R.string.tagline_panko,
+        backdropColor = Color(0xFFFFEBE4),
+        accentColor = Color(0xFFD9605A)
+    ),
+    POMI(
+        defaultName = "Pomi",
+        taglineRes = R.string.tagline_pomi,
+        backdropColor = Color(0xFFEAF5E1),
+        accentColor = Color(0xFF6BA84F)
     );
 
     companion object {
@@ -88,6 +98,9 @@ enum class HairStyle(@StringRes val labelRes: Int) {
     PONYTAIL(R.string.hair_ponytail),
     MESSY(R.string.hair_messy),
     SHORT(R.string.hair_short),
+    TOUSLED(R.string.hair_tousled),
+    COMBED(R.string.hair_combed),
+    FLOW(R.string.hair_flow),
     CURLY(R.string.hair_curly),
     SPIKY(R.string.hair_spiky),
     SWEPT(R.string.hair_swept),
@@ -103,6 +116,7 @@ enum class HairStyle(@StringRes val labelRes: Int) {
     AFRO(R.string.hair_afro),
     TAILS(R.string.hair_tails),
     HALFUP(R.string.hair_halfup),
+    HALFWAVE(R.string.hair_halfwave),
     LOWBUN(R.string.hair_lowbun),
     MERMAID(R.string.hair_mermaid),
     PLAIT(R.string.hair_plait),
@@ -214,7 +228,9 @@ data class AvatarStyle(
     val necklace: Necklace = Necklace.NONE,
     val ring: Ring = Ring.NONE,
     val bracelet: Bracelet = Bracelet.NONE,
-    val jewelColor: JewelColor = JewelColor.GOLD
+    val jewelColor: JewelColor = JewelColor.GOLD,
+    val figure: Figure = Figure.SMALL,
+    val bag: Bag = Bag.NONE
 ) {
     /**
      * At most 80 characters, which is what firestore.rules accept. The "2" marks styles saved since the
@@ -225,8 +241,8 @@ data class AvatarStyle(
         "${hairStyle.name}|${hairColor.name}|${height.name}|${outfitColor.name}|${skinTone.name}|2|" +
             "${eyeShape.code}|${eyeColor.code}|${glasses.code}|${frameColor.code}|${beard.code}|" +
             // One letter each without separators: clothes, then what is worn with them
-            "${top.code}${bottom.code}${bottomColor.code}${shoes.code}${shoeColor.code}|" +
-            "${hairExtra.code}${extraColor.code}${necklace.code}${ring.code}${bracelet.code}${jewelColor.code}"
+            "${top.code}${bottom.code}${bottomColor.code}${shoes.code}${shoeColor.code}${if (figure == Figure.SMALL) "" else figure.code}|" +
+            "${hairExtra.code}${extraColor.code}${necklace.code}${ring.code}${bracelet.code}${jewelColor.code}${if (bag == Bag.NONE) "" else bag.code}"
 
     companion object {
         // Saved automatically before the default looks changed, so nobody picked them on purpose.
@@ -281,7 +297,9 @@ data class AvatarStyle(
                 necklace = Necklace.fromCode(worn.getOrNull(2), def.necklace),
                 ring = Ring.fromCode(worn.getOrNull(3), def.ring),
                 bracelet = Bracelet.fromCode(worn.getOrNull(4), def.bracelet),
-                jewelColor = JewelColor.fromCode(worn.getOrNull(5), def.jewelColor)
+                jewelColor = JewelColor.fromCode(worn.getOrNull(5), def.jewelColor),
+                figure = Figure.fromCode(clothes.getOrNull(5)),
+                bag = Bag.fromCode(worn.getOrNull(6))
             )
         }
     }

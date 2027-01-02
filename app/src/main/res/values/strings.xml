@@ -381,6 +381,9 @@
     <string name="tagline_pip">Dewy Frog Sprite</string>
     <string name="tagline_boba">Cozy Bear-Cat</string>
     <string name="tagline_lulu">Starry Owl-Fox</string>
+    <string name="tagline_milo">Cheeky Kitten</string>
+    <string name="tagline_panko">Loving Puppy</string>
+    <string name="tagline_pomi">Sleepy Mini Panda</string>
     <string name="mood_status_working">%1$s is busy working</string>
     <string name="mood_status_dancing">%1$s is singing and dancing</string>
     <string name="mood_status_waking">%1$s just woke up</string>
@@ -654,6 +657,15 @@
     <string name="pomodoro_line_focus">%1$d min. I\'m right here!</string>
     <string name="pomodoro_line_break">Well done! Rest for %1$d min.</string>
     <string name="pomodoro_line_done">All rounds done. So proud!</string>
+    <string name="top_blouse">Blouse</string>
+    <string name="figure_small">Little</string>
+    <string name="figure_adult">Adult</string>
+    <string name="hair_halfwave">Half up, wavy</string>
+    <string name="look_bag">Bag</string>
+    <string name="top_overshirt">Open shirt</string>
+    <string name="hair_tousled">Tousled fringe</string>
+    <string name="hair_combed">Combed back</string>
+    <string name="hair_flow">Neck length</string>
 
     <!-- Birthday -->
     <string name="wish_birthday">Happy birthday</string>

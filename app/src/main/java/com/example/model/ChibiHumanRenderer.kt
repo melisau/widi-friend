@@ -68,11 +68,14 @@ private val HAIR_SHAPES: Map<HairStyle, HairShape> = HairStyle.entries.associate
         HairStyle.PONYTAIL -> HairShape(floatArrayOf(-1f, -0.05f, -0.62f, -0.22f, -0.38f, -0.30f, 0.12f, -0.66f, 0.6f, -0.48f, 1f, -0.05f), true, 0.62f)
         HairStyle.MESSY -> HairShape(floatArrayOf(-1f, 0.02f, -0.80f, -0.26f, -0.52f, -0.14f, -0.26f, -0.46f, 0.04f, -0.12f, 0.30f, -0.46f, 0.56f, -0.14f, 0.80f, -0.28f, 1f, 0.02f), false, 0.66f)
         HairStyle.SHORT -> HairShape(floatArrayOf(-1f, -0.02f, -0.74f, -0.30f, -0.28f, -0.54f, 0.3f, -0.42f, 0.76f, -0.28f, 1f, -0.02f), true, 0.52f)
+        HairStyle.TOUSLED -> HairShape(floatArrayOf(-1f, 0.16f, -0.92f, 0.04f, -0.80f, -0.30f, -0.62f, -0.12f, -0.46f, -0.34f, -0.28f, -0.16f, -0.12f, -0.38f, 0.04f, -0.20f, 0.24f, -0.52f, 0.44f, -0.22f, 0.62f, -0.36f, 0.78f, -0.14f, 0.92f, 0.04f, 1f, 0.16f), false, 0.60f)
+        HairStyle.COMBED -> HairShape(floatArrayOf(-1f, 0.04f, -0.90f, -0.18f, -0.84f, -0.46f, -0.56f, -0.60f, -0.10f, -0.54f, 0.30f, -0.66f, 0.62f, -0.58f, 0.84f, -0.44f, 0.90f, -0.18f, 1f, 0.04f), true, 0.52f, volume = 1.07f)
+        HairStyle.FLOW -> HairShape(floatArrayOf(-1f, 0.16f, -0.90f, -0.10f, -0.66f, -0.24f, -0.34f, -0.40f, 0.02f, -0.58f, 0.24f, -0.70f, 0.44f, -0.52f, 0.70f, -0.28f, 0.90f, -0.08f, 1f, 0.16f), true, 0.74f)
         HairStyle.CURLY -> HairShape(floatArrayOf(-1f, 0.02f, -0.78f, -0.34f, -0.54f, -0.22f, -0.28f, -0.38f, 0f, -0.24f, 0.28f, -0.38f, 0.54f, -0.22f, 0.78f, -0.34f, 1f, 0.02f), true, 0.62f, ears = false)
         HairStyle.SPIKY -> HairShape(floatArrayOf(-1f, -0.02f, -0.74f, -0.40f, -0.44f, -0.12f, -0.18f, -0.50f, 0.10f, -0.10f, 0.36f, -0.50f, 0.62f, -0.16f, 0.80f, -0.40f, 1f, -0.02f), false, 0.56f)
         HairStyle.SWEPT -> HairShape(floatArrayOf(-1f, 0.02f, -0.84f, -0.32f, -0.60f, -0.58f, -0.22f, -0.66f, 0.10f, -0.72f, 0.58f, -0.60f, 0.84f, -0.34f, 1f, 0.02f), true, 0.74f)
         HairStyle.BUN, HairStyle.BUNS -> HairShape(floatArrayOf(-1f, 0.02f, -0.86f, -0.26f, -0.58f, -0.52f, -0.10f, -0.70f, 0.40f, -0.60f, 0.82f, -0.30f, 1f, 0.02f), true, 0.52f, volume = 1.06f)
-        HairStyle.SPACEBUN -> HairShape(floatArrayOf(-1f, 0.06f, -0.90f, -0.12f, -0.66f, -0.22f, -0.42f, -0.35f, -0.27f, -0.48f, -0.24f, -0.38f, -0.14f, -0.26f, -0.03f, -0.44f, 0.10f, -0.60f, 0.24f, -0.74f, 0.38f, -0.54f, 0.58f, -0.36f, 0.78f, -0.22f, 0.92f, -0.12f, 1f, 0.06f), false, 0.72f, curtain = true, curtainFrom = 98f * RAD, volume = 1.07f)
+        HairStyle.SPACEBUN, HairStyle.HALFWAVE -> HairShape(floatArrayOf(-1f, 0.06f, -0.90f, -0.12f, -0.66f, -0.22f, -0.42f, -0.35f, -0.27f, -0.48f, -0.24f, -0.38f, -0.14f, -0.26f, -0.03f, -0.44f, 0.10f, -0.60f, 0.24f, -0.74f, 0.38f, -0.54f, 0.58f, -0.36f, 0.78f, -0.22f, 0.92f, -0.12f, 1f, 0.06f), false, 0.72f, curtain = true, curtainFrom = 98f * RAD, volume = 1.07f)
         HairStyle.BRAIDS -> HairShape(floatArrayOf(-1f, -0.02f, -0.80f, -0.24f, -0.42f, -0.46f, 0f, -0.78f, 0.42f, -0.46f, 0.80f, -0.24f, 1f, -0.02f), true, 0.62f)
         HairStyle.BANGS -> HairShape(floatArrayOf(-1f, 0.04f, -0.86f, -0.16f, -0.70f, -0.27f, 0f, -0.31f, 0.70f, -0.27f, 0.86f, -0.16f, 1f, 0.04f), true, 0.72f, curtain = true, ears = false)
         HairStyle.PIXIE -> HairShape(floatArrayOf(-1f, 0.18f, -0.84f, -0.10f, -0.50f, -0.24f, 0.05f, -0.30f, 0.46f, -0.62f, 0.80f, -0.34f, 1f, 0.12f), true, 0.60f)
@@ -119,6 +122,24 @@ private val QUIFF = floatArrayOf(
     -38f, 58f, 1.36f, -14f, 60f, 1.50f, 12f, 60f, 1.52f, 38f, 58f, 1.40f,
     -60f, 72f, 1.30f, 60f, 72f, 1.32f, 110f, 74f, 1.26f, 250f, 74f, 1.26f, 180f, 70f, 1.22f
 )
+/** Ends over the ears, and two at the crown that never lie down. */
+private val TOUSLED = floatArrayOf(
+    18f, 74f, 1.34f, 42f, 62f, 1.34f, -90f, 26f, 1.28f, 90f, 10f, 1.28f, -92f, 2f, 1.26f, 120f, 12f, 1.22f, 240f, 12f, 1.22f,
+    130f, -24f, 1.18f, 165f, -28f, 1.18f, 200f, -28f, 1.18f, 235f, -24f, 1.18f
+)
+/** A mass over the forehead that lies to one side: azimuth, elevation, size. */
+private val COMBED = floatArrayOf(
+    -58f, 50f, 0.34f, -28f, 64f, 0.42f, 10f, 70f, 0.48f, 44f, 60f, 0.46f, 68f, 44f, 0.38f, 84f, 26f, 0.30f, 150f, 66f, 0.40f, 210f, 66f, 0.38f
+)
+/** Where it starts, on the other side. */
+private val COMBED_END = floatArrayOf(-80f, 34f, 1.36f)
+
+/** Parted hair that reaches the neck, with ends turned out. */
+private val FLOW = floatArrayOf(
+    -90f, 16f, 1.28f, 90f, 12f, 1.28f, -30f, 64f, 1.20f, 50f, 60f, 1.22f,
+    104f, -38f, 1.24f, 124f, -46f, 1.30f, 152f, -48f, 1.28f, 180f, -48f, 1.28f, 208f, -48f, 1.28f, 236f, -46f, 1.30f, 256f, -38f, 1.24f
+)
+
 /** Short ends at the neck and one at the crown. */
 private val PIXIE_ENDS = floatArrayOf(
     150f, 66f, 1.24f, 215f, 60f, 1.24f, 116f, -24f, 1.18f, 148f, -30f, 1.20f, 180f, -30f, 1.20f, 212f, -30f, 1.20f, 244f, -24f, 1.18f
@@ -160,6 +181,14 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
     private val outfitInk = blend(outfit.darkHex, INK, 0.70f)
     private val skinInk = blend(skin.darkHex, INK, 0.66f)
 
+    /** Taller, with a neck and longer legs; the woman has a waist. */
+    private val isAdult = style.figure == Figure.ADULT
+    /** These are worn inside the trousers or the skirt by an adult woman. */
+    private val isTucked = isAdult && isGirl && when (style.top) {
+        TopStyle.CLASSIC, TopStyle.BLOUSE, TopStyle.SHIRT, TopStyle.TURTLENECK, TopStyle.TEE, TopStyle.HEART, TopStyle.STRIPED -> true
+        else -> false
+    }
+
     private var b = 0f // base unit: size of the head, equal for all heights
     private var u = 0f // unit of the body, scaled by the person's height
     private var ink = 0f
@@ -174,22 +203,22 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
     fun draw(width: Float, height: Float, transparentMode: Boolean) {
         // The furniture has the size of [room]; a person is a little finer, with a longer body under the head
         val room = min(width * 0.42f, height * 0.34f).coerceAtLeast(16f)
-        b = room * 0.92f
-        u = b * style.height.heightScale
+        b = room * (if (isAdult) 0.80f else 0.92f)
+        u = b * (if (isAdult) 0.94f + 0.5f * (style.height.heightScale - 1f) else style.height.heightScale)
         ink = max(0.7f, b * 0.024f)
         val cx = width * 0.5f + pose.walkX.coerceIn(-1.6f, 1.6f) * max(0f, width * 0.5f - b * 1.1f)
         val groundY = height * (if (transparentMode) 0.91f else 0.89f)
         val feetY = groundY - pose.hopOffset * u * 0.40f
 
-        val legH = u * when (style.height) { HeightType.TALL -> 0.64f; HeightType.SHORT -> 0.50f; HeightType.MEDIUM -> 0.58f }
-        val bodyH = u * when (style.height) { HeightType.TALL -> 0.78f; HeightType.SHORT -> 0.68f; HeightType.MEDIUM -> 0.74f }
+        val legH = u * if (isAdult) 1.14f else when (style.height) { HeightType.TALL -> 0.64f; HeightType.SHORT -> 0.50f; HeightType.MEDIUM -> 0.58f }
+        val bodyH = u * if (isAdult) 0.76f else when (style.height) { HeightType.TALL -> 0.78f; HeightType.SHORT -> 0.68f; HeightType.MEDIUM -> 0.74f }
         rx = b * 0.59f
         ry = b * 0.56f
-        bodyRx = u * 0.41f * style.height.widthScale
+        bodyRx = u * (if (!isAdult) 0.41f else if (isGirl) 0.34f else 0.385f) * style.height.widthScale
         val standing = -legH - abs(sin(pose.walkCycle)) * u * 0.05f
         hipY = standing + (-room * (RoomPainter.SEAT + 0.07f) - standing) * pose.sitAmount
         shoulderY = hipY - bodyH + u * 0.06f
-        headCy = shoulderY - b * 0.03f - ry * 0.80f
+        headCy = shoulderY - b * (if (isAdult) 0.11f else 0.03f) - ry * 0.80f
 
         rig.groundShadow(cx, groundY, b * 1.5f, transparentMode)
         rig.hugRing(cx, groundY - u * 1.05f, u)
@@ -236,6 +265,9 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             legs()
             if (skirtOnly) skirt(pants)
         }
+        if (isAdult) canvas.drawLine(0f, headCy + ry * 0.8f, 0f, shoulderY, rig.line(skinInk, b * 0.22f + ink * 2f))
+        val bagBehind = rig.sinY > 0.35f
+        if (bagBehind) bag()
         if (leftBehind) arm(false, left)
         if (rightBehind) arm(true, right)
         torso()
@@ -246,6 +278,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         if (style.top == TopStyle.DRESS) skirt(outfit.hex)
         if (!leftBehind && !leftOverFace) arm(false, left)
         if (!rightBehind && !rightOverFace) arm(true, right)
+        if (!bagBehind) bag()
 
         head()
         if (shape.curtain) frontCurtain()
@@ -280,7 +313,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
     // --- body ------------------------------------------------------------------
 
     private fun legs() {
-        val w = u * 0.30f * style.height.widthScale
+        val w = u * (if (isAdult) 0.315f else 0.30f) * style.height.widthScale
         val rightFirst = rig.sinY > 0f // the right side is then the far one
         for (pass in 0..1) {
             val isRight = (pass == 0) == rightFirst
@@ -308,14 +341,46 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             }
             shoe(footX + side * rig.cosY * u * 0.022f, footY, shade)
         }
+        if (isAdult) hips(w)
     }
 
-    private fun trousers(leg: TaperedLimb, w: Float, cloth: Int, side: Float) = when (style.bottom) {
+    private fun waistY() = hipY - (hipY - shoulderY) * 0.20f
+
+    /** From the waist to where the legs begin, which the tops of a small person cover. */
+    private fun hips(w: Float) {
+        val r = bodyRx * 0.48f * abs(rig.cosY) + w * 0.50f // as wide as the legs are together
+        val waist = bodyRx * (0.84f + 0.16f * abs(rig.cosY)) * 0.80f
+        val top = waistY() - u * 0.05f
+        val low = hipY + u * (0.03f + 0.11f * abs(rig.sinY) * (1f - pose.sitAmount))
+        val isBare = style.top == TopStyle.DRESS || style.bottom == BottomStyle.SKIRT
+        val p = rig.path
+        p.reset()
+        p.moveTo(-waist, top)
+        p.cubicTo(-waist * 1.08f, top + (low - top) * 0.3f, -r, hipY - u * 0.06f, -r, low)
+        p.quadTo(0f, low + u * 0.07f, r, low)
+        p.cubicTo(r, hipY - u * 0.06f, waist * 1.08f, top + (low - top) * 0.3f, waist, top)
+        p.close()
+        canvas.drawPath(p, rig.fill(if (isBare) blend(skin.midHex, skin.darkHex, 0.10f) else pants))
+        if (isBare) return
+        for (side in intArrayOf(-1, 1)) {
+            p.reset()
+            // Along the edge, half of the line outside as with the legs
+            p.moveTo(side * (waist + ink * 0.5f), top)
+            p.cubicTo(side * (waist * 1.08f + ink * 0.5f), top + (low - top) * 0.3f, side * (r + ink * 0.5f), hipY - u * 0.06f, side * (r + ink * 0.5f), low)
+            canvas.drawPath(p, rig.line(pantsInk, ink))
+        }
+        // Waistband
+        canvas.drawLine(-waist * 1.04f, waistY() + u * 0.075f, waist * 1.04f, waistY() + u * 0.075f, rig.line(withAlpha(pantsInk, 150), ink))
+    }
+
+    private fun trousers(leg: TaperedLimb, w: Float, cloth: Int, side: Float): Unit = when (style.bottom) {
         BottomStyle.JEANS -> {
             leg.draw(0.86f, 0f, cloth, pantsInk, ink)
-            // Turned up at the ankle
-            leg.band(0.84f, w * 0.10f, pantsInk, u * 0.075f + ink * 2f)
-            leg.band(0.84f, w * 0.06f, blend(cloth, Color.WHITE, 0.45f), u * 0.075f)
+            // Turned up at the ankle, unless they are in boots
+            if (style.shoes != ShoeStyle.BOOTS) {
+                leg.band(0.84f, w * 0.10f, pantsInk, u * 0.075f + ink * 2f)
+                leg.band(0.84f, w * 0.06f, blend(cloth, Color.WHITE, 0.45f), u * 0.075f)
+            } else Unit
         }
         BottomStyle.WIDE -> leg.draw(1f, 0f, cloth, pantsInk, ink, flare = w * 0.62f)
         BottomStyle.JOGGERS -> {
@@ -329,12 +394,12 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             canvas.drawPath(p, rig.line(stripe, u * 0.032f))
             leg.band(0.84f, -w * 0.10f, pantsInk, ink)
         }
-        else -> leg.draw(0.80f, 0f, cloth, pantsInk, ink)
+        else -> leg.draw(if (isAdult) 0.90f else 0.80f, 0f, cloth, pantsInk, ink)
     }
 
     private fun shoe(footX: Float, footY: Float, shade: Float) {
         val toe = rig.sinY * u * 0.065f
-        val shoeRx = u * (0.158f + 0.042f * abs(rig.sinY))
+        val shoeRx = u * (if (isAdult) 0.88f else 1f) * (0.158f + 0.042f * abs(rig.sinY))
         val color = blend(shoe, Color.BLACK, shade)
         val sole = blend(0xFFF5ECE1.toInt(), Color.BLACK, shade)
         val x = footX + toe
@@ -377,20 +442,21 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         val r = bodyRx * (0.88f + 0.12f * abs(rig.cosY))
         val h = hipY - shoulderY
         val sit = pose.sitAmount
-        val top = hipY - h * (if (isDress) 0.34f else 0.10f)
+        val top = if (isAdult) waistY() else hipY - h * (if (isDress) 0.34f else 0.10f)
+        val waist = r * (if (isAdult) 0.82f else 0.99f)
         val bottom = hipY + (-hipY * 0.52f) * (1f - sit) + u * 0.14f * sit
         val lean = rig.sinY * u * 0.24f * sit
         val swing = sin(pose.walkCycle) * rig.sinY * u * 0.05f
         val wide = r * (1.34f - 0.10f * sit)
         val p = rig.path
         p.reset()
-        p.moveTo(-r * 0.99f, top)
+        p.moveTo(-waist, top)
         p.quadTo(-r * 1.08f + lean * 0.4f, (top + bottom) / 2f, -wide + lean + swing, bottom)
         for (i in 0 until 4) {
             val from = -wide + wide * 0.5f * i
             p.quadTo(from + wide * 0.25f + lean + swing, bottom + u * 0.055f, from + wide * 0.5f + lean + swing, bottom + (if (i == 3) 0f else u * 0.012f))
         }
-        p.quadTo(r * 1.08f + lean * 0.4f, (top + bottom) / 2f, r * 0.99f, top)
+        p.quadTo(r * 1.08f + lean * 0.4f, (top + bottom) / 2f, waist, top)
         p.close()
         canvas.drawPath(p, rig.line(edge, ink * 2f))
         canvas.drawPath(p, rig.fill(LinearGradient(-wide, top, wide, bottom, intArrayOf(blend(color, Color.WHITE, 0.18f), color, blend(color, Color.BLACK, 0.18f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)))
@@ -401,26 +467,28 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             folds.lineTo(i * wide * 0.50f + lean + swing, bottom)
         }
         canvas.drawPath(folds, rig.line(withAlpha(edge, 110), ink))
-        if (isDress) canvas.drawLine(-r * 0.97f, top, r * 0.97f, top, rig.line(blend(color, INK, 0.42f), u * 0.045f))
+        if (isDress) canvas.drawLine(-waist * 0.98f, top, waist * 0.98f, top, rig.line(blend(color, INK, 0.42f), u * 0.045f))
     }
 
     private fun torso() {
         val r = bodyRx * (0.88f + 0.12f * abs(rig.cosY))
         val top = shoulderY
         val h = hipY - top
-        val bottom = hipY + h * 0.10f
+        val bottom = if (isTucked) waistY() + h * 0.02f else hipY + h * 0.10f
         val p = rig.path
         p.reset()
-        // Narrow shoulders, and wider towards the hem
-        p.moveTo(-r * 0.54f, top)
-        p.quadTo(0f, top - h * 0.08f, r * 0.54f, top)
-        p.cubicTo(r * 0.74f, top + h * 0.01f, r * 0.77f, top + h * 0.12f, r * 0.82f, top + h * 0.36f)
-        p.cubicTo(r * 0.88f, top + h * 0.62f, r * 1.01f, bottom - h * 0.40f, r * 1.01f, bottom - h * 0.12f)
-        p.quadTo(r * 1.01f, bottom + h * 0.02f, r * 0.88f, bottom + h * 0.03f)
-        p.quadTo(0f, bottom + h * 0.09f, -r * 0.88f, bottom + h * 0.03f)
-        p.quadTo(-r * 1.01f, bottom + h * 0.02f, -r * 1.01f, bottom - h * 0.12f)
-        p.cubicTo(-r * 1.01f, bottom - h * 0.40f, -r * 0.88f, top + h * 0.62f, -r * 0.82f, top + h * 0.36f)
-        p.cubicTo(-r * 0.77f, top + h * 0.12f, -r * 0.74f, top + h * 0.01f, -r * 0.54f, top)
+        if (isAdult) adultTorso(p, r, top, h, bottom) else {
+            // Narrow shoulders, and wider towards the hem
+            p.moveTo(-r * 0.54f, top)
+            p.quadTo(0f, top - h * 0.08f, r * 0.54f, top)
+            p.cubicTo(r * 0.74f, top + h * 0.01f, r * 0.77f, top + h * 0.12f, r * 0.82f, top + h * 0.36f)
+            p.cubicTo(r * 0.88f, top + h * 0.62f, r * 1.01f, bottom - h * 0.40f, r * 1.01f, bottom - h * 0.12f)
+            p.quadTo(r * 1.01f, bottom + h * 0.02f, r * 0.88f, bottom + h * 0.03f)
+            p.quadTo(0f, bottom + h * 0.09f, -r * 0.88f, bottom + h * 0.03f)
+            p.quadTo(-r * 1.01f, bottom + h * 0.02f, -r * 1.01f, bottom - h * 0.12f)
+            p.cubicTo(-r * 1.01f, bottom - h * 0.40f, -r * 0.88f, top + h * 0.62f, -r * 0.82f, top + h * 0.36f)
+            p.cubicTo(-r * 0.77f, top + h * 0.12f, -r * 0.74f, top + h * 0.01f, -r * 0.54f, top)
+        }
         p.close()
         canvas.drawPath(p, rig.line(outfitInk, ink * 2f))
         canvas.drawPath(p, rig.fill(LinearGradient(-r, top, r, bottom, intArrayOf(outfit.lightHex, outfit.hex, outfit.darkHex), floatArrayOf(0f, 0.50f, 1f), Shader.TileMode.CLAMP)))
@@ -436,7 +504,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
 
         // What is on the chest turns away with it.
         val z = rig.cosY
-        if (style.top != TopStyle.CLASSIC) {
+        if (style.top != TopStyle.CLASSIC && style.top != TopStyle.BLOUSE) {
             topDetails(r, top, h, bottom)
         } else if (z > 0.05f) {
             val alpha = smooth((z - 0.05f) / 0.25f)
@@ -450,6 +518,61 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             canvas.drawLine(-r * 0.34f, top - u * 0.01f, r * 0.34f, top - u * 0.01f, rig.line(outfitInk, u * 0.13f + ink * 2f))
             canvas.drawLine(-r * 0.34f, top - u * 0.01f, r * 0.34f, top - u * 0.01f, rig.line(outfit.lightHex, u * 0.13f))
         }
+    }
+
+    /** Round shoulders, and a waist for the woman; over the hips only if it is not tucked in. */
+    private fun adultTorso(p: Path, r: Float, top: Float, h: Float, bottom: Float) {
+        val end = if (isTucked) 0.86f else if (isGirl) 1.08f else 1.00f
+        val slim = if (isGirl) 0.85f else 0.95f
+        val chest = if (isGirl) 0.94f else 1.00f
+        p.moveTo(-r * 0.42f, top)
+        p.quadTo(0f, top - h * 0.06f, r * 0.42f, top)
+        for (side in intArrayOf(1, -1)) {
+            val waist = top + h * 0.66f
+            if (side == 1) {
+                p.cubicTo(r * 0.74f, top + h * 0.02f, r * (chest - 0.02f), top + h * 0.10f, r * chest, top + h * 0.30f)
+                p.cubicTo(r * (chest + 0.01f), top + h * 0.46f, r * (slim - 0.01f), top + h * 0.56f, r * slim, waist)
+                p.quadTo(r * end, waist + (bottom - waist) * 0.4f, r * end, bottom - h * 0.03f)
+                p.quadTo(0f, bottom + h * 0.06f, -r * end, bottom - h * 0.03f)
+            } else {
+                p.quadTo(-r * end, waist + (bottom - waist) * 0.4f, -r * slim, waist)
+                p.cubicTo(-r * (slim - 0.01f), top + h * 0.56f, -r * (chest + 0.01f), top + h * 0.46f, -r * chest, top + h * 0.30f)
+                p.cubicTo(-r * (chest - 0.02f), top + h * 0.10f, -r * 0.74f, top + h * 0.02f, -r * 0.42f, top)
+            }
+        }
+    }
+
+    /** Over the shoulder at the right of the screen. It is put down for sitting and sleeping. */
+    private fun bag() {
+        if (style.bag == Bag.NONE || pose.sitAmount > 0.3f || pose.lieAmount > 0.1f) return
+        val color = style.bag.hex
+        val edge = blend(color, INK, 0.70f)
+        val shoulderX = rig.cosY * bodyRx * 0.62f
+        val x = rig.cosY * bodyRx * 1.16f
+        val top = hipY - u * 0.10f
+        val w = u * (0.15f + 0.08f * abs(rig.sinY) + 0.03f * abs(rig.cosY))
+        val h = u * 0.35f
+        val p = rig.path
+        for (pass in 0..1) {
+            p.reset()
+            p.moveTo(shoulderX, shoulderY + u * 0.03f)
+            p.quadTo(x, shoulderY + u * 0.16f, x - w * 0.45f, top + u * 0.02f)
+            p.moveTo(shoulderX, shoulderY + u * 0.03f)
+            p.quadTo(x + w * 0.9f, shoulderY + u * 0.10f, x + w * 0.45f, top + u * 0.02f)
+            canvas.drawPath(p, if (pass == 0) rig.line(edge, u * 0.030f + ink * 2f) else rig.line(blend(color, Color.BLACK, 0.10f), u * 0.030f))
+        }
+        p.reset()
+        p.moveTo(x - w, top)
+        p.lineTo(x + w, top)
+        p.lineTo(x + w * 1.18f, top + h * 0.90f)
+        p.quadTo(x + w * 1.18f, top + h, x + w, top + h)
+        p.lineTo(x - w, top + h)
+        p.quadTo(x - w * 1.18f, top + h, x - w * 1.18f, top + h * 0.90f)
+        p.close()
+        canvas.drawPath(p, rig.line(edge, ink * 2f))
+        canvas.drawPath(p, rig.fill(LinearGradient(x - w, top, x + w, top + h, blend(color, Color.WHITE, 0.16f), blend(color, Color.BLACK, 0.10f), Shader.TileMode.CLAMP)))
+        canvas.drawLine(x - w * 0.95f, top + h * 0.16f, x + w * 0.95f, top + h * 0.16f, rig.line(withAlpha(edge, 110), ink))
+        canvas.drawCircle(x, top + h * 0.16f, u * 0.020f, rig.fill(GOLD))
     }
 
     /** Draws on the chest or the [back], flat around the middle line; x = 1 would be the side of the body. */
@@ -543,6 +666,40 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
                     canvas.drawPath(p, rig.line(withAlpha(outfitInk, a), ink * 1.6f))
                     for (side in intArrayOf(-1, 1)) canvas.drawLine(side * r * 0.52f, h * 0.66f, side * r * 0.74f, h * 0.60f, rig.line(withAlpha(outfitInk, a * 2 / 3), ink * 1.3f))
                 }
+                TopStyle.OVERSHIRT -> {
+                    // Open over a white T-shirt, which an adult has inside the trousers
+                    fun panel(from: Float, to: Float) {
+                        p.reset()
+                        p.moveTo(-r * 0.36f, from)
+                        p.lineTo(-r * 0.30f, to)
+                        p.lineTo(r * 0.30f, to)
+                        p.lineTo(r * 0.36f, from)
+                        p.close()
+                    }
+                    panel(-h * 0.1f, h * 1.3f)
+                    canvas.drawPath(p, rig.fill(withAlpha(0xFFFFFDF8.toInt(), a)))
+                    if (isAdult) {
+                        panel(h * 0.84f, h * 1.3f)
+                        canvas.drawPath(p, rig.fill(withAlpha(pants, a)))
+                        canvas.drawLine(-r * 0.31f, h * 0.84f, r * 0.31f, h * 0.84f, rig.line(withAlpha(pantsInk, a), ink))
+                    }
+                    p.reset()
+                    p.moveTo(-r * 0.34f, -h * 0.04f)
+                    p.quadTo(0f, h * 0.24f, r * 0.34f, -h * 0.04f)
+                    canvas.drawPath(p, rig.fill(withAlpha(blend(skin.midHex, skin.darkHex, 0.25f), a)))
+                    canvas.drawPath(p, rig.line(withAlpha(0xFF9A8F88.toInt(), a), ink))
+                    for (side in intArrayOf(-1, 1)) {
+                        canvas.drawLine(side * r * 0.36f, 0f, side * r * 0.30f, h * 1.3f, rig.line(withAlpha(outfitInk, a), ink * 1.5f))
+                        p.reset()
+                        p.moveTo(side * r * 0.40f, -h * 0.08f)
+                        p.lineTo(side * r * 0.20f, h * 0.05f)
+                        p.lineTo(side * r * 0.40f, h * 0.27f)
+                        p.lineTo(side * r * 0.64f, h * 0.07f)
+                        p.close()
+                        canvas.drawPath(p, rig.fill(withAlpha(outfit.lightHex, a)))
+                        canvas.drawPath(p, rig.line(withAlpha(outfitInk, a), ink * 1.2f))
+                    }
+                }
                 TopStyle.TEE, TopStyle.DRESS, TopStyle.STRIPED, TopStyle.JERSEY -> {
                     p.reset()
                     p.moveTo(-r * 0.46f, -h * 0.04f)
@@ -591,12 +748,12 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
     private fun arm(isRight: Boolean, dir: CharacterRig.ArmDirection) {
         val side = if (isRight) 1f else -1f
         val far = -side * rig.sinY < -0.35f
-        val x0 = side * rig.cosY * bodyRx * 0.66f
+        val x0 = side * rig.cosY * bodyRx * (if (isAdult) 0.74f else 0.66f)
         val y0 = shoulderY + u * 0.14f
         val holds = rig.holds(isRight)
         // Nearer to the body when the hand has to reach the mouth
-        val joints = rig.armJoints(isRight, dir, u * (0.50f - 0.10f * (if (holds) pose.sipAmount else 0f)))
-        val wrist = u * (if (isGirl) 0.130f else 0.145f)
+        val joints = rig.armJoints(isRight, dir, u * ((if (isAdult) 0.56f else 0.50f) - 0.10f * (if (holds) pose.sipAmount else 0f)))
+        val wrist = u * (if (isAdult) 0.120f else if (isGirl) 0.130f else 0.145f)
         val limb = TaperedLimb(rig, x0, y0, joints, wrist * 1.55f, wrist)
         val hand = Hand(rig, isRight, limb, u)
         val tone = blend(skin.midHex, skin.darkHex, if (far) 0.5f else 0.08f)
@@ -609,6 +766,10 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             if (style.top == TopStyle.STRIPED) for (t in floatArrayOf(0.24f, 0.46f, 0.68f)) {
                 limb.band(t, u * 0.02f, if (Color.luminance(outfit.hex) > 0.6f) outfitInk else 0xFFFAF5EC.toInt(), u * 0.040f)
             }
+        } else if (sleeves == TopStyle.Sleeves.ROLLED) {
+            limb.draw(0.64f, u * 0.050f, cloth, outfitInk, ink, flare = u * 0.030f)
+            limb.band(0.62f, u * 0.075f, outfitInk, u * 0.055f + ink * 2f)
+            limb.band(0.62f, u * 0.065f, blend(cloth, outfit.lightHex, 0.5f), u * 0.055f)
         } else if (sleeves == TopStyle.Sleeves.SHORT) {
             limb.draw(0.44f, u * 0.050f, cloth, outfitInk, ink, flare = u * 0.035f)
         }
@@ -629,7 +790,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
 
     private fun head() {
         // Neck
-        canvas.drawLine(0f, headCy + ry * 0.8f, 0f, shoulderY + u * 0.02f, rig.line(skin.darkHex, b * 0.24f))
+        canvas.drawLine(0f, headCy + ry * 0.8f, 0f, shoulderY + u * 0.02f, rig.line(if (isAdult) blend(skin.midHex, skin.darkHex, 0.5f) else skin.darkHex, b * (if (isAdult) 0.22f else 0.24f)))
 
         val earZ = rig.sinY // depth of the left ear
         if (shape.ears) {
@@ -729,6 +890,12 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             HairStyle.SWEPT -> tufts(extras, WAVES, 0.46f, 0.06f)
             HairStyle.MOHAWK -> tufts(extras, MOHAWK, 0.40f, 0f)
             HairStyle.QUIFF -> tufts(extras, QUIFF, 0.34f, 0.02f)
+            HairStyle.TOUSLED -> tufts(extras, TOUSLED, 0.26f, 0.08f)
+            HairStyle.COMBED -> {
+                mass(extras, COMBED)
+                tufts(extras, COMBED_END, 0.30f, 0f)
+            }
+            HairStyle.FLOW -> tufts(extras, FLOW, 0.34f, 0.08f)
             HairStyle.PIXIE -> tufts(extras, PIXIE_ENDS, 0.36f, 0.10f)
             HairStyle.CURLY -> curls(extras, 1f)
             HairStyle.AFRO -> curls(extras, 1.13f)
@@ -769,6 +936,14 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             p.quadTo((dx * 1.08f + nx * 0.6f) * rx, headCy + (dy * 1.08f + ny * 0.6f) * ry, tipX, tipY)
             p.quadTo((dx * 1.08f - nx * 0.6f) * rx, headCy + (dy * 1.08f - ny * 0.6f) * ry, (dx * 0.8f - nx) * rx, headCy + (dy * 0.8f - ny) * ry)
             p.close()
+        }
+    }
+
+    private fun mass(p: Path, spots: FloatArray) {
+        for (i in spots.indices step 3) {
+            val az = spots[i] * RAD + rig.faceYaw
+            val el = spots[i + 1] * RAD
+            p.addCircle(cos(el) * sin(az) * rx * 0.82f, headCy - sin(el) * ry * 0.88f, rx * spots[i + 2], Path.Direction.CW)
         }
     }
 
@@ -940,10 +1115,9 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         when (style.beard) {
             Beard.NONE -> Unit
             Beard.STUBBLE -> {
-                canvas.save()
-                canvas.clipPath(headPath())
-                rig.onFace(0f, headCy + ry * 0.80f, rx * 0.80f) { stubble(it) }
-                canvas.restore()
+                // A shade of the skin along the whole jaw
+                val shadow = blend(skin.midHex, hair.shadowHex, 0.17f)
+                beardPatch(shadow, 1f) { across -> 0.60f - 0.34f * smooth((abs(across) - 0.30f) / 0.70f) }
             }
             Beard.MUSTACHE -> mustache(faceY, tone)
             Beard.GOATEE -> {
@@ -1026,19 +1200,11 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         if (p.isEmpty) p.moveTo(x, y) else p.lineTo(x, y)
     }
 
-    private fun stubble(alpha: Float) {
-        val r = rx * 0.46f
-        canvas.save()
-        canvas.scale(1f, ry * 0.21f / r)
-        val tone = hair.shadowHex
-        canvas.drawCircle(0f, 0f, r, rig.fill(RadialGradient(0f, 0f, r, intArrayOf(withAlpha(tone, (alpha * 52).toInt()), withAlpha(tone, (alpha * 40).toInt()), withAlpha(tone, 0)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)))
-        canvas.restore()
-    }
-
     // --- long hair ---------------------------------------------------------------
 
     private fun curtainBottom() = when (style.hairStyle) {
         HairStyle.LONG, HairStyle.BANGS, HairStyle.HALFUP, HairStyle.SPACEBUN -> shoulderY + (hipY - shoulderY) * 0.78f
+        HairStyle.HALFWAVE -> shoulderY + (hipY - shoulderY) * 0.56f
         HairStyle.WAVY -> shoulderY + (hipY - shoulderY) * 0.50f
         HairStyle.MERMAID -> shoulderY + (hipY - shoulderY) * 1.05f
         HairStyle.MULLET -> shoulderY + (hipY - shoulderY) * 0.22f
@@ -1050,6 +1216,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
         HairStyle.WAVY -> 1.09f + 0.10f * k + 0.045f * sin(k * 9f)
         HairStyle.MERMAID -> 1.09f + 0.08f * k + 0.055f * sin(k * 15f)
         HairStyle.MULLET -> 1.02f - 0.10f * k
+        HairStyle.HALFWAVE -> 1.00f + 0.20f * k + 0.05f * sin(k * 12f)
         HairStyle.SPACEBUN -> 1.00f + 0.20f * sin(k * 2.2f)
         HairStyle.LONG, HairStyle.BANGS, HairStyle.HALFUP -> 1.07f + 0.05f * sin(k * 7f) - 0.05f * k
         else -> 1.09f + 0.12f * sin(k * 2.6f) - 0.05f * k
@@ -1160,6 +1327,7 @@ private class HumanDrawing(private val rig: CharacterRig, private val isGirl: Bo
             HairStyle.PLAIT -> braid(180f, inFront)
             HairStyle.TAILS -> for (side in intArrayOf(-1, 1)) tail(side * 82f, inFront)
             HairStyle.HALFUP -> bun(180f, 60f, 0.34f, inFront)
+            HairStyle.HALFWAVE -> bun(180f, 14f, 0.27f, inFront)
             HairStyle.LOWBUN -> bun(180f, -8f, 0.44f, inFront)
             else -> Unit
         }

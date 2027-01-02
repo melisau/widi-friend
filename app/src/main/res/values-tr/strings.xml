@@ -359,6 +359,9 @@
     <string name="tagline_pip">Çiy damlası kurbağa</string>
     <string name="tagline_boba">Sıcacık ayı-kedi</string>
     <string name="tagline_lulu">Yıldızlı baykuş-tilki</string>
+    <string name="tagline_milo">Yaramaz yavru kedi</string>
+    <string name="tagline_panko">Sevecen yavru köpek</string>
+    <string name="tagline_pomi">Uykucu mini panda</string>
     <string name="mood_status_working">%1$s harıl harıl çalışıyor</string>
     <string name="mood_status_dancing">%1$s şarkı söyleyip dans ediyor</string>
     <string name="mood_status_waking">%1$s yeni uyandı</string>
@@ -653,6 +656,15 @@
     <string name="pomodoro_line_focus">%1$d dakika, yanındayım!</string>
     <string name="pomodoro_line_break">Aferin! %1$d dakika dinlen.</string>
     <string name="pomodoro_line_done">Bütün turlar bitti, bravo!</string>
+    <string name="top_blouse">Bluz</string>
+    <string name="figure_small">Minik</string>
+    <string name="figure_adult">Yetişkin</string>
+    <string name="hair_halfwave">Yarım toplu</string>
+    <string name="look_bag">Çanta</string>
+    <string name="top_overshirt">Açık gömlek</string>
+    <string name="hair_tousled">Dağınık kâkül</string>
+    <string name="hair_combed">Geriye taralı</string>
+    <string name="hair_flow">Enseye uzun</string>
 
     <!-- Birthday -->
     <string name="wish_birthday">Doğum günün kutlu olsun</string>

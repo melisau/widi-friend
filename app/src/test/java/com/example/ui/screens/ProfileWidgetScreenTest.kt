@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import com.example.model.AvatarStyle
+import com.example.model.Bag
 import com.example.model.Beard
 import com.example.model.BottomStyle
 import com.example.model.Bracelet
@@ -19,6 +20,7 @@ import com.example.model.ClothColor
 import com.example.model.ExtraColor
 import com.example.model.EyeColor
 import com.example.model.EyeShape
+import com.example.model.Figure
 import com.example.model.FrameColor
 import com.example.model.Glasses
 import com.example.model.HairExtra
@@ -190,6 +192,20 @@ class ProfileWidgetScreenTest {
             necklace = Necklace.HEART, ring = Ring.STONE, bracelet = Bracelet.DOUBLE, jewelColor = JewelColor.SILVER
         )
         assertEquals(Triple("Luna", PetSpecies.GIRL, changed), saved)
+    }
+
+    @Test
+    fun `women and men can be grown up and carry a bag`() {
+        for ((kind, species) in listOf("women" to PetSpecies.GIRL, "men" to PetSpecies.BOY)) {
+            click("select_species_kind_$kind")
+            click("look_tab_body")
+            click("figure_adult")
+            click("look_tab_extras")
+            click("look_part_bag")
+            click("bag_beige")
+            click("save_pet_profile_button")
+            assertEquals(AvatarStyle.defaultFor(species).copy(figure = Figure.ADULT, bag = Bag.BEIGE), saved?.third)
+        }
     }
 
     @Test
