@@ -44,7 +44,7 @@ class CharacterSheetTest {
             BottomStyle.entries.map { PetSpecies.GIRL to woman.copy(hairStyle = HairStyle.BUN, bottom = it, bottomColor = ClothColor.entries[it.ordinal + 3], shoes = ShoeStyle.entries[it.ordinal % 5], shoeColor = ClothColor.entries[it.ordinal + 5]) }
         turning("clothes", clothes, listOf(0f, 40f, 90f, 180f))
         val hair = HairStyle.entries.drop(HairStyle.TAILS.ordinal)
-        turning("new_hair", (hair.map { PetSpecies.GIRL to woman.copy(hairStyle = it, hairColor = HairColor.entries[it.ordinal - 5]) } +
+        turning("new_hair", (hair.map { PetSpecies.GIRL to woman.copy(hairStyle = it, hairColor = HairColor.entries[(it.ordinal - 5) % HairColor.entries.size]) } +
             hair.map { PetSpecies.BOY to man.copy(hairStyle = it) }), listOf(0f, 40f, 90f, 180f))
         val extras = HairExtra.entries.drop(1).flatMap { extra ->
             listOf(PetSpecies.GIRL to woman.copy(hairExtra = extra, extraColor = ExtraColor.entries[extra.ordinal], necklace = Necklace.entries[extra.ordinal % 6]), PetSpecies.GIRL to woman.copy(hairStyle = HairStyle.AFRO, hairExtra = extra, necklace = Necklace.entries[extra.ordinal % 6], top = TopStyle.TEE))
@@ -53,6 +53,8 @@ class CharacterSheetTest {
         turning("extras", extras, listOf(0f, 40f, 90f, 180f))
         val sitting = PetPoseState(yawDeg = 30f, sitAmount = 1f)
         sheetOf("sitting", clothes, sitting)
+        val buns = woman.copy(hairStyle = HairStyle.SPACEBUN, eyeShape = EyeShape.SMILING, shoes = ShoeStyle.FLATS, shoeColor = ClothColor.PINK)
+        turning("buns", listOf(buns, woman, buns.copy(top = TopStyle.TEE, hairColor = HairColor.BLONDE, bottom = BottomStyle.SKIRT)).map { PetSpecies.GIRL to it } + (PetSpecies.BOY to man), listOf(0f, 40f, 90f, 180f))
     }
 
     @Test

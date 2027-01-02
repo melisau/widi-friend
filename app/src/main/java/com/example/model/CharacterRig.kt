@@ -20,9 +20,10 @@ import kotlin.math.sin
  * character's side at screen right). The turn moves that spot, so parts slide around the body and
  * disappear behind it instead of popping in and out.
  *
- * One instance is used for one drawing on one thread.
+ * One instance is used for one drawing on one thread. [isPerson]: people let their longer arms hang a
+ * little further away from the body.
  */
-internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
+internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState, private val isPerson: Boolean = false) {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -119,7 +120,7 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
     fun armDirection(isRight: Boolean): ArmDirection {
         val step = sin(pose.walkCycle) * (if (isRight) 1f else -1f)
         // out = away from the body, ahead = where the character looks, down = towards the feet
-        var out = 0.30f
+        var out = if (isPerson) 0.74f else 0.30f
         var ahead = 0.04f + step * 0.62f
         var down = 0.94f
         fun blend(amount: Float, o: Float, a: Float, d: Float) {
@@ -132,7 +133,7 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
         if (pose.hugAmount > 0f) blend(pose.hugAmount, 0.62f, 0.75f, 0.12f - 0.2f * sin(pose.particleProgress * PI.toFloat()))
         if (holds(isRight)) {
             blend(pose.holdAmount, 0.30f, 0.72f, 0.34f)
-            blend(pose.sipAmount, -0.30f, 0.62f, -0.40f)
+            blend(pose.sipAmount, -0.30f, 0.62f, if (isPerson) -0.20f else -0.40f)
         }
         if (pose.typeAmount > 0f) blend(pose.typeAmount, 0.10f, 0.92f, 0.30f + 0.10f * sin(pose.busyPhase + (if (isRight) 0f else PI.toFloat())))
         if (pose.danceAmount > 0f && !holds(isRight)) {
@@ -173,9 +174,9 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState) {
         val side = if (isRight) 1f else -1f
         fun mix(straight: Float, hip: Float) = (straight + (hip - straight) * k) * reach
         return ArmJoints(
-            elbowX = mix(dir.x * 0.5f, side * 0.66f * cosY - 0.22f * sinY),
+            elbowX = mix(dir.x * 0.5f, side * (if (isPerson) 0.74f else 0.66f) * cosY - 0.22f * sinY),
             elbowY = mix(dir.y * 0.5f, 0.50f),
-            handX = mix(dir.x, side * 0.10f * cosY + 0.16f * sinY),
+            handX = mix(dir.x, side * (if (isPerson) 0.36f else 0.10f) * cosY + 0.16f * sinY),
             handY = mix(dir.y, 0.86f)
         )
     }
