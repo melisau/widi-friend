@@ -76,7 +76,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.DaysTogether
 import com.example.data.PetRepository
+import com.example.model.Countdown
+import com.example.model.DayKind
 import com.example.model.DayRhythm
 import com.example.model.FriendStreak
 import com.example.model.QuickWish
@@ -257,6 +260,7 @@ private fun PawsyAppContent(
     val friendsState by viewModel.friendsState.collectAsStateWithLifecycle()
     val friendStatuses by viewModel.friendStatuses.collectAsStateWithLifecycle()
     val friendHomes by viewModel.friendHomes.collectAsStateWithLifecycle()
+    val sharedDays by viewModel.sharedDays.collectAsStateWithLifecycle()
     val friendRequests by viewModel.friendRequests.collectAsStateWithLifecycle()
     val blockedUsers by viewModel.blockedUsers.collectAsStateWithLifecycle()
     val interactionsState by viewModel.interactionsState.collectAsStateWithLifecycle()
@@ -341,6 +345,13 @@ private fun PawsyAppContent(
     }
     // Closes by itself when the friendship ends
     val openHome = visitableFriends.firstOrNull { it.friendUid == openHomeUid }?.takeIf { currentTab == PawsyTab.FRIENDS }
+
+    val daysTogether = remember(visitableFriends, friendHomes, sharedDays) {
+        DaysTogether.merge(DaysTogether.of(context, currentUserId), visitableFriends, friendHomes, sharedDays)
+    }
+    if (friendsState is UiState.Success && !isDeleting) LaunchedEffect(daysTogether) {
+        DaysTogether.save(context.applicationContext, currentUserId, daysTogether)
+    }
 
     val isOwnBirthday = profile?.birthdayDate?.isOn(now) == true
     val birthdayFriends = visitableFriends.filter { friendHomes[it.friendUid]?.birthdayDate?.isOn(now) == true }
@@ -519,7 +530,14 @@ private fun PawsyAppContent(
                                     birthdayFriends = birthdayFriends,
                                     wishedFriends = wished,
                                     onWish = viewModel::wishHappyBirthday,
-                                    onCelebrate = viewModel::celebrate
+                                    onCelebrate = viewModel::celebrate,
+                                    // A birthday has its own card on the day itself
+                                    countdowns = Countdown.upcoming(daysTogether, today)
+                                        .filterNot { it.kind == DayKind.BIRTHDAY && it.isToday },
+                                    onOpenFriend = { uid ->
+                                        currentTab = PawsyTab.FRIENDS
+                                        openHomeUid = uid
+                                    }
                                 )
                                 PawsyTab.FRIENDS -> if (openHome != null) FriendHomeScreen(
                                     friend = openHome,
@@ -541,7 +559,9 @@ private fun PawsyAppContent(
                                     isBirthday = openHome in birthdayFriends,
                                     isWished = openHome.friendUid in wished,
                                     onWish = { viewModel.wishHappyBirthday(openHome) },
-                                    onCelebrate = { viewModel.celebrate(openHome.petName) }
+                                    onCelebrate = { viewModel.celebrate(openHome.petName) },
+                                    days = daysTogether.firstOrNull { it.uid == openHome.friendUid },
+                                    onSetDay = { kind, day -> viewModel.setSharedDay(openHome, kind, day) }
                                 ) else FriendsScreen(
                                     profile = profile,
                                     friends = friends,

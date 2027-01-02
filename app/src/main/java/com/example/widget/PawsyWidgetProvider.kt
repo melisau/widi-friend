@@ -25,10 +25,12 @@ import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
 import com.example.audio.KnockSoundPlayer
+import com.example.data.DaysTogether
 import com.example.data.LovedOne
 import com.example.data.LovedOnes
 import com.example.model.AvatarStyle
 import com.example.model.Company
+import com.example.model.DayKind
 import com.example.model.DayRhythm
 import com.example.model.DualSceneRenderer
 import com.example.model.HeldProp
@@ -679,16 +681,21 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        /** A pomodoro began, paused, went on or ended. The pictures and a running animation stay. */
-        fun updatePomodoro(context: Context) {
+        /**
+         * A pomodoro began, paused, went on or ended, or there is another day to count down to. The
+         * pictures and a running animation stay.
+         */
+        fun updateLabels(context: Context) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app)
             val ids = manager.getAppWidgetIds(ComponentName(app, PawsyWidgetProvider::class.java))
             if (ids.isEmpty()) return
             val show = {
+                val hasReminder = Reminders.current(app) != null
                 forEachStage(manager, ids) { stageIds, compact ->
                     val views = RemoteViews(app.packageName, layoutFor(compact))
-                    addPomodoro(app, views, isShort = Reminders.current(app) != null)
+                    addPomodoro(app, views, isShort = hasReminder)
+                    addCountdown(app, views, compact, hasReminder)
                     manager.partiallyUpdateAppWidget(stageIds, views)
                 }
             }
@@ -772,6 +779,24 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             views.setCharSequence(R.id.widget_loved_one_clock, "setFormat12Hour", pattern("h:mm a"))
             views.setViewVisibility(
                 R.id.widget_loved_one_clock, if (person.zoneId == null && mood == null) View.GONE else View.VISIBLE
+            )
+        }
+
+        /** Days until the next reunion, anniversary or birthday, while nothing more urgent needs the place. */
+        private fun addCountdown(context: Context, views: RemoteViews, compact: Boolean, hasReminder: Boolean) {
+            val isFree = !hasReminder && Pomodoro.session(context) == null && !PawsyWidgetState.read(context).isVisit
+            val next = if (isFree) DaysTogether.next(context, System.currentTimeMillis()) else null
+            views.setViewVisibility(R.id.widget_countdown, if (next == null) View.GONE else View.VISIBLE)
+            if (next == null) return
+            val picture = when (next.kind) {
+                DayKind.REUNION -> R.drawable.ic_day_reunion
+                DayKind.ANNIVERSARY -> R.drawable.ic_day_anniversary
+                DayKind.BIRTHDAY -> R.drawable.ic_day_birthday
+            }
+            views.setTextViewText(R.id.widget_countdown, next.widgetText(context, isShort = compact))
+            views.setTextViewCompoundDrawables(R.id.widget_countdown, picture, 0, 0, 0)
+            views.setContentDescription(
+                R.id.widget_countdown, context.getString(R.string.days_of_friend, next.name, next.text(context))
             )
         }
 
@@ -1137,6 +1162,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             }
             addPomodoro(context, views, isShort = reminder != null)
             addLovedOne(context, views, state.beside(compact), loved)
+            addCountdown(context, views, compact, hasReminder = reminder != null)
 
             val openApp = PendingIntent.getActivity(
                 context,
@@ -1148,6 +1174,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_message, openApp)
             views.setOnClickPendingIntent(R.id.widget_pomodoro, openApp)
+            views.setOnClickPendingIntent(R.id.widget_countdown, openApp)
             views.setOnClickPendingIntent(R.id.widget_pet_image, reactPendingIntent(context, PawsyWidgetState.MODE_KNOCK, 201, fromPicture = true))
             views.setOnClickPendingIntent(R.id.widget_btn_wave, reactPendingIntent(context, PawsyWidgetState.MODE_WAVE, 101))
             views.setOnClickPendingIntent(R.id.widget_btn_kiss, reactPendingIntent(context, PawsyWidgetState.MODE_KISS, 102))

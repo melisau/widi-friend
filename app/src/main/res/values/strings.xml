@@ -633,9 +633,9 @@
     <string name="delete_not_confirmed">Couldn\'t confirm your account, so nothing was deleted.</string>
     <string name="privacy_title">Privacy</string>
     <string name="privacy_what_title">What is stored</string>
-    <string name="privacy_what_text">From your Google account: your name, email address and the address of your profile picture. From the app: your character, nickname, mood, birthday if you enter it (day and month), friend code, friends, requests and blocks, and the visits you send and receive with their notes. To announce visits at once: an ID number of the app on this phone.</string>
+    <string name="privacy_what_text">From your Google account: your name, email address and the address of your profile picture. From the app: your character, nickname, mood, birthday if you enter it (day and month), the day you meet and the anniversary you set with a friend, friend code, friends, requests and blocks, and the visits you send and receive with their notes. To announce visits at once: an ID number of the app on this phone.</string>
     <string name="privacy_who_title">Who sees it</string>
-    <string name="privacy_who_text">Whoever has your friend code sees your character and nickname. Friends you approved also see your mood, your weather, your local time, your birthday and what you send them. Nobody in the app sees your email address or whom you blocked.</string>
+    <string name="privacy_who_text">Whoever has your friend code sees your character and nickname. Friends you approved also see your mood, your weather, your local time, your birthday and what you send them. A day you meet or an anniversary is seen only by the friend it is shared with. Nobody in the app sees your email address or whom you blocked.</string>
     <string name="privacy_where_title">Where it is stored</string>
     <string name="privacy_where_text">On the servers of Google Firebase, which the app uses for signing in and for its data. Notifications about visits and friend requests pass through the app\'s own server, which does not store them. The app has no ads and no usage tracking, and your data is not sold.</string>
     <string name="privacy_place_title">Location</string>
@@ -696,6 +696,42 @@
     <!-- Birthday -->
     <string name="wish_birthday">Happy birthday</string>
     <string name="wish_note_birthday">Happy birthday! Have a wonderful year!</string>
+    <string name="days_title">Your days together</string>
+    <string name="days_reunion">Day you meet</string>
+    <string name="days_reunion_add">Add the day you meet</string>
+    <string name="days_reunion_about">Both of you will count the days, here and on the widget.</string>
+    <string name="days_reunion_today">Today you meet!</string>
+    <string name="days_anniversary">Day it all began</string>
+    <string name="days_anniversary_add">Add an anniversary</string>
+    <string name="days_anniversary_about">The day it all began, such as a wedding.</string>
+    <string name="days_birthday_today">Birthday today!</string>
+    <string name="days_today">today!</string>
+    <string name="days_of_friend">%1$s: %2$s</string>
+    <string name="days_both">%1$s sees these days too and can change them.</string>
+    <string name="days_remove">Remove</string>
+    <string name="days_saved">Saved! %1$s sees it too.</string>
+    <string name="days_removed">The day was removed.</string>
+    <string name="days_failed">The day could not be saved. Please try again later.</string>
+    <plurals name="days_to_reunion">
+        <item quantity="one">%1$d day until you meet</item>
+        <item quantity="other">%1$d days until you meet</item>
+    </plurals>
+    <plurals name="days_to_anniversary">
+        <item quantity="one">%1$d day until your anniversary</item>
+        <item quantity="other">%1$d days until your anniversary</item>
+    </plurals>
+    <plurals name="days_anniversary_today">
+        <item quantity="one">Anniversary today: %1$d year!</item>
+        <item quantity="other">Anniversary today: %1$d years!</item>
+    </plurals>
+    <plurals name="days_to_birthday">
+        <item quantity="one">%1$d day until the birthday</item>
+        <item quantity="other">%1$d days until the birthday</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="birthday_title">Your birthday</string>
     <string name="birthday_about">Day and month are enough. On that day there is cake, a present and fireworks for you and the friends you approved.</string>
     <string name="birthday_add">Add your birthday</string>

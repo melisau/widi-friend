@@ -273,6 +273,26 @@
       },
       "required": ["petName", "petSpecies", "avatarStyle", "mood", "weatherEffect", "updatedAt"]
     },
+    "SharedDays": {
+      "title": "SharedDays",
+      "description": "Reunion and anniversary of two friends, as YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "reunion": {
+          "type": "string"
+        },
+        "anniversary": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
+    },
     "PetInteraction": {
       "title": "PetInteraction",
       "description": "Live animated greeting, kiss, angry reaction, visit, hug, or sparkle exchanged between two phones.",
@@ -370,6 +390,12 @@
     "/homes/{userId}": {
       "schema": { "$ref": "#/entities/PetHome" },
       "description": "What approved friends see of userId's home, written by userId only."
+    },
+    "/sharedDays/{first}/with/{second}": {
+      "schema": {
+        "$ref": "#/entities/SharedDays"
+      },
+      "description": "Days that two approved friends count down to, written by either. first is the smaller uid."
     },
     "/friendCodes/{code}": {
       "schema": { "$ref": "#/entities/FriendCodeEntry" },

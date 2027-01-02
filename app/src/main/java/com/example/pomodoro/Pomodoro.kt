@@ -172,7 +172,7 @@ object Pomodoro {
         }.apply()
         schedule(context, session?.takeIf { !it.isPaused }?.endsAt)
         PomodoroNotification.showRunning(context, session, now)
-        if (isNew) PawsyWidgetProvider.updatePomodoro(context)
+        if (isNew) PawsyWidgetProvider.updateLabels(context)
     }
 
     /** Apart from the alarm of the reminders, which only [Reminders] sets. */

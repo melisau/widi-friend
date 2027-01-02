@@ -20,7 +20,7 @@ object LocalData {
         LocalWeather.turnOff(context)
         OwnHome.forget(context)
         LovedOnes.forget(context)
-        listOf(OwnMood.PREFS, Intro.PREFS, SentRequests.PREFS, VisitInbox.PREFS, RequestInbox.PREFS, Birthdays.PREFS)
+        listOf(OwnMood.PREFS, Intro.PREFS, SentRequests.PREFS, VisitInbox.PREFS, RequestInbox.PREFS, Birthdays.PREFS, DaysTogether.PREFS)
             .forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
         NotificationManagerCompat.from(context).cancelAll()
         PawsyWidgetState.reset(context)
