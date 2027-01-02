@@ -21,6 +21,7 @@ object OwnHome {
     private const val KEY_SPECIES = "species"
     private const val KEY_STYLE = "style"
     private const val KEY_MOOD = "mood"
+    private const val KEY_BIRTHDAY = "birthday"
     private const val KEY_SHARED = "shared"
 
     private val oneAtATime = Mutex()
@@ -36,6 +37,7 @@ object OwnHome {
             .putString(KEY_SPECIES, profile.speciesEnum.name)
             .putString(KEY_STYLE, profile.avatarStyleObj.encode())
             .putString(KEY_MOOD, profile.moodEnum.name)
+            .putString(KEY_BIRTHDAY, profile.birthdayDate?.encode())
             .apply()
     }
 
@@ -52,7 +54,8 @@ object OwnHome {
             petSpecies = prefs.getString(KEY_SPECIES, null).orEmpty(),
             avatarStyle = prefs.getString(KEY_STYLE, null),
             mood = DayRhythm.shownMood(PetMood.fromRaw(prefs.getString(KEY_MOOD, null)), widget.moodAt, now).name,
-            weatherEffect = widget.weatherEffect.name
+            weatherEffect = widget.weatherEffect.name,
+            birthday = prefs.getString(KEY_BIRTHDAY, null)
         )
     }
 
@@ -70,12 +73,13 @@ object OwnHome {
     }
 
     /** The same field names as in firestore.rules, which refuses anything missing or extra. */
-    fun asDocument(home: PetHome): Map<String, Any> = mapOf(
+    fun asDocument(home: PetHome): Map<String, Any> = listOfNotNull(
         "petName" to sanitizeLabel(home.petName, 24, "Pet"),
         "petSpecies" to home.speciesEnum.name,
         "avatarStyle" to home.avatarStyle.orEmpty().take(80),
         "mood" to home.moodEnum.name,
         "weatherEffect" to home.weatherEnum.name,
+        home.birthday?.let { "birthday" to it },
         "updatedAt" to FieldValue.serverTimestamp()
-    )
+    ).toMap()
 }

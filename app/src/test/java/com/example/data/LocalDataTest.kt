@@ -15,6 +15,7 @@ import com.example.widget.PawsyWidgetState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -34,6 +35,7 @@ class LocalDataTest {
         OwnMood.save(context, PetMood.WORKING)
         Intro.setPending(context, "me", true)
         SentRequests.remember(context, "me", "mia")
+        Birthdays.claim(context, "me", 7)
         PawsyWidgetState.saveAndRefresh(
             context, title = "Rex", message = "", badge = "", species = profile.speciesEnum, reactionType = null, mood = PetMood.HAPPY
         )
@@ -48,7 +50,16 @@ class LocalDataTest {
         assertNull(OwnHome.current(context, "me", now = 0))
         assertFalse(Intro.isPending(context, "me"))
         assertEquals(emptySet<String>(), SentRequests.of(context, "me"))
+        assertTrue(Birthdays.claim(context, "me", 7))
         assertEquals("Luna", PawsyWidgetState.read(context).title)
+    }
+
+    @Test
+    fun `a birthday starts by itself once a day for each person`() {
+        assertTrue(Birthdays.claim(context, "me", 7))
+        assertFalse(Birthdays.claim(context, "me", 7))
+        assertTrue(Birthdays.claim(context, "mia", 7))
+        assertTrue(Birthdays.claim(context, "me", 372))
     }
 
     @Test

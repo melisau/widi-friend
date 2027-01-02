@@ -44,6 +44,7 @@ import com.example.model.ReactionType
 import com.example.model.WeatherEffect
 import com.example.ui.StageAnimationEvent
 import com.example.ui.components.AppCard
+import com.example.ui.components.FriendBirthdayCard
 import com.example.ui.components.InteractivePetStage
 import com.example.ui.components.ReactionGrid
 import com.example.ui.components.SectionTitle
@@ -69,7 +70,13 @@ fun FriendHomeScreen(
     onOpenVisitPicker: () -> Unit,
     onDismissEvent: () -> Unit,
     onReplyVisitor: (ReactionType) -> Unit,
-    streak: FriendStreak? = null
+    streak: FriendStreak? = null,
+    isBirthday: Boolean = false,
+    /** The friend has the birthday wish already. */
+    isWished: Boolean = false,
+    onWish: () -> Unit = {},
+    /** Plays the celebration again. */
+    onCelebrate: () -> Unit = {}
 ) {
     var lastSentAt by remember { mutableStateOf<Long?>(null) }
 
@@ -124,6 +131,8 @@ fun FriendHomeScreen(
                 onReplyVisitor = onReplyVisitor,
                 weatherEffect = home?.weatherEnum ?: WeatherEffect.NONE
             )
+
+            if (isBirthday) FriendBirthdayCard(friend.petName, isWished, onWish, onCelebrate, testTag = "friend_home_birthday")
 
             if (streak != null) StreakLine(streak, Modifier.testTag("friend_home_streak"))
 

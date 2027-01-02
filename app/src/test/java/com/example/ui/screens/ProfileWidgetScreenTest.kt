@@ -30,11 +30,16 @@ import com.example.model.JewelColor
 import com.example.model.Necklace
 import com.example.model.OutfitColor
 import com.example.model.PetSpecies
+import com.example.model.Birthday
 import com.example.model.ReadyCharacter
 import com.example.model.Ring
 import com.example.model.ShoeStyle
 import com.example.model.TopStyle
 import com.example.model.UserProfile
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTextEquals
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -52,6 +57,8 @@ class ProfileWidgetScreenTest {
 
     private val restoration by lazy { StateRestorationTester(compose) }
     private var saved: Triple<String, PetSpecies, AvatarStyle>? = null
+    private val birthdays = mutableListOf<Birthday?>()
+    private var birthday by mutableStateOf<String?>(null)
     private var signedOut = 0
     private var deleted = 0
 
@@ -60,12 +67,13 @@ class ProfileWidgetScreenTest {
         compose.mainClock.autoAdvance = false // the preview never stands still
         restoration.setContent {
             ProfileWidgetScreen(
-                profile = UserProfile(userId = "me", displayName = "Ada", petName = "Luna", petSpecies = "GIRL"),
+                profile = UserProfile(userId = "me", displayName = "Ada", petName = "Luna", petSpecies = "GIRL", birthday = birthday),
                 isBusy = false,
                 onSaveProfile = { _, name, species, style -> saved = Triple(name, species, style) },
                 onSignOut = { signedOut++ },
                 onOpenPrivacy = {},
-                onDeleteAccount = { deleted++ }
+                onDeleteAccount = { deleted++ },
+                onSetBirthday = { birthdays += it }
             )
         }
     }
@@ -87,6 +95,25 @@ class ProfileWidgetScreenTest {
     private fun click(tag: String) {
         compose.onNodeWithTag(tag).performClick()
         tick()
+    }
+
+    @Test
+    fun `a birthday is a real day, and can be taken away again`() {
+        click("birthday_button")
+        compose.onNodeWithTag("birthday_remove").assertDoesNotExist()
+        compose.onNodeWithTag("birthday_save").assertIsNotEnabled()
+        click("birthday_day_31")
+        click("birthday_month_2")
+        compose.onNodeWithTag("birthday_day_30").assertDoesNotExist()
+        click("birthday_save")
+        assertEquals(listOf<Birthday?>(Birthday(2, 29)), birthdays)
+
+        birthday = "02-29"
+        tick()
+        compose.onNodeWithTag("birthday_button").assertTextEquals("February 29")
+        click("birthday_button")
+        click("birthday_remove")
+        assertEquals(listOf(Birthday(2, 29), null), birthdays)
     }
 
     @Test

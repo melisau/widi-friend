@@ -450,7 +450,10 @@ enum class QuickWish(
     SAFE_TRIP("Have a safe and happy trip!", ReactionType.GREETING),
     STUDY_WELL("Good luck studying! Keep going!", ReactionType.TEA_COFFEE),
     STAY_FOCUSED("Don't forget to stay focused!", ReactionType.SPARKLE),
-    DRINK_WATER("Don't forget to drink water!", ReactionType.TEA_COFFEE)
+    DRINK_WATER("Don't forget to drink water!", ReactionType.TEA_COFFEE),
+
+    /** Starts the celebration on both phones. */
+    BIRTHDAY("Happy birthday! Have a wonderful year!", ReactionType.FLOWER)
 }
 
 enum class InteractionStatus {
@@ -479,9 +482,12 @@ data class UserProfile(
     val lastVisitorSpecies: String? = null,
     val lastReactionType: String? = null,
     val lastReactionNote: String? = null,
+    /** See [Birthday.encode]. */
+    val birthday: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
+    val birthdayDate: Birthday? get() = Birthday.parse(birthday)
     val speciesEnum: PetSpecies get() = PetSpecies.fromRaw(petSpecies)
     val moodEnum: PetMood get() = PetMood.fromRaw(petMood)
     val avatarStyleObj: AvatarStyle get() = AvatarStyle.decode(avatarStyle, speciesEnum)
@@ -528,7 +534,7 @@ data class FriendLink(
     )
 }
 
-/** What approved friends see of somebody's home. Never holds a place or anything else private. */
+/** What approved friends see of somebody's home. Never holds a place; the birthday only if its owner entered one. */
 @Keep
 @IgnoreExtraProperties
 data class PetHome(
@@ -538,8 +544,10 @@ data class PetHome(
     /** What the character shows now, by its real name and not by [PetMood.serverName]. */
     val mood: String = PetMood.HAPPY.name,
     val weatherEffect: String = WeatherEffect.NONE.name,
+    val birthday: String? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
+    val birthdayDate: Birthday? get() = Birthday.parse(birthday)
     val speciesEnum: PetSpecies get() = PetSpecies.fromRaw(petSpecies)
     val moodEnum: PetMood get() = PetMood.fromRaw(mood)
     val weatherEnum: WeatherEffect get() = WeatherEffect.fromRaw(weatherEffect)

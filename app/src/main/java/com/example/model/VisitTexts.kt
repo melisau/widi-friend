@@ -105,6 +105,7 @@ val QuickWish.labelRes: Int get() = when (this) {
     QuickWish.STUDY_WELL -> R.string.wish_study_well
     QuickWish.STAY_FOCUSED -> R.string.wish_stay_focused
     QuickWish.DRINK_WATER -> R.string.wish_drink_water
+    QuickWish.BIRTHDAY -> R.string.wish_birthday
 }
 
 @get:StringRes
@@ -116,6 +117,7 @@ val QuickWish.noteRes: Int get() = when (this) {
     QuickWish.STUDY_WELL -> R.string.wish_note_study_well
     QuickWish.STAY_FOCUSED -> R.string.wish_note_stay_focused
     QuickWish.DRINK_WATER -> R.string.wish_note_drink_water
+    QuickWish.BIRTHDAY -> R.string.wish_note_birthday
 }
 
 /** What the character with [name] is like in this mood. */

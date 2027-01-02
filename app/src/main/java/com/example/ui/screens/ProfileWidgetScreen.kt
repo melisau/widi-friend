@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.audio.KnockSoundPlayer
 import com.example.model.AvatarStyle
+import com.example.model.Birthday
 import com.example.model.HomeScene
 import com.example.model.Pet3DRenderer
 import com.example.model.PetPoseState
@@ -87,6 +88,7 @@ import com.example.model.WeatherEffect
 import com.example.model.WeatherLayer
 import com.example.model.WeatherOverlayRenderer
 import com.example.ui.components.AppCard
+import com.example.ui.components.BirthdaySetting
 import com.example.ui.components.CharacterPicker
 import com.example.ui.components.ChoicePill
 import com.example.ui.components.LocalWeatherSwitch
@@ -110,7 +112,8 @@ fun ProfileWidgetScreen(
     onSaveProfile: (String, String, PetSpecies, AvatarStyle) -> Unit,
     onSignOut: () -> Unit,
     onOpenPrivacy: () -> Unit,
-    onDeleteAccount: () -> Unit
+    onDeleteAccount: () -> Unit,
+    onSetBirthday: (Birthday?) -> Unit = {}
 ) {
     val context = LocalContext.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -271,6 +274,8 @@ fun ProfileWidgetScreen(
                     }
                 }
             }
+
+            item { BirthdaySetting(profile.birthdayDate, onSetBirthday) }
 
             // The widget: how it looks on a wallpaper, its weather, and the way to the home screen
             item {
