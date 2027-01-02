@@ -113,6 +113,7 @@ internal val HeldProp.gripHalf: Float
         HeldProp.MICROPHONE -> 0.050f
         HeldProp.FLOWERS -> 0.070f
         HeldProp.WATER -> 0.090f
-        HeldProp.CHOCOLATE, HeldProp.PILLS -> 0.115f
+        HeldProp.PAPER_CUP -> 0.098f
+        HeldProp.CHOCOLATE, HeldProp.PILLS, HeldProp.PHONE -> 0.115f
         HeldProp.CLOCK -> 0.125f
     }

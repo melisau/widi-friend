@@ -30,6 +30,7 @@ enum class EyeColor(val code: String, @StringRes val labelRes: Int, val hex: Int
     BLACK("BK", R.string.eye_color_black, 0xFF453A40.toInt()),
     HAZEL("HZ", R.string.eye_color_hazel, 0xFFB98236.toInt()),
     GREEN("GR", R.string.eye_color_green, 0xFF4F9E62.toInt()),
+    OLIVE("OL", R.string.eye_color_olive, 0xFF838A4C.toInt()),
     BLUE("BL", R.string.eye_color_blue, 0xFF4A94D8.toInt()),
     GRAY("GY", R.string.eye_color_gray, 0xFF8C9BAB.toInt()),
     AMBER("AM", R.string.eye_color_amber, 0xFFE0922B.toInt()),

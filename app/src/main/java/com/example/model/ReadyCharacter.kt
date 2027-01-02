@@ -33,10 +33,27 @@ data class ReadyCharacter(val species: PetSpecies, val name: String, val style: 
             usual(PetSpecies.GIRL),
             woman("Defne", Hair.HALFWAVE, Tint.BROWN, Tall.MEDIUM, Cloth.WHITE, SkinTone.LIGHT, EyeShape.SMILING, EyeColor.BROWN) {
                 wearing(TopStyle.BLOUSE, BottomStyle.TROUSERS, ClothColor.NAVY, ShoeStyle.FLATS, ClothColor.BROWN)
-                    .copy(figure = Figure.ADULT, bag = Bag.BEIGE)
+                    .copy(figure = Figure.ADULT, bag = Bag.BEIGE, carried = Carried.CUP_PHONE)
+            },
+            woman("Selin", Hair.SIDEBOB, Tint.BROWN, Tall.MEDIUM, Cloth.WHITE, SkinTone.LIGHT, EyeShape.ALMOND, EyeColor.HAZEL) {
+                wearing(TopStyle.KNIT, BottomStyle.TROUSERS, ClothColor.NAVY, ShoeStyle.FLATS, ClothColor.BROWN)
+                    .copy(figure = Figure.ADULT, bag = Bag.BEIGE, lipstick = Lipstick.ROSE, carried = Carried.CUP_PHONE, bracelet = Bracelet.BANGLE, jewelColor = JewelColor.SILVER)
+            },
+            woman("Ada", Hair.SIDEBOB, Tint.BROWN, Tall.SHORT, Cloth.WHITE, SkinTone.LIGHT, EyeShape.BIG, EyeColor.HAZEL) {
+                wearing(TopStyle.KNIT, BottomStyle.TROUSERS, ClothColor.NAVY, ShoeStyle.FLATS, ClothColor.PINK)
+                    .copy(carried = Carried.MUG_PHONE, bracelet = Bracelet.BANGLE, jewelColor = JewelColor.SILVER)
+            },
+            woman("Zeynep", Hair.MIDWAVE, Tint.DARK_BROWN, Tall.MEDIUM, Cloth.BLUSH, SkinTone.LIGHT, EyeShape.ALMOND, EyeColor.OLIVE) {
+                wearing(TopStyle.SWEATER, BottomStyle.TROUSERS, ClothColor.NAVY, ShoeStyle.FLATS, ClothColor.NAVY)
+                    .copy(figure = Figure.ADULT, bag = Bag.ACROSS_BROWN, lipstick = Lipstick.PEACH, carried = Carried.CUP_PHONE, necklace = Necklace.NONE)
+            },
+            woman("Duru", Hair.MIDWAVE, Tint.DARK_BROWN, Tall.SHORT, Cloth.BLUSH, SkinTone.LIGHT, EyeShape.BIG, EyeColor.OLIVE) {
+                wearing(TopStyle.SWEATER, BottomStyle.JEANS, ClothColor.NAVY, ShoeStyle.HIGH_TOPS, ClothColor.PINK)
+                    .copy(carried = Carried.MUG, necklace = Necklace.NONE)
             },
             woman("Lila", Hair.SPACEBUN, Tint.BROWN, Tall.SHORT, Cloth.WHITE, SkinTone.LIGHT, EyeShape.SMILING, EyeColor.BROWN) {
                 wearing(TopStyle.CLASSIC, BottomStyle.TROUSERS, ClothColor.USUAL, ShoeStyle.FLATS, ClothColor.PINK)
+                    .copy(carried = Carried.MUG_PHONE)
             },
             woman("Ela", Hair.BUN, Tint.CARAMEL, Tall.MEDIUM, Cloth.SAGE, SkinTone.LIGHT, EyeShape.ALMOND, EyeColor.GREEN, Glasses.ROUND, FrameColor.GOLD) {
                 wearing(TopStyle.TURTLENECK, BottomStyle.SKIRT, ClothColor.BROWN, ShoeStyle.BOOTS, ClothColor.BROWN)
@@ -75,14 +92,15 @@ data class ReadyCharacter(val species: PetSpecies, val name: String, val style: 
             usual(PetSpecies.BOY),
             man("Mert", Hair.COMBED, Tint.BROWN, Tall.MEDIUM, Cloth.WHITE, SkinTone.LIGHT, EyeShape.ROUND, EyeColor.BROWN, Beard.STUBBLE) {
                 wearing(TopStyle.OVERSHIRT, BottomStyle.TROUSERS, ClothColor.NAVY, ShoeStyle.SNEAKERS, ClothColor.BROWN)
-                    .copy(figure = Figure.ADULT, bag = Bag.BEIGE)
+                    .copy(figure = Figure.ADULT, bag = Bag.BEIGE, carried = Carried.CUP_PHONE)
             },
             man("Ozan", Hair.FLOW, Tint.BROWN, Tall.MEDIUM, Cloth.SAGE, SkinTone.LIGHT, EyeShape.ROUND, EyeColor.BROWN, Beard.NONE) {
                 wearing(TopStyle.OVERSHIRT, BottomStyle.TROUSERS, ClothColor.BEIGE, ShoeStyle.SNEAKERS, ClothColor.BROWN)
-                    .copy(figure = Figure.ADULT, bag = Bag.BROWN)
+                    .copy(figure = Figure.ADULT, bag = Bag.BROWN, carried = Carried.CUP_PHONE)
             },
             man("Umut", Hair.TOUSLED, Tint.BROWN, Tall.SHORT, Cloth.WHITE, SkinTone.LIGHT, EyeShape.ROUND, EyeColor.BROWN, Beard.NONE) {
                 wearing(TopStyle.CLASSIC, BottomStyle.JEANS, ClothColor.NAVY, ShoeStyle.SNEAKERS, ClothColor.BROWN)
+                    .copy(carried = Carried.MUG_PHONE)
             },
             man("Can", Hair.QUIFF, Tint.BLACK, Tall.TALL, Cloth.SKY, SkinTone.MEDIUM, EyeShape.ALMOND, EyeColor.BROWN, Beard.FULL) {
                 wearing(TopStyle.JACKET, BottomStyle.JEANS, ClothColor.DENIM, ShoeStyle.BOOTS, ClothColor.BROWN)

@@ -23,7 +23,9 @@ import kotlin.math.sin
  * One instance is used for one drawing on one thread. [isPerson]: people let their longer arms hang a
  * little further away from the body.
  */
-internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState, private val isPerson: Boolean = false) {
+internal class CharacterRig(
+    val canvas: Canvas, val pose: PetPoseState, private val isPerson: Boolean = false, private val carried: Carried = Carried.NONE
+) {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -132,8 +134,9 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState, private 
         if (pose.angryAmount > 0f) blend(pose.angryAmount, 0.72f, 0.1f, 0.55f + sin(pose.walkCycle * 3f) * 0.25f)
         if (pose.hugAmount > 0f) blend(pose.hugAmount, 0.62f, 0.75f, 0.12f - 0.2f * sin(pose.particleProgress * PI.toFloat()))
         if (holds(isRight)) {
-            blend(pose.holdAmount, 0.30f, 0.72f, 0.34f)
-            blend(pose.sipAmount, -0.30f, 0.62f, if (isPerson) -0.20f else -0.40f)
+            // Both hands full: a little further apart
+            blend(holdAmount(isRight), if (isGiven(isRight)) 0.30f else 0.52f, 0.72f, 0.34f)
+            if (isGiven(isRight)) blend(pose.sipAmount, -0.30f, 0.62f, if (isPerson) -0.20f else -0.40f)
         }
         if (pose.typeAmount > 0f) blend(pose.typeAmount, 0.10f, 0.92f, 0.30f + 0.10f * sin(pose.busyPhase + (if (isRight) 0f else PI.toFloat())))
         if (pose.danceAmount > 0f && !holds(isRight)) {
@@ -161,7 +164,25 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState, private 
         )
     }
 
-    fun holds(isRight: Boolean) = pose.prop != HeldProp.NONE && pose.holdAmount > 0.15f && isRight != pose.propOnLeft
+    private fun isGiven(isRight: Boolean) = pose.prop != HeldProp.NONE && isRight != pose.propOnLeft
+
+    private fun ownProp(isRight: Boolean) = if (isRight) carried.right else carried.left
+
+    /** What the pose puts into this hand, or else what the person carries around. */
+    fun propIn(isRight: Boolean): HeldProp = if (isGiven(isRight)) pose.prop else ownProp(isRight)
+
+    private fun holdAmount(isRight: Boolean): Float {
+        if (ownProp(isRight) == HeldProp.NONE) return if (isGiven(isRight)) pose.holdAmount else 0f
+        // A hand that carried something already is held out, only the thing in it changes
+        if (isGiven(isRight)) return 1f
+        var busy = maxOf(pose.hugAmount, pose.typeAmount, pose.danceAmount, pose.stretchAmount, maxOf(pose.hipsAmount, pose.angryAmount, pose.lieAmount))
+        if (isRight) busy = maxOf(busy, pose.waveStrength, pose.kissAmount, maxOf(pose.visitAmount, pose.wipeAmount))
+        return 1f - smooth(busy * 2.5f)
+    }
+
+    fun holds(isRight: Boolean) = propIn(isRight) != HeldProp.NONE && holdAmount(isRight) > 0.15f
+
+    fun sipAmount(isRight: Boolean) = if (isGiven(isRight)) pose.sipAmount else 0f
 
     /** Elbow and hand, measured from the shoulder. */
     class ArmJoints(val elbowX: Float, val elbowY: Float, val handX: Float, val handY: Float)
@@ -433,7 +454,7 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState, private 
         canvas.restore()
     }
 
-    fun mouth(u: Float, ink: Int, alpha: Float, catMouth: Boolean) {
+    fun mouth(u: Float, ink: Int, alpha: Float, catMouth: Boolean, lips: Int = 0) {
         val a = (alpha * 255).toInt()
         when {
             pose.kissAmount > 0.2f -> {
@@ -464,10 +485,12 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState, private 
                 path.quadTo(0f, u * 0.005f, u * 0.095f, -u * 0.03f)
                 path.cubicTo(u * 0.085f, u * 0.10f, -u * 0.085f, u * 0.10f, -u * 0.095f, -u * 0.03f)
                 path.close()
+                if (lips != 0) canvas.drawPath(path, line(withAlpha(lips, a), u * 0.060f))
                 canvas.drawPath(path, fill(withAlpha(0xFF8E2F45.toInt(), a)))
                 oval(0f, u * 0.045f, u * 0.045f, u * 0.022f, fill(withAlpha(0xFFFF8095.toInt(), a)))
-                canvas.drawPath(path, line(withAlpha(ink, a), u * 0.026f))
+                canvas.drawPath(path, line(withAlpha(ink, a), u * (if (lips != 0) 0.014f else 0.026f)))
             }
+            lips != 0 -> lips(u, lips, ink, a)
             catMouth -> {
                 val brush = line(withAlpha(ink, a), u * 0.036f)
                 canvas.drawArc(-u * 0.10f, -u * 0.05f, 0f, u * 0.04f, 10f, 150f, false, brush)
@@ -476,6 +499,22 @@ internal class CharacterRig(val canvas: Canvas, val pose: PetPoseState, private 
             else ->
                 canvas.drawArc(-u * 0.085f, -u * 0.06f, u * 0.085f, u * 0.045f, 20f, 140f, false, line(withAlpha(ink, a), u * 0.036f))
         }
+    }
+
+    /** A smile with lipstick. */
+    private fun lips(u: Float, color: Int, ink: Int, a: Int) {
+        path.reset()
+        path.moveTo(-u * 0.098f, u * 0.004f)
+        path.cubicTo(-u * 0.060f, u * 0.006f, -u * 0.040f, -u * 0.014f, -u * 0.022f, -u * 0.014f)
+        path.quadTo(0f, -u * 0.002f, u * 0.022f, -u * 0.014f)
+        path.cubicTo(u * 0.040f, -u * 0.014f, u * 0.060f, u * 0.006f, u * 0.098f, u * 0.004f)
+        path.cubicTo(u * 0.060f, u * 0.078f, -u * 0.060f, u * 0.078f, -u * 0.098f, u * 0.004f)
+        path.close()
+        canvas.drawPath(path, fill(withAlpha(color, a)))
+        edge.reset()
+        edge.moveTo(-u * 0.098f, u * 0.004f)
+        edge.quadTo(0f, u * 0.048f, u * 0.098f, u * 0.004f)
+        canvas.drawPath(edge, line(withAlpha(blend(color, ink, 0.55f), a), u * 0.016f))
     }
 
     // --- effects around the character -----------------------------------------

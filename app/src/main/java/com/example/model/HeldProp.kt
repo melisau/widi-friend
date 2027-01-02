@@ -6,7 +6,7 @@ import java.util.Locale
 
 /** What a character can carry in its hand. */
 enum class HeldProp {
-    NONE, WATER, TEA, COFFEE, CHOCOLATE, FLOWERS, MICROPHONE, PILLS, CLOCK;
+    NONE, WATER, TEA, COFFEE, CHOCOLATE, FLOWERS, MICROPHONE, PILLS, CLOCK, PAPER_CUP, PHONE;
 
     companion object {
         private val WATER_WORDS = Regex("\\bwater\\b|\\bsu(yunu)? iç")
@@ -136,6 +136,32 @@ internal fun CharacterRig.heldProp(prop: HeldProp, x: Float, y: Float, u: Float,
             val hand = line(outline, u * 0.032f)
             canvas.drawLine(0f, cy, 0f, cy - u * 0.085f, hand)
             canvas.drawLine(0f, cy, u * 0.06f, cy + u * 0.025f, hand)
+        }
+        HeldProp.PAPER_CUP -> {
+            fun cup(top: Float, bottom: Float, wTop: Float, wBottom: Float) {
+                path.reset()
+                path.moveTo(-u * wTop, u * top)
+                path.lineTo(u * wTop, u * top)
+                path.lineTo(u * wBottom, u * bottom)
+                path.lineTo(-u * wBottom, u * bottom)
+                path.close()
+            }
+            cup(-0.24f, 0.14f, 0.120f, 0.088f)
+            canvas.drawPath(path, line(outline, ink))
+            canvas.drawPath(path, fill(0xFFFFFBF3.toInt()))
+            cup(-0.13f, 0.06f, 0.111f, 0.095f)
+            canvas.drawPath(path, fill(0xFFC49A6C.toInt()))
+            canvas.drawRoundRect(-u * 0.140f, -u * 0.285f, u * 0.140f, -u * 0.225f, u * 0.02f, u * 0.02f, line(outline, ink))
+            canvas.drawRoundRect(-u * 0.105f, -u * 0.330f, u * 0.105f, -u * 0.260f, u * 0.02f, u * 0.02f, line(outline, ink))
+            canvas.drawRoundRect(-u * 0.105f, -u * 0.330f, u * 0.105f, -u * 0.260f, u * 0.02f, u * 0.02f, fill(0xFFF3ECE1.toInt()))
+            canvas.drawRoundRect(-u * 0.140f, -u * 0.285f, u * 0.140f, -u * 0.225f, u * 0.02f, u * 0.02f, fill(0xFFF3ECE1.toInt()))
+        }
+        HeldProp.PHONE -> {
+            canvas.rotate(10f)
+            canvas.drawRoundRect(-u * 0.115f, -u * 0.30f, u * 0.115f, u * 0.12f, u * 0.04f, u * 0.04f, line(outline, ink))
+            canvas.drawRoundRect(-u * 0.115f, -u * 0.30f, u * 0.115f, u * 0.12f, u * 0.04f, u * 0.04f, fill(0xFF565D70.toInt()))
+            canvas.drawRoundRect(-u * 0.088f, -u * 0.255f, u * 0.088f, u * 0.075f, u * 0.015f, u * 0.015f, fill(0xFFBFE0F2.toInt()))
+            canvas.drawLine(-u * 0.05f, -u * 0.05f, u * 0.04f, -u * 0.20f, line(withAlpha(Color.WHITE, 170), u * 0.03f))
         }
         HeldProp.NONE -> Unit
     }

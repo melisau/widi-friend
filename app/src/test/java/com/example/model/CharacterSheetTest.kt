@@ -40,7 +40,7 @@ class CharacterSheetTest {
             Beard.entries.map { PetSpecies.BOY to man.copy(beard = it) }
         turning("faces", faces, listOf(0f, 40f, -90f))
         val clothes = TopStyle.entries.map { PetSpecies.GIRL to woman.copy(hairStyle = HairStyle.BUN, top = it, outfitColor = OutfitColor.entries[it.ordinal]) } +
-            TopStyle.entries.filter { !it.forWomen }.map { PetSpecies.BOY to man.copy(top = it, outfitColor = OutfitColor.entries[it.ordinal + 5]) } +
+            TopStyle.entries.filter { !it.forWomen }.map { PetSpecies.BOY to man.copy(top = it, outfitColor = OutfitColor.entries[(it.ordinal + 5) % OutfitColor.entries.size]) } +
             BottomStyle.entries.map { PetSpecies.GIRL to woman.copy(hairStyle = HairStyle.BUN, bottom = it, bottomColor = ClothColor.entries[it.ordinal + 3], shoes = ShoeStyle.entries[it.ordinal % 5], shoeColor = ClothColor.entries[it.ordinal + 5]) }
         turning("clothes", clothes, listOf(0f, 40f, 90f, 180f))
         val hair = HairStyle.entries.drop(HairStyle.TAILS.ordinal)

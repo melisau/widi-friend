@@ -14,6 +14,8 @@ enum class TopStyle(val code: Char, @StringRes val labelRes: Int, val sleeves: S
     HEART('H', R.string.top_heart, Sleeves.SHORT),
     STRIPED('S', R.string.top_striped, Sleeves.LONG),
     SHIRT('B', R.string.top_shirt, Sleeves.LONG),
+    KNIT('K', R.string.top_knit, Sleeves.GROWN),
+    SWEATER('W', R.string.top_sweater, Sleeves.LONG),
     HOODIE('O', R.string.top_hoodie, Sleeves.LONG),
     TURTLENECK('N', R.string.top_turtleneck, Sleeves.LONG),
     JACKET('J', R.string.top_jacket, Sleeves.LONG),
@@ -23,8 +25,8 @@ enum class TopStyle(val code: Char, @StringRes val labelRes: Int, val sleeves: S
     DRESS('D', R.string.top_dress, Sleeves.SHORT, forWomen = true),
     BLOUSE('L', R.string.top_blouse, Sleeves.LONG, forWomen = true);
 
-    /** [USUAL] is none for the woman and short ones for the man. */
-    enum class Sleeves { USUAL, SHORT, ROLLED, LONG }
+    /** [USUAL] is none for the woman and short ones for the man; [GROWN] is short for a small person and long for an adult. */
+    enum class Sleeves { USUAL, GROWN, SHORT, ROLLED, LONG }
 
     companion object {
         fun fromCode(code: Char?): TopStyle = entries.firstOrNull { it.code == code } ?: CLASSIC
