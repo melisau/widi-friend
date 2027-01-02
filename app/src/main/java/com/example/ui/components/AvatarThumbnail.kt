@@ -16,25 +16,35 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import com.example.model.AvatarStyle
+import com.example.model.Figure
 import com.example.model.HeightType
 import com.example.model.Pet3DRenderer
 import com.example.model.PetPoseState
 import com.example.model.PetSpecies
 
-/**
- * The part of a person that a small picture shows, [zoom] times as large: the point [x], [y] of the
- * whole square picture of somebody of medium height comes to the middle, or to [at] of the height.
- */
-enum class LookFocus(val zoom: Float, val y: Float, val x: Float = 0.5f, val at: Float = 0.5f) {
-    HEAD(1.62f, 0.36f, at = 0.54f),
+/** A part of a person: [zoom] times as large, with the point [x], [y] of the whole picture in the middle. */
+private class Spot(val zoom: Float, val y: Float, val x: Float = 0.5f)
+
+/** The part of a person of medium height that a small picture shows; an [adult] has it elsewhere. */
+enum class LookFocus(private val small: Spot, private val adult: Spot, private val at: Float = 0.5f) {
+    HEAD(Spot(1.62f, 0.36f), Spot(1.86f, 0.30f), at = 0.54f),
     /** Eyes and beards are small. */
-    FACE(2.25f, 0.37f, at = 0.54f),
-    NECK(3.2f, 0.56f),
-    TOP(2.2f, 0.62f),
-    BOTTOM(2.6f, 0.77f),
-    FEET(3.4f, 0.85f),
-    RING(4f, 0.67f, x = 0.70f),
-    WRIST(4f, 0.65f, x = 0.31f)
+    FACE(Spot(2.25f, 0.37f), Spot(2.55f, 0.32f), at = 0.54f),
+    NECK(Spot(3.2f, 0.56f), Spot(3.7f, 0.49f)),
+    TOP(Spot(2.2f, 0.62f), Spot(2.5f, 0.55f)),
+    BOTTOM(Spot(2.6f, 0.77f), Spot(2.1f, 0.75f)),
+    FEET(Spot(3.4f, 0.85f), Spot(3.6f, 0.86f)),
+    RING(Spot(4f, 0.67f, x = 0.70f), Spot(4.6f, 0.60f, x = 0.66f)),
+    WRIST(Spot(4f, 0.65f, x = 0.31f), Spot(4.6f, 0.58f, x = 0.35f));
+
+    private fun spot(isAdult: Boolean) = if (isAdult) adult else small
+
+    fun zoom(isAdult: Boolean) = spot(isAdult).zoom
+
+    /** Moves a picture that is zoomed already, so that the spot comes to its place in one of the size [pixels]. */
+    fun place(canvas: Canvas, pixels: Float, isAdult: Boolean) = spot(isAdult).run {
+        canvas.translate(pixels / 2f - pixels * zoom * x, pixels * at - pixels * zoom * y)
+    }
 }
 
 /**
@@ -61,8 +71,9 @@ fun AvatarThumbnail(
         val picture = remember(species, avatarStyle, pixels, focus) {
             Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888).also { bitmap ->
                 val canvas = Canvas(bitmap)
-                val body = pixels * (focus?.zoom ?: 1f)
-                if (focus != null) canvas.translate(pixels / 2f - body * focus.x, pixels * focus.at - body * focus.y)
+                val isAdult = species.isHuman && avatarStyle.figure == Figure.ADULT
+                val body = pixels * (focus?.zoom(isAdult) ?: 1f)
+                focus?.place(canvas, pixels.toFloat(), isAdult)
                 Pet3DRenderer.drawPet(
                     canvas = canvas,
                     width = body,
