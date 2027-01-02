@@ -119,6 +119,11 @@ class PetRepository(
                 ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
             }
 
+    /** The same once, for when the app is closed. */
+    suspend fun friendRequests(userId: String): List<FriendRequest> =
+        db.collection("users").document(userId).collection("friendRequests")
+            .get(Source.SERVER).await().toObjects(FriendRequest::class.java)
+
     fun observeBlocked(userId: String): Flow<List<BlockedUser>> =
         db.collection("users").document(userId).collection("blocks")
             .snapshots()

@@ -3,8 +3,8 @@ const path = require("node:path");
 const { initializeApp, cert } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
-const { listenForVisits } = require("./listen");
-const { tellPhones } = require("./push");
+const { listenForVisits, listenForRequests } = require("./listen");
+const { dataOf, requestDataOf, tellPhones } = require("./push");
 
 // The same database as in firebase.json and in the app
 const DATABASE = "ai-studio-android-pawsy-caa1b7af-1beb-48c1-bcd9-3a54e2e460e6";
@@ -12,20 +12,23 @@ const RENEW_MS = 6 * 60 * 60 * 1000;
 
 // systemd gives the key and the folder (install.sh)
 const KEY_FILE = path.join(process.env.CREDENTIALS_DIRECTORY ?? __dirname, "firebase-key.json");
-const STATE_FILE = path.join(process.env.STATE_DIRECTORY ?? __dirname, "told-until");
+const STATE_DIR = process.env.STATE_DIRECTORY ?? __dirname;
 
-const store = {
-  read() {
-    try {
-      return Number(fs.readFileSync(STATE_FILE, "utf8")) || null;
-    } catch {
-      return null;
-    }
-  },
-  write: (until) => fs.writeFileSync(STATE_FILE, String(until)),
-};
+function storeIn(name) {
+  const file = path.join(STATE_DIR, name);
+  return {
+    read() {
+      try {
+        return Number(fs.readFileSync(file, "utf8")) || null;
+      } catch {
+        return null;
+      }
+    },
+    write: (until) => fs.writeFileSync(file, String(until)),
+  };
+}
 
-/** Never the names or the note of a visit. */
+/** Never the names or the note of a visit, or who asks whom. */
 const report = (error) => console.error("Hata:", error.code ?? error.name ?? "bilinmiyor");
 
 async function main() {
@@ -38,14 +41,22 @@ async function main() {
   const phones = (await db.collectionGroup("devices").count().get()).data().count;
   console.log(`Hazır. Kayıtlı telefon: ${phones}`);
 
-  const listener = listenForVisits({
-    db, store, onError: report,
-    tell: async (id, visit) => {
-      const { told, errors } = await tellPhones(db, messaging, id, visit);
-      console.log(`Ziyaret: ${told} telefona haber verildi${errors.length > 0 ? `, hata: ${errors.join(", ")}` : ""}`);
-    },
+  async function send(what, data) {
+    const { told, errors } = await tellPhones(db, messaging, data);
+    console.log(`${what}: ${told} telefona haber verildi${errors.length > 0 ? `, hata: ${errors.join(", ")}` : ""}`);
+  }
+
+  const visits = listenForVisits({
+    db, store: storeIn("told-until"), onError: report,
+    tell: (id, visit) => send("Ziyaret", dataOf(id, visit)),
   });
-  setInterval(listener.renew, RENEW_MS);
+  setInterval(visits.renew, RENEW_MS);
+
+  // Not renewed: every start reads all open requests
+  listenForRequests({
+    db, store: storeIn("requests-told-until"), onError: report,
+    tell: (_key, request) => send("Arkadaşlık isteği", requestDataOf(request)),
+  });
 }
 
 main().catch((error) => {

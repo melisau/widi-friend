@@ -107,6 +107,7 @@ import com.example.ui.screens.LiveFeedScreen
 import com.example.ui.screens.PrivacyScreen
 import com.example.ui.screens.ProfileWidgetScreen
 import com.example.ui.theme.PawsyTheme
+import com.example.visits.RequestInbox
 import com.example.visits.VisitChecks
 import com.example.visits.VisitPush
 import com.example.weather.LocalWeather
@@ -132,17 +133,22 @@ private enum class PawsyTab(
 class MainActivity : ComponentActivity() {
 
     private var pendingWidgetReaction by mutableStateOf<String?>(null)
+    private var friendsAsked by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pendingWidgetReaction = intent?.getStringExtra(PawsyWidgetState.EXTRA_REACTION_TYPE)
+        // Not again after a turn of the phone
+        friendsAsked = savedInstanceState == null && intent?.getBooleanExtra(EXTRA_OPEN_FRIENDS, false) == true
 
         setContent {
             PawsyTheme {
                 AppNavigation(
                     pendingWidgetReaction = pendingWidgetReaction,
-                    onConsumeWidgetReaction = { pendingWidgetReaction = null }
+                    onConsumeWidgetReaction = { pendingWidgetReaction = null },
+                    friendsAsked = friendsAsked,
+                    onFriendsOpened = { friendsAsked = false }
                 )
             }
         }
@@ -152,13 +158,21 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingWidgetReaction = intent.getStringExtra(PawsyWidgetState.EXTRA_REACTION_TYPE)
+        if (intent.getBooleanExtra(EXTRA_OPEN_FRIENDS, false)) friendsAsked = true
+    }
+
+    companion object {
+        /** Opens the friend list, for the notification about a friend request. */
+        const val EXTRA_OPEN_FRIENDS = "com.example.extra.OPEN_FRIENDS"
     }
 }
 
 @Composable
 fun AppNavigation(
     pendingWidgetReaction: String?,
-    onConsumeWidgetReaction: () -> Unit
+    onConsumeWidgetReaction: () -> Unit,
+    friendsAsked: Boolean,
+    onFriendsOpened: () -> Unit
 ) {
     val auth = remember { Firebase.auth }
     var currentUser by remember { mutableStateOf(auth.currentUser) }
@@ -182,7 +196,9 @@ fun AppNavigation(
                 currentUserId = uid,
                 displayNameHint = displayNameHint,
                 pendingWidgetReaction = pendingWidgetReaction,
-                onConsumeWidgetReaction = onConsumeWidgetReaction
+                onConsumeWidgetReaction = onConsumeWidgetReaction,
+                friendsAsked = friendsAsked,
+                onFriendsOpened = onFriendsOpened
             )
         }
     }
@@ -193,7 +209,9 @@ private fun PawsyAppContent(
     currentUserId: String,
     displayNameHint: String,
     pendingWidgetReaction: String?,
-    onConsumeWidgetReaction: () -> Unit
+    onConsumeWidgetReaction: () -> Unit,
+    friendsAsked: Boolean,
+    onFriendsOpened: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -310,6 +328,22 @@ private fun PawsyAppContent(
         currentTab = tab
         openHomeUid = null
         showPrivacy = false
+    }
+
+    LaunchedEffect(friendsAsked) {
+        if (friendsAsked) {
+            openTab(PawsyTab.FRIENDS)
+            showVisitSheet = false
+            onFriendsOpened()
+        }
+    }
+
+    // Requests on the screen need no notification any more
+    val requestsShown = currentTab == PawsyTab.FRIENDS && openHome == null
+    LaunchedEffect(lifecycle, friendRequests, requestsShown) {
+        if (requestsShown) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            RequestInbox.seen(context.applicationContext, currentUserId, friendRequests)
+        }
     }
 
     BackHandler(enabled = openHome != null) { openHomeUid = null }

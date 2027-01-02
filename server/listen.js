@@ -4,24 +4,49 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** A visit can become visible a little later than one with a younger time. */
 const OVERLAP_MS = 60 * 1000;
 
+/** Calls [tell] with the id and the data of each new visit. */
+const listenForVisits = ({ db, ...rest }) => listen({
+  ...rest,
+  query: (from) => db.collection("interactions").where("createdAt", ">", Timestamp.fromMillis(from)).orderBy("createdAt"),
+  keyOf: (doc) => doc.id,
+  entryOf: (doc) => doc.data(),
+  isWaiting: (visit) => visit.status === "SENT", // not opened in the app already
+});
+
 /**
- * Calls [tell] once for each new visit. [store] remembers up to when that was done, so that visits from
- * while the server was off are made up for. The very first start leaves everything older alone.
+ * Calls [tell] with the key and the data of each new friend request. They lie below the person who was
+ * asked, and looking for the new ones only would need an index that somebody has to set up. Answered
+ * requests are deleted, so reading all of them stays small.
  */
-function listenForVisits({ db, store, tell, onError, now = Date.now, retryDelays = [2_000, 10_000] }) {
-  const told = new Map(); // id to time, only as far back as the query looks
+const listenForRequests = ({ db, ...rest }) => listen({
+  ...rest,
+  query: () => db.collectionGroup("friendRequests"),
+  // Who was declined can ask again, in the same place
+  keyOf: (doc) => `${doc.ref.path}@${doc.data().createdAt.toMillis()}`,
+  entryOf: (doc) => ({ ...doc.data(), recipientUid: doc.ref.parent.parent.id }),
+  isWaiting: () => true,
+});
+
+/**
+ * Calls [tell] once for everything new that [query] finds. [store] remembers up to when that was done, so
+ * that what came while the server was off is made up for. The very first start leaves everything older alone.
+ */
+function listen({ query, keyOf, entryOf, isWaiting, store, tell, onError, now = Date.now, retryDelays = [2_000, 10_000] }) {
+  const told = new Map(); // key to time, only as far back as the query looks
   let until = store.read() ?? now();
   store.write(until);
   let queue = Promise.resolve();
 
-  async function handle(id, visit) {
-    const at = visit.createdAt.toMillis();
-    // Opened in the app already, or looked at before
-    if (visit.status === "SENT" && !told.has(id)) {
+  async function handle(doc, from) {
+    const id = keyOf(doc);
+    const entry = entryOf(doc);
+    const at = entry.createdAt.toMillis();
+    if (at <= from) return;
+    if (isWaiting(entry) && !told.has(id)) {
       told.set(id, at);
       for (let i = 0; ; i++) {
         try {
-          await tell(id, visit);
+          await tell(id, entry);
           break;
         } catch (error) {
           onError(error);
@@ -37,20 +62,15 @@ function listenForVisits({ db, store, tell, onError, now = Date.now, retryDelays
   }
 
   function start() {
-    // Phones do not announce visits that are older than a day
+    // Phones do not announce what is older than a day
     const from = Math.max(until, now() - DAY_MS) - OVERLAP_MS;
     for (const [id, at] of told) if (at < from) told.delete(id);
-    return db.collection("interactions")
-      .where("createdAt", ">", Timestamp.fromMillis(from))
-      .orderBy("createdAt")
-      .onSnapshot((snapshot) => {
-        for (const change of snapshot.docChanges()) {
-          if (change.type !== "added") continue;
-          const { id } = change.doc;
-          const visit = change.doc.data();
-          queue = queue.then(() => handle(id, visit)).catch(onError);
-        }
-      }, fail);
+    return query(from).onSnapshot((snapshot) => {
+      for (const change of snapshot.docChanges()) {
+        if (change.type !== "added") continue;
+        queue = queue.then(() => handle(change.doc, from)).catch(onError);
+      }
+    }, fail);
   }
 
   let restart = null;
@@ -62,7 +82,7 @@ function listenForVisits({ db, store, tell, onError, now = Date.now, retryDelays
   }
 
   let stop = start();
-  /** Starts the query again from the newest visit, so that it does not grow without an end. */
+  /** Starts the query again from the newest entry, so that it does not grow without an end. */
   function renew() {
     clearTimeout(restart);
     stop();
@@ -79,4 +99,4 @@ function listenForVisits({ db, store, tell, onError, now = Date.now, retryDelays
   };
 }
 
-module.exports = { listenForVisits };
+module.exports = { listenForVisits, listenForRequests };

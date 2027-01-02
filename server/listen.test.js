@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { listenForVisits } = require("./listen");
+const { listenForVisits, listenForRequests } = require("./listen");
 
 const NOW = 1_800_000_000_000;
 const visit = (at, status = "SENT") => ({ status, createdAt: { toMillis: () => at } });
@@ -74,4 +74,28 @@ test("a listener that broke starts again", (t) => {
   assert.equal(queries.length, 2);
   assert.ok(queries[0].stopped);
   assert.deepEqual(errors, ["gone"]);
+});
+
+test("a friend request is told once to the one who was asked, and again only if it was sent again", async () => {
+  let next;
+  const db = { collectionGroup: (name) => ({ onSnapshot: (on) => { assert.equal(name, "friendRequests"); next = on; return () => {}; } }) };
+  const told = [];
+  const store = { value: null, read: () => store.value, write: (until) => { store.value = until; } };
+  const listener = listenForRequests({
+    db, store, now: () => NOW, onError: (error) => { throw error; },
+    tell: async (_key, request) => told.push(`${request.fromUid} > ${request.recipientUid} ${request.createdAt.toMillis() - NOW}`),
+  });
+  const arrive = async (from, to, at, type = "added") => {
+    const ref = { path: `users/${to}/friendRequests/${from}`, parent: { parent: { id: to } } };
+    next({ docChanges: () => [{ type, doc: { id: from, ref, data: () => ({ fromUid: from, createdAt: { toMillis: () => at } }) } }] });
+    await listener.idle();
+  };
+  await arrive("old", "me", NOW - 3_600_000);
+  await arrive("mia", "me", NOW + 1);
+  await arrive("mia", "leo", NOW + 2);
+  await arrive("mia", "me", NOW + 1, "removed");
+  await arrive("mia", "me", NOW + 1);
+  await arrive("mia", "me", NOW + 9);
+  assert.deepEqual(told, ["mia > me 1", "mia > leo 2", "mia > me 9"]);
+  assert.equal(store.value, NOW + 9);
 });

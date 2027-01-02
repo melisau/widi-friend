@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.R
 import com.example.data.PetRepository
 import com.example.data.answerSoon
+import com.example.model.FriendRequest
 import com.example.model.PetInteraction
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
@@ -22,7 +23,7 @@ import kotlinx.coroutines.withTimeout
 import java.util.Date
 
 /**
- * Lets the server tell this phone about a visit at once (server/push.js). [VisitChecks] goes on
+ * Lets the server tell this phone about a visit or a friend request at once (server/push.js). [VisitChecks] goes on
  * next to it, for phones without Google Play services and for messages that got lost.
  */
 object VisitPush {
@@ -64,6 +65,19 @@ object VisitPush {
         )
     }
 
+    /** The friend request to [userId] that server/push.js has sent, null if it is something else. */
+    internal fun requestOf(data: Map<String, String>, userId: String): FriendRequest? {
+        if (data["kind"] != "friend_request" || data["recipientUid"] != userId) return null
+        return FriendRequest(
+            fromUid = data["fromUid"] ?: return null,
+            petName = data["petName"].orEmpty(),
+            petSpecies = data["petSpecies"].orEmpty(),
+            ownerLabel = data["ownerLabel"].orEmpty(),
+            avatarStyle = data["avatarStyle"],
+            createdAt = Timestamp(Date(data["createdAt"]?.toLongOrNull() ?: return null))
+        )
+    }
+
     private suspend fun deviceId(): String =
         withTimeout(SIGN_OUT_MS) { FirebaseInstallations.getInstance().id.await() }
 
@@ -86,11 +100,11 @@ object VisitPush {
 
 class VisitPushService : FirebaseMessagingService() {
 
-    /** Shows the visit with what the message holds: there is no time to ask the server. */
+    /** Shows it with what the message holds: there is no time to ask the server. */
     override fun onMessageReceived(message: RemoteMessage) {
         val userId = Firebase.auth.currentUser?.uid ?: return
-        val visit = VisitPush.visitOf(message.data) ?: return
-        VisitInbox.announceNewest(applicationContext, userId, listOf(visit))
+        VisitPush.visitOf(message.data)?.let { VisitInbox.announceNewest(applicationContext, userId, listOf(it)) }
+        VisitPush.requestOf(message.data, userId)?.let { RequestInbox.announce(applicationContext, userId, listOf(it)) }
     }
 
     /** This phone has a new id. Runs on a thread of its own. */

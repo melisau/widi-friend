@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { dataOf, tellPhones } = require("./push");
+const { dataOf, requestDataOf, tellPhones } = require("./push");
 
 const visit = {
   senderUid: "mia", recipientUid: "me", participantUids: ["mia", "me"], senderPetName: "Pip", senderPetSpecies: "PIP",
@@ -48,10 +48,20 @@ test("the longest visit fits into one message", () => {
   assert.ok(Buffer.byteLength(JSON.stringify(dataOf("v".repeat(128), long))) < 4096);
 });
 
+test("a friend request tells who asks, and the asker cannot send it to somebody else", () => {
+  assert.deepEqual(requestDataOf({
+    recipientUid: "me", fromUid: "mia", friendCode: "PAW123", petName: "Pip", petSpecies: "PIP", ownerLabel: "Mia",
+    avatarStyle: "a|b", createdAt: { seconds: 1800000000, nanoseconds: 1_000_000 }, updatedAt: {},
+  }), {
+    kind: "friend_request", recipientUid: "me", createdAt: "1800000000001", fromUid: "mia", petName: "Pip",
+    petSpecies: "PIP", ownerLabel: "Mia", avatarStyle: "a|b",
+  });
+});
+
 test("every phone of the recipient is told at once, and phones without the app are forgotten", async () => {
   const db = fakeDb(["phone", "removed", "broken"]);
   const messaging = fakeMessaging({ removed: "messaging/installation-id-not-registered", broken: "messaging/internal-error" });
-  const result = await tellPhones(db, messaging, "v1", visit);
+  const result = await tellPhones(db, messaging, dataOf("v1", visit));
   assert.deepEqual(db.asked, ["users/me/devices"]);
   assert.deepEqual(messaging.sent[0].fids, ["phone", "removed", "broken"]);
   assert.equal(messaging.sent[0].android.priority, "high");
@@ -61,7 +71,7 @@ test("every phone of the recipient is told at once, and phones without the app a
 
 test("nothing is sent to somebody without a phone", async () => {
   const messaging = fakeMessaging({});
-  assert.deepEqual(await tellPhones(fakeDb([]), messaging, "v1", visit), { told: 0, errors: [] });
+  assert.deepEqual(await tellPhones(fakeDb([]), messaging, dataOf("v1", visit)), { told: 0, errors: [] });
   assert.equal(messaging.sent.length, 0);
 });
 

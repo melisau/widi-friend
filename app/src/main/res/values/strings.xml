@@ -59,6 +59,10 @@
     <string name="visit_status_sent">Sent</string>
     <string name="visit_status_seen">Seen</string>
     <string name="visit_status_replied">Replied</string>
+    <string name="request_channel_name">Friend requests</string>
+    <string name="request_channel_description">Tells you when somebody wants to be your friend.</string>
+    <string name="request_notification_title">%1$s wants to be friends!</string>
+    <string name="request_notification_text">Tap to answer the request.</string>
     <string name="visit_channel_name">Friend Visits</string>
     <string name="visit_channel_description">Alerts when a friend character arrives on your screen.</string>
     <string name="visit_unknown_sender">Friend</string>
@@ -466,7 +470,7 @@
     <string name="pose_stop">Stop</string>
     <string name="friends_title">Friends</string>
     <string name="friends_my_code">My friend code</string>
-    <string name="friends_share_text">Add my widifriend character %1$s! My friend code is: %2$s</string>
+    <string name="friends_share_text">%1$s wants to visit your phone screen!\n\n1. Get widifriend: %2$s\n2. Enter my code in the Friends tab: %3$s</string>
     <string name="friends_share_title">Share Friend Code</string>
     <string name="friends_code_hint">Friend\'s code</string>
     <string name="friends_find">Find friend</string>
@@ -603,7 +607,7 @@
     <string name="privacy_who_title">Who sees it</string>
     <string name="privacy_who_text">Whoever has your friend code sees your character and nickname. Friends you approved also see your mood, your weather and what you send them. Nobody in the app sees your email address or whom you blocked.</string>
     <string name="privacy_where_title">Where it is stored</string>
-    <string name="privacy_where_text">On the servers of Google Firebase, which the app uses for signing in and for its data. Visit notifications pass through the app\'s own server, which does not store the visits. The app has no ads and no usage tracking, and your data is not sold.</string>
+    <string name="privacy_where_text">On the servers of Google Firebase, which the app uses for signing in and for its data. Notifications about visits and friend requests pass through the app\'s own server, which does not store them. The app has no ads and no usage tracking, and your data is not sold.</string>
     <string name="privacy_place_title">Location</string>
     <string name="privacy_place_text">Only if you switch on the weather where you are. Your place is rounded to about 10 kilometres, sent to Open-Meteo.com for the weather and kept on this phone. Friends see the weather, never the place.</string>
     <string name="privacy_phone_title">Only on this phone</string>

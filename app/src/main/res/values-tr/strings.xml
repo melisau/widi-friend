@@ -37,6 +37,10 @@
     <string name="visit_status_sent">Gönderildi</string>
     <string name="visit_status_seen">Görüldü</string>
     <string name="visit_status_replied">Yanıtlandı</string>
+    <string name="request_channel_name">Arkadaşlık istekleri</string>
+    <string name="request_channel_description">Biri seninle arkadaş olmak isteyince haber verir.</string>
+    <string name="request_notification_title">%1$s arkadaşın olmak istiyor!</string>
+    <string name="request_notification_text">Yanıtlamak için dokun.</string>
     <string name="visit_channel_name">Arkadaş ziyaretleri</string>
     <string name="visit_channel_description">Bir arkadaşının karakteri ekranına gelince haber verir.</string>
     <string name="visit_unknown_sender">Arkadaşın</string>
@@ -444,7 +448,7 @@
     <string name="pose_stop">Dur</string>
     <string name="friends_title">Arkadaşlar</string>
     <string name="friends_my_code">Arkadaş kodum</string>
-    <string name="friends_share_text">widifriend karakterimi ekle: %1$s! Arkadaş kodum: %2$s</string>
+    <string name="friends_share_text">%1$s telefonunun ekranına ziyarete gelmek istiyor!\n\n1. widifriend\'i indir: %2$s\n2. Arkadaşlar sekmesinde kodumu gir: %3$s</string>
     <string name="friends_share_title">Arkadaş kodunu paylaş</string>
     <string name="friends_code_hint">Arkadaşının kodu</string>
     <string name="friends_find">Arkadaşı bul</string>
@@ -602,7 +606,7 @@
     <string name="privacy_who_title">Kim görür</string>
     <string name="privacy_who_text">Arkadaş kodunu bilen kişi karakterini ve takma adını görür. Onayladığın arkadaşların ayrıca modunu, havanı ve onlara gönderdiklerini görür. E-posta adresini ve kimi engellediğini uygulamada kimse görmez.</string>
     <string name="privacy_where_title">Nerede durur</string>
-    <string name="privacy_where_text">Uygulamanın giriş ve veri için kullandığı Google Firebase sunucularında. Ziyaret bildirimleri uygulamanın kendi sunucusundan geçer, ziyaretler orada saklanmaz. Uygulamada reklam ve kullanım takibi yoktur, verilerin satılmaz.</string>
+    <string name="privacy_where_text">Uygulamanın giriş ve veri için kullandığı Google Firebase sunucularında. Ziyaret ve arkadaşlık isteği bildirimleri uygulamanın kendi sunucusundan geçer, orada saklanmaz. Uygulamada reklam ve kullanım takibi yoktur, verilerin satılmaz.</string>
     <string name="privacy_place_title">Konum</string>
     <string name="privacy_place_text">Yalnızca bulunduğun yerin havasını açarsan kullanılır. Yerin yaklaşık 10 kilometreye yuvarlanır, hava durumu için Open-Meteo.com\'a gönderilir ve bu telefonda saklanır. Arkadaşların havayı görür, yerini görmez.</string>
     <string name="privacy_phone_title">Yalnızca bu telefonda</string>
