@@ -381,6 +381,9 @@
     <string name="tagline_pip">Dewy Frog Sprite</string>
     <string name="tagline_boba">Cozy Bear-Cat</string>
     <string name="tagline_lulu">Starry Owl-Fox</string>
+    <string name="tagline_milo">Cheeky Kitten</string>
+    <string name="tagline_panko">Loving Puppy</string>
+    <string name="tagline_pomi">Sleepy Mini Panda</string>
     <string name="mood_status_working">%1$s is busy working</string>
     <string name="mood_status_dancing">%1$s is singing and dancing</string>
     <string name="mood_status_waking">%1$s just woke up</string>

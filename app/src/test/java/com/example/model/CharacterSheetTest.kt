@@ -83,6 +83,18 @@ class CharacterSheetTest {
     }
 
     @Test
+    fun `draw animals in every pose`() {
+        val calm = PetPoseState()
+        val poses = listOf(
+            calm.copy(waveStrength = 1f, wavePhase = 1f), calm.copy(yawDeg = 50f, walkCycle = 1.2f), calm.copy(yawDeg = -90f, walkCycle = 2.4f),
+            calm.copy(hugAmount = 1f, particleProgress = 0.4f), calm.copy(kissAmount = 1f, yawDeg = -30f, particleProgress = 0.4f),
+            calm.copy(angryAmount = 1f), calm.copy(sadAmount = 1f), calm.copy(winkAmount = 1f), calm.copy(blinkAmount = 1f), calm.copy(singAmount = 1f),
+            calm.copy(prop = HeldProp.WATER, holdAmount = 1f), calm.copy(wipeAmount = 1f, busyPhase = 0.6f)
+        ) + listOf(IdleActivity.SIT_ON_SOFA, IdleActivity.LIE_ON_SIDE).map { IdleLife.pose(it, 1f, calm, 0.8f) }
+        grid("animals_poses", PetSpecies.entries.filter { !it.isHuman }, poses, 260, 250)
+    }
+
+    @Test
     fun `draw idle life and gifts`() {
         val cast = listOf(PetSpecies.GIRL, PetSpecies.BOY, PetSpecies.MOCHI, PetSpecies.LULU)
         val held = HeldProp.entries.drop(1).map { PetPoseState(yawDeg = 14f, prop = it, holdAmount = 1f) }

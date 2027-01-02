@@ -81,6 +81,16 @@ test("User profile enforces owner-only access, schema, and immutable fields", as
     })
   );
 
+  // Every animal of the app is a valid species, anything else is not
+  for (const petSpecies of ["MILO", "PANKO", "POMI"]) {
+    await assertSucceeds(
+      aliceDb.collection("users").doc(ALICE_UID).update({ petSpecies, updatedAt: past })
+    );
+  }
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({ petSpecies: "DRAGON", updatedAt: past })
+  );
+
   // Reject future timestamp
   await assertFails(
     bobDb.collection("users").doc(BOB_UID).set({
