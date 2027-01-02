@@ -15,6 +15,7 @@ import com.example.data.FriendRequestOutcome
 import com.example.data.FriendStatus
 import com.example.data.Intro
 import com.example.data.LocalData
+import com.example.data.LovedOnes
 import com.example.data.NotYetSaved
 import com.example.data.OwnHome
 import com.example.data.OwnMood
@@ -69,6 +70,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -198,7 +200,9 @@ class PawsyViewModel(
 
     /** By uid: the homes of approved friends, live. Friends with an older version share none. */
     val friendHomes: StateFlow<Map<String, PetHome>> =
-        ofEachFriend("Friend home", { friendHomes.value }) { repository.observeHome(it) }
+        ofEachFriend("Friend home", { friendHomes.value }) { uid ->
+            repository.observeHome(uid).onEach { home -> if (home != null) LovedOnes.update(appContext, uid, home) }
+        }
 
     /** By uid: the days shared with approved friends, live, once they are loaded. */
     val sharedDays: StateFlow<Map<String, SharedDays>> =
@@ -299,6 +303,7 @@ class PawsyViewModel(
     val events: SharedFlow<String> = _events.asSharedFlow()
 
     init {
+        LovedOnes.keepOnlyFor(appContext, currentUserId)
         setUpProfile()
     }
 
@@ -797,6 +802,13 @@ class PawsyViewModel(
     private fun forgetFriend(uid: String) {
         _justRequested.value -= uid
         if (_selectedFriendUid.value == uid) _selectedFriendUid.value = null
+        LovedOnes.forget(appContext, uid)
+    }
+
+    /** Always on the widget from now on; null for nobody. */
+    fun chooseLovedOne(friend: FriendLink?) {
+        if (friend == null) LovedOnes.forget(appContext)
+        else LovedOnes.choose(appContext, currentUserId, friend, friendHomes.value[friend.friendUid])
     }
 
     private fun say(@StringRes message: Int, vararg args: Any) {

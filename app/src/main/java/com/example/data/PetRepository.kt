@@ -216,13 +216,24 @@ class PetRepository(
         }
     }
 
+    /** Once, for the check in the background; fails with a refusal if [friendUid] is no friend any more. */
+    suspend fun homeOf(friendUid: String): PetHome? =
+        homeRef(friendUid).get(Source.SERVER).await()
+            .toObject(PetHome::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+
     /** Shows [home] to approved friends. */
     suspend fun shareHome(userId: String, home: PetHome): Result<Unit> {
         val path = "homes/$userId"
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Account changed; please retry." }
-            homeRef(uid).set(OwnHome.asDocument(home)).await()
+            try {
+                homeRef(uid).set(OwnHome.asDocument(home)).await()
+            } catch (e: FirebaseFirestoreException) {
+                // Rules from before the local time refuse the whole home
+                if (!isRefused(e) || home.utcOffset == null) throw e
+                homeRef(uid).set(OwnHome.asDocument(home.copy(utcOffset = null))).await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -763,7 +774,7 @@ class PetRepository(
         false
     }
 
-    private fun isRefused(error: Throwable) =
+    internal fun isRefused(error: Throwable) =
         unwrapFirestoreError(error)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
 
     /** Asks the server only for visits that are still unseen, so a check costs next to nothing. */

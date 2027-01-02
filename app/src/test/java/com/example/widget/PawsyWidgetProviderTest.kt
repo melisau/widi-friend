@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.Chronometer
 import android.widget.ImageView
 import android.widget.RemoteViews
+import android.widget.TextClock
 import android.widget.TextView
 import android.widget.ViewFlipper
 import androidx.test.core.app.ApplicationProvider
@@ -19,7 +20,10 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.example.R
+import com.example.data.LovedOnes
+import com.example.model.FriendLink
 import com.example.model.IdleActivity
+import com.example.model.PetHome
 import com.example.model.PetInteraction
 import com.example.model.PetMood
 import com.example.model.PetSpecies
@@ -35,6 +39,7 @@ import com.example.reminders.Reminder
 import com.example.reminders.ReminderKind
 import com.example.reminders.Reminders
 import com.example.visits.VisitReplies
+import com.google.firebase.Timestamp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -438,6 +443,84 @@ class PawsyWidgetProviderTest {
     )
 
     private fun pomodoro() = view().findViewById<Chronometer>(R.id.widget_pomodoro)
+
+    private fun beside(): View = view().findViewById(R.id.widget_loved_one)
+    private fun besideName() = view().findViewById<TextView>(R.id.widget_loved_one_name).text.toString()
+    private fun clock() = view().findViewById<TextClock>(R.id.widget_loved_one_clock)
+
+    /** Somebody who lives three and a half hours ahead of UTC. */
+    private fun chooseMum(mood: PetMood = PetMood.SAD) = LovedOnes.choose(
+        context, "me", FriendLink(friendUid = "mum", petName = "Luna", petSpecies = "GIRL"),
+        PetHome(petName = "Luna", petSpecies = "GIRL", mood = mood.name, utcOffset = 210, updatedAt = Timestamp.now())
+    )
+
+    @Test
+    @Config(shadows = [PartialUpdates::class])
+    fun `a loved one stays next to the stage with name, clock and mood`() {
+        assertEquals(View.GONE, beside().visibility)
+        chooseMum()
+        waitUntilDrawn()
+        assertEquals(View.VISIBLE, beside().visibility)
+        assertEquals("Luna", besideName())
+        assertEquals("GMT+03:30", clock().timeZone)
+        assertEquals("HH:mm, 'sad'", clock().format24Hour.toString())
+        assertEquals("h:mm a, 'sad'", clock().format12Hour.toString())
+        assertEquals("Power saving: one still picture", 1, lovedOneLive().childCount)
+        assertEquals("The stage is narrower", 560, picture()!!.width)
+
+        val before = picture()
+        LovedOnes.rename(context, " Mum ")
+        waitUntilDrawn()
+        assertEquals("Mum", besideName())
+        assertSame("Typing draws nothing again", before, picture())
+        assertEquals(1, lovedOneLive().childCount)
+
+        shadowOf(context.getSystemService(Context.POWER_SERVICE) as PowerManager).setIsPowerSaveMode(false)
+        for (mood in PetMood.entries) {
+            chooseMum(mood)
+            waitUntilDrawn()
+            val pictures = List(lovedOneLive().childCount) { ((lovedOneLive().getChildAt(it) as ImageView).drawable as BitmapDrawable).bitmap }
+            assertTrue("$mood moves", pictures.any { !it.sameAs(pictures[0]) })
+        }
+
+        LovedOnes.forget(context)
+        waitUntilDrawn()
+        assertEquals(View.GONE, beside().visibility)
+        assertEquals(0, lovedOneLive().childCount)
+    }
+
+    @Test
+    fun `a loved one without a known clock shows the mood alone`() {
+        LovedOnes.choose(
+            context, "me", FriendLink(friendUid = "mum", petName = "Luna"),
+            PetHome(petName = "Luna", mood = "SAD", updatedAt = Timestamp.now())
+        )
+        waitUntilDrawn()
+        assertEquals("'sad'", clock().format24Hour.toString())
+        // Nothing shared at all
+        LovedOnes.choose(context, "me", FriendLink(friendUid = "dad", petName = "Leo"), home = null)
+        waitUntilDrawn()
+        assertEquals("Leo", besideName())
+        assertEquals(View.GONE, clock().visibility)
+    }
+
+    @Test
+    fun `during a visit nobody is on the widget twice`() {
+        chooseMum()
+        fun visitOf(uid: String) = PetInteraction(id = "v_$uid", senderUid = uid, recipientUid = "me", senderPetName = uid, senderPetSpecies = "BOY", type = "HUG")
+        fun besides() = PawsyWidgetState.read(context).let { now -> listOf(false, true).map { now.beside(compact = it)?.uid } }
+        assertEquals(listOf("mum", "mum"), besides())
+        PawsyWidgetState.saveVisit(context, visitOf("mum"), host = null)
+        assertEquals(listOf(null, null), besides())
+        PawsyWidgetState.saveVisit(context, visitOf("pip"), host = null)
+        assertEquals(listOf("mum", null), besides())
+        waitUntilDrawn()
+        assertEquals(560, picture()!!.width)
+        save("Home again")
+        assertEquals(listOf("mum", "mum"), besides())
+    }
+
+    private fun lovedOneLive(): ViewFlipper = view().findViewById(R.id.widget_loved_one_live)
 
     @Test
     @Config(shadows = [PartialUpdates::class])

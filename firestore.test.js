@@ -436,6 +436,16 @@ const home = (changes = {}) => ({
 });
 const homeDoc = (reader, owner) => dbOf(reader).collection("homes").doc(owner);
 
+test("A home may tell the clock of its owner in whole minutes from UTC", async () => {
+  for (const utcOffset of [0, 180, 345, -210, -720, 840]) {
+    await assertSucceeds(homeDoc(BOB_UID, BOB_UID).set(home({ utcOffset })));
+  }
+  await assertSucceeds(homeDoc(BOB_UID, BOB_UID).set(home()));
+  for (const utcOffset of [-721, 841, 180.5, "180", "Europe/Istanbul", null]) {
+    await assertFails(homeDoc(BOB_UID, BOB_UID).set(home({ utcOffset })));
+  }
+});
+
 test("A home is read by approved friends only, and nobody can list homes", async () => {
   await assertSucceeds(homeDoc(BOB_UID, BOB_UID).set(home()));
   await assertSucceeds(homeDoc(BOB_UID, BOB_UID).get());

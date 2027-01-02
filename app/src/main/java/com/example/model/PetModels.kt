@@ -545,6 +545,8 @@ data class PetHome(
     val mood: String = PetMood.HAPPY.name,
     val weatherEffect: String = WeatherEffect.NONE.name,
     val birthday: String? = null,
+    /** Minutes between UTC and the clock of this phone: tells the hour, but not the place. */
+    val utcOffset: Int? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     val birthdayDate: Birthday? get() = Birthday.parse(birthday)

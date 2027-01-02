@@ -72,13 +72,15 @@ service cloud.firestore {
 
     // Homes also know the moods that are newer than the ones in users and interactions.
     function isValidHome(data) {
-      return data.keys().hasOnly(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'birthday', 'updatedAt']) &&
+      return data.keys().hasOnly(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'birthday', 'utcOffset', 'updatedAt']) &&
              data.keys().hasAll(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'updatedAt']) &&
              data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
              isValidSpecies(data.petSpecies) &&
              isValidAvatarStyle(data.avatarStyle) &&
              (isValidMood(data.mood) || data.mood in ['WORKING', 'DANCING', 'WAKING']) &&
              (!('birthday' in data) || isValidBirthday(data.birthday)) &&
+             // Minutes from UTC: the local time of its owner, not their place
+             (!('utcOffset' in data) || (data.utcOffset is int && data.utcOffset >= -720 && data.utcOffset <= 840)) &&
              data.weatherEffect in ['NONE', 'SNOW', 'RAIN', 'SUN', 'CLOUDS', 'MOON'] &&
              isValidTimestamp(data.updatedAt);
     }
