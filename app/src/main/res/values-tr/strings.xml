@@ -649,9 +649,9 @@
     </plurals>
     <string name="voice_language">tr</string>
     <string name="voice_title">Sesli hatırlat</string>
-    <string name="voice_about">%1$s hatırlatmaları yüksek sesle söyler, ekran kilitliyken de. Sessiz modda konuşmaz.</string>
+    <string name="voice_about">Ekran kilitliyken de konuşur. Sessiz modda konuşmaz.</string>
     <string name="voice_preparing">Ses hazırlanıyor...</string>
-    <string name="voice_missing">Telefonunda Türkçe konuşma sesi yok. Yükleyene kadar yalnızca tıklatma sesi gelir.</string>
+    <string name="voice_missing">Telefonunda Türkçe konuşma sesi yok. Yükleyene kadar karakterin konuşamaz.</string>
     <string name="voice_install">Yükle</string>
     <string name="voice_hello">Merhaba, ben %1$s! Zamanı gelince sana böyle sesleneceğim.</string>
     <string name="voice_channel_name">Sesli hatırlatmalar</string>
@@ -748,5 +748,15 @@
     <string name="birthday_replay">Kutlamayı yeniden oynat</string>
     <string name="voice_number">Ses %1$d</string>
     <string name="voice_more">Daha fazla ses</string>
+    <string name="voice_when">%1$s ne zaman konuşsun?</string>
+    <string name="voice_never">Hiç</string>
+    <string name="voice_pomodoro">Pomodoroda</string>
+    <string name="voice_reminders">Hatırlatmalarda</string>
+    <string name="voice_always">İkisinde de</string>
+    <string name="knock_title">Tıklatma sesi</string>
+    <string name="knock_about">Hatırlatma ve pomodoro için. Kapalıyken yalnızca titrer.</string>
+    <string name="settings_sounds">Sesler</string>
+    <string name="reminder_quiet_channel_name">Hatırlatmalar, tıklatma sesi yok</string>
+    <string name="pomodoro_quiet_channel_name">Pomodoro, tıklatma sesi yok</string>
     <string name="pomodoro_widget_paused">Durdu %1$s</string>
 </resources>

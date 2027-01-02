@@ -33,12 +33,27 @@ class VoiceFileProvider : FileProvider(R.xml.voice_paths)
  * so the phone's voice records every sentence beforehand, and the recording is the sound of the
  * notification. It therefore follows the volume, the silent mode and "do not disturb" by itself.
  * Without a recording the reminder comes with the usual sound.
+ *
+ * The owner decides when it speaks, and apart from that whether the knock can be heard.
  */
 object ReminderVoice {
     enum class State { READY, PREPARING, NO_VOICE }
 
+    enum class Topic { REMINDER, POMODORO }
+
+    /** When the character speaks. */
+    enum class Speech(vararg topics: Topic) {
+        NEVER, POMODORO(Topic.POMODORO), REMINDERS(Topic.REMINDER), ALWAYS(Topic.POMODORO, Topic.REMINDER);
+
+        val topics = topics.toSet()
+    }
+
     private const val TAG = "ReminderVoice"
     private const val PREFS = "reminder_voice"
+    private const val KEY_SPEECH = "speech"
+    private const val KEY_KNOCK = "knock"
+
+    /** Before there was a choice: whether it always speaks. */
     private const val KEY_ON = "on"
     private const val KEY_STATE = "state"
     private const val KEY_VOICES = "voices"
@@ -61,7 +76,22 @@ object ReminderVoice {
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun isOn(context: Context) = prefs(context).getBoolean(KEY_ON, false)
+    fun speech(context: Context): Speech {
+        val prefs = prefs(context)
+        return Speech.entries.firstOrNull { it.name == prefs.getString(KEY_SPEECH, null) }
+            ?: if (prefs.getBoolean(KEY_ON, false)) Speech.ALWAYS else Speech.NEVER
+    }
+
+    fun isOn(context: Context) = speech(context) != Speech.NEVER
+
+    /** Whether the knock can be heard. It can be felt in any case. */
+    fun isKnockAudible(context: Context) = prefs(context).getBoolean(KEY_KNOCK, true)
+
+    /** The recordings begin with the knock, so they are made anew. */
+    fun setKnockAudible(context: Context, audible: Boolean) {
+        prefs(context).edit().putBoolean(KEY_KNOCK, audible).apply()
+        prepareAnew(context)
+    }
 
     fun state(context: Context): State =
         State.entries.firstOrNull { it.name == prefs(context).getString(KEY_STATE, null) } ?: State.PREPARING
@@ -77,8 +107,8 @@ object ReminderVoice {
 
     /** From now on the character speaks with [name], and says hello with it. */
     fun choose(context: Context, name: String) {
-        prefs(context).edit().putString(KEY_CHOSEN, name).putString(KEY_STATE, State.PREPARING.name).apply()
-        prepare(context, whenReady = { sayHello(context) })
+        prefs(context).edit().putString(KEY_CHOSEN, name).apply()
+        prepareAnew(context, whenReady = { sayHello(context) })
     }
 
     /** The owner goes to add voices: everything is recorded anew when the app is opened again. */
@@ -88,9 +118,16 @@ object ReminderVoice {
     }
 
     /** Switched on, the character introduces itself, which also shows whether it can be heard. */
-    fun turn(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ON, on).putString(KEY_STATE, State.PREPARING.name).apply()
-        if (on) prepare(context, whenReady = { sayHello(context) }) else folder(context).deleteRecursively()
+    fun speak(context: Context, speech: Speech) {
+        val wasOn = isOn(context)
+        prefs(context).edit().putString(KEY_SPEECH, speech.name).remove(KEY_ON).apply()
+        if (speech == Speech.NEVER) folder(context).deleteRecursively()
+        else prepareAnew(context, whenReady = { if (!wasOn) sayHello(context) })
+    }
+
+    private fun prepareAnew(context: Context, whenReady: () -> Unit = {}) {
+        prefs(context).edit().putString(KEY_STATE, State.PREPARING.name).apply()
+        prepare(context, whenReady)
     }
 
     fun forget(context: Context) {
@@ -98,9 +135,13 @@ object ReminderVoice {
         folder(context).deleteRecursively()
     }
 
-    /** The channel that says [text], or [usual] if the voice is off or has no recording of it. */
-    internal fun channelFor(context: Context, text: String, usual: PopupChannel): PopupChannel {
-        if (!isOn(context)) return usual
+    /** The channel that says [text]. If it is not to be said or has no recording: [knock], or [quiet] without that sound. */
+    internal fun channelFor(context: Context, topic: Topic, text: String, knock: PopupChannel, quiet: PopupChannel): PopupChannel {
+        val usual = if (isKnockAudible(context)) knock else quiet
+        return if (topic in speech(context).topics) spoken(context, text, usual) else usual
+    }
+
+    private fun spoken(context: Context, text: String, usual: PopupChannel): PopupChannel {
         val recording = recording(context, text)
         if (!recording.exists()) return usual
         return try {
@@ -128,7 +169,7 @@ object ReminderVoice {
         val text = hello(context)
         val notification = ReminderNotification
             .ownCharacterSays(context, context.getString(R.string.voice_title), text, CharacterCard.CORAL, HeldProp.CLOCK)
-            .builder(context, channelFor(context, text, channel))
+            .builder(context, spoken(context, text, channel))
             .setAutoCancel(true)
             .setTimeoutAfter(15_000)
             .build()
@@ -142,15 +183,17 @@ object ReminderVoice {
     /** Everything that may have to be said. */
     private fun sentences(context: Context): Set<String> = buildSet {
         add(hello(context))
-        Reminders.all(context).filter { it.isOn }.mapTo(this) { it.message(context) }
-        addAll(Pomodoro.sentences(context))
+        val topics = speech(context).topics
+        if (Topic.REMINDER in topics) Reminders.all(context).filter { it.isOn }.mapTo(this) { it.message(context) }
+        if (Topic.POMODORO in topics) addAll(Pomodoro.sentences(context))
     }
 
     /** Records what is missing and throws away what is no longer needed. */
     fun prepare(context: Context, whenReady: () -> Unit = {}) {
         if (!isOn(context)) return
         val app = context.applicationContext
-        val wanted = sentences(app).associateBy { recording(app, it) }
+        val knocks = isKnockAudible(app)
+        val wanted = sentences(app).associateBy { recording(app, it, knocks) }
         val now = System.currentTimeMillis()
         folder(app).mkdirs()
         folder(app).listFiles().orEmpty().forEach { file ->
@@ -162,12 +205,12 @@ object ReminderVoice {
         if (missing.isEmpty()) {
             finish(app, State.READY)
             whenReady()
-        } else record(app, missing, whenReady)
+        } else record(app, missing, knocks, whenReady)
     }
 
     private fun finish(context: Context, state: State) = prefs(context).edit().putString(KEY_STATE, state.name).apply()
 
-    private fun record(context: Context, missing: Map<File, String>, whenReady: () -> Unit) {
+    private fun record(context: Context, missing: Map<File, String>, knocks: Boolean, whenReady: () -> Unit) {
         var engine: TextToSpeech? = null
         val open = missing.keys.associateBy { it.name }.toMutableMap()
         val parts = missing.keys.associate { it.name to File(folder(context), "${UUID.randomUUID()}.part") }
@@ -180,7 +223,7 @@ object ReminderVoice {
                 val part = parts.getValue(target.name)
                 // Switched off or forgotten in the meantime: nothing stays
                 if (!isOn(context)) part.delete()
-                else if (!works || !save(part, target)) failed = true
+                else if (!works || !save(part, target, knocks)) failed = true
                 open.isEmpty()
             }
             if (!isLast) return
@@ -234,8 +277,8 @@ object ReminderVoice {
         return engine.setVoice(voice) == TextToSpeech.SUCCESS
     }
 
-    private fun save(part: File, target: File): Boolean = try {
-        part.writeBytes(ScreenTap.before(part.readBytes()))
+    private fun save(part: File, target: File, knocks: Boolean): Boolean = try {
+        if (knocks) part.writeBytes(ScreenTap.before(part.readBytes()))
         part.length() > 0 && part.renameTo(target)
     } catch (e: IOException) {
         Log.w(TAG, "Could not keep a recording", e)
@@ -253,8 +296,8 @@ object ReminderVoice {
 
     private fun playedUri(context: Context): Uri = Uri.parse("content://${context.packageName}.voice/$FOLDER/now.wav")
 
-    internal fun recording(context: Context, text: String): File {
-        val key = "${language(context)}|${prefs(context).getString(KEY_CHOSEN, null)}|$text"
+    internal fun recording(context: Context, text: String, knocks: Boolean = isKnockAudible(context)): File {
+        val key = "${language(context)}|${prefs(context).getString(KEY_CHOSEN, null)}|${if (knocks) "" else "quiet|"}$text"
         val hash = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).take(12).joinToString("") { "%02x".format(it) }
         return File(folder(context), "$hash.wav")
     }

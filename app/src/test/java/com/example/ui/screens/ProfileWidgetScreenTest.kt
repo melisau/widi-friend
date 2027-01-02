@@ -1,19 +1,27 @@
 package com.example.ui.screens
 
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.LovedOnes
 import com.example.model.AvatarStyle
 import com.example.model.Bag
 import com.example.model.Beard
+import com.example.model.Birthday
 import com.example.model.BottomStyle
 import com.example.model.Bracelet
 import com.example.model.Carried
@@ -23,6 +31,7 @@ import com.example.model.EyeColor
 import com.example.model.EyeShape
 import com.example.model.Figure
 import com.example.model.FrameColor
+import com.example.model.FriendLink
 import com.example.model.Glasses
 import com.example.model.HairExtra
 import com.example.model.HairStyle
@@ -30,21 +39,15 @@ import com.example.model.JewelColor
 import com.example.model.Necklace
 import com.example.model.OutfitColor
 import com.example.model.PetSpecies
-import com.example.model.Birthday
 import com.example.model.ReadyCharacter
 import com.example.model.Ring
 import com.example.model.ShoeStyle
 import com.example.model.TopStyle
 import com.example.model.UserProfile
-import androidx.compose.runtime.getValue
-import android.content.Context
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertTextEquals
-import androidx.test.core.app.ApplicationProvider
-import com.example.data.LovedOnes
-import com.example.model.FriendLink
+import com.example.reminders.ReminderVoice
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -100,6 +103,15 @@ class ProfileWidgetScreenTest {
         tick()
         compose.onNodeWithTag("edit_pet_name_input").assertTextContains("Mia")
         compose.onNodeWithTag("save_pet_profile_button").assertIsEnabled()
+    }
+
+    /** performScrollToNode and performScrollTo never end here, because the clock stands still. */
+    private fun scrollTo(tag: String) {
+        var item = 0
+        while (!compose.onNodeWithTag(tag).isDisplayed()) {
+            compose.onNodeWithTag("settings_list").performScrollToIndex(item++)
+            tick()
+        }
     }
 
     private fun click(tag: String) {
@@ -253,8 +265,24 @@ class ProfileWidgetScreenTest {
     }
 
     @Test
+    fun `speaking and knocking are chosen apart from each other`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        fun pick(tag: String) {
+            scrollTo(tag)
+            click(tag)
+        }
+        pick("speech_pomodoro")
+        assertEquals(ReminderVoice.Speech.POMODORO, ReminderVoice.speech(context))
+        assertTrue(ReminderVoice.isKnockAudible(context))
+        pick("speech_never")
+        pick("knock_switch")
+        assertEquals(ReminderVoice.Speech.NEVER, ReminderVoice.speech(context))
+        assertFalse(ReminderVoice.isKnockAudible(context))
+    }
+
+    @Test
     fun `signing out asks first`() {
-        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("sign_out_button"))
+        scrollTo("sign_out_button")
         compose.onNodeWithTag("sign_out_button").performClick()
         tick()
         assertEquals(0, signedOut)
@@ -264,7 +292,7 @@ class ProfileWidgetScreenTest {
 
     @Test
     fun `deleting the account asks first and can be called off`() {
-        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("delete_account_button"))
+        scrollTo("delete_account_button")
         compose.onNodeWithTag("delete_account_button").performClick()
         tick()
         compose.onNodeWithText("Cancel").performClick()

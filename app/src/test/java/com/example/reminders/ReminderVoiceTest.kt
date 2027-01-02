@@ -10,19 +10,25 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import androidx.test.core.app.ApplicationProvider
 import com.example.R
-import org.robolectric.shadows.ShadowTextToSpeech
+import com.example.pomodoro.Pomodoro
+import com.example.pomodoro.PomodoroNotification
+import com.example.pomodoro.PomodoroPlan
+import com.example.reminders.ReminderVoice.Speech
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Locale
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import org.robolectric.shadows.ShadowTextToSpeech
 
 @RunWith(RobolectricTestRunner::class)
 class ReminderVoiceTest {
@@ -69,6 +75,72 @@ class ReminderVoiceTest {
     }
 
     @Test
+    fun `who had the voice on before there was a choice hears it everywhere`() {
+        assertEquals(Speech.NEVER, ReminderVoice.speech(context))
+        switchOn()
+        assertEquals(Speech.ALWAYS, ReminderVoice.speech(context))
+    }
+
+    @Test
+    fun `it speaks only when it is wanted`() {
+        Pomodoro.start(context, PomodoroPlan())
+        val done = PomodoroNotification.spoken(context, null)
+        fun pomodoroChannel(): String {
+            manager.cancelAll()
+            PomodoroNotification.announce(context, null)
+            return shadowOf(manager).allNotifications.single().channelId
+        }
+        for ((speech, reminder, pomodoro) in listOf(
+            Triple(Speech.NEVER, "reminders_knock", "pomodoro_knock"),
+            Triple(Speech.POMODORO, "reminders_knock", "reminders_voice"),
+            Triple(Speech.REMINDERS, "reminders_voice", "pomodoro_knock"),
+            Triple(Speech.ALWAYS, "reminders_voice", "reminders_voice")
+        )) {
+            ReminderVoice.speak(context, speech)
+            record("Vitamin D", byteArrayOf(1))
+            record(done, byteArrayOf(2))
+            assertEquals("$speech", reminder, channelOf(pill).id)
+            assertEquals("$speech", pomodoro, pomodoroChannel())
+        }
+    }
+
+    @Test
+    fun `what is no longer said does not stay on the phone`() {
+        Reminders.save(context, pill)
+        switchOn()
+        record("Vitamin D", byteArrayOf(1))
+        ReminderVoice.speak(context, Speech.POMODORO)
+        assertFalse(ReminderVoice.recording(context, "Vitamin D").exists())
+    }
+
+    @Test
+    fun `without the sound of the knock it still vibrates, and can still speak`() {
+        ReminderVoice.setKnockAudible(context, false)
+        val quiet = channelOf(pill)
+        assertEquals("reminders_quiet", quiet.id)
+        assertNull(quiet.sound)
+        assertTrue(quiet.shouldVibrate())
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, quiet.importance)
+        manager.cancelAll()
+        PomodoroNotification.announce(context, null)
+        assertEquals("pomodoro_quiet", shadowOf(manager).allNotifications.single().channelId)
+
+        switchOn()
+        val knocking = ReminderVoice.recording(context, "Vitamin D", knocks = true)
+        record("Vitamin D", byteArrayOf(1))
+        assertFalse("The one with the knock is another one", knocking.exists())
+        assertEquals("reminders_voice", channelOf(pill).id)
+    }
+
+    @Test
+    fun `reminders that were made quiet in the phone stay quiet without the knock`() {
+        manager.createNotificationChannel(NotificationChannel("reminders_knock", "Reminders", NotificationManager.IMPORTANCE_LOW))
+        ReminderVoice.setKnockAudible(context, false)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, channelOf(pill).importance)
+        assertNotNull("The other channel stays", manager.getNotificationChannel("reminders_knock"))
+    }
+
+    @Test
     fun `who made reminders quiet keeps them quiet`() {
         manager.createNotificationChannel(NotificationChannel("reminders_popup", "Reminders", NotificationManager.IMPORTANCE_LOW))
         assertEquals(NotificationManager.IMPORTANCE_LOW, channelOf(pill).importance)
@@ -78,7 +150,7 @@ class ReminderVoiceTest {
     fun `it records what it has to say, and tells when the phone has no voice`() {
         Reminders.save(context, pill)
         ShadowTextToSpeech.addLanguageAvailability(Locale.forLanguageTag("en"))
-        ReminderVoice.turn(context, true)
+        ReminderVoice.speak(context, Speech.ALWAYS)
         assertEquals(ReminderVoice.State.PREPARING, ReminderVoice.state(context))
         val voice = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
         voice.onInitListener.onInit(TextToSpeech.ERROR)
@@ -86,7 +158,8 @@ class ReminderVoiceTest {
         while (ReminderVoice.state(context) == ReminderVoice.State.PREPARING && System.currentTimeMillis() < end) Thread.sleep(10)
         assertEquals(ReminderVoice.State.NO_VOICE, ReminderVoice.state(context))
 
-        ReminderVoice.turn(context, true)
+        ReminderVoice.speak(context, Speech.NEVER)
+        ReminderVoice.speak(context, Speech.ALWAYS)
         shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).run {
             simulateSynthesizeToFileResult(TextToSpeech.SUCCESS)
             onInitListener.onInit(TextToSpeech.SUCCESS)
@@ -127,7 +200,7 @@ class ReminderVoiceTest {
         voice("online", Voice.QUALITY_VERY_HIGH, online = true)
         voice("turkish", Voice.QUALITY_VERY_HIGH, language = "tr")
         voice("missing", Voice.QUALITY_VERY_HIGH, features = arrayOf(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
-        assertEquals("good", recordedWith { ReminderVoice.turn(context, true) })
+        assertEquals("good", recordedWith { ReminderVoice.speak(context, Speech.ALWAYS) })
         assertEquals(listOf("good", "plain"), ReminderVoice.voices(context))
         assertEquals("plain", recordedWith { ReminderVoice.choose(context, "plain") })
         assertEquals("plain", ReminderVoice.voice(context))
@@ -137,7 +210,7 @@ class ReminderVoiceTest {
     fun `switched off nothing that was said stays on the phone`() {
         switchOn()
         record("Vitamin D", byteArrayOf(1))
-        ReminderVoice.turn(context, false)
+        ReminderVoice.speak(context, Speech.NEVER)
         assertFalse(ReminderVoice.recording(context, "Vitamin D").exists())
         assertFalse(ReminderVoice.isOn(context))
     }

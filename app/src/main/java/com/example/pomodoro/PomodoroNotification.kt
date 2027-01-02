@@ -34,6 +34,16 @@ internal object PomodoroNotification {
         vibration = ScreenTap.VIBRATION
     )
 
+    /** For owners who switched the sound of the knock off. */
+    private val quietNews = PopupChannel(
+        id = "pomodoro_quiet",
+        nameRes = R.string.pomodoro_quiet_channel_name,
+        descriptionRes = R.string.pomodoro_channel_description,
+        sound = null,
+        vibration = ScreenTap.VIBRATION,
+        twin = news
+    )
+
     /** What begins now, or with null that everything is done. */
     private fun title(context: Context, next: PomodoroSession?): String = context.getString(
         when (next?.phase) {
@@ -60,9 +70,10 @@ internal object PomodoroNotification {
             color = if (isWork) CharacterCard.PLUM else CharacterCard.MINT,
             prop = if (isWork) HeldProp.CLOCK else HeldProp.TEA
         )
+        val channel = ReminderVoice.channelFor(context, ReminderVoice.Topic.POMODORO, spoken(context, next), news, quietNews)
         notify(
             context, NEWS_ID,
-            card.builder(context, ReminderVoice.channelFor(context, spoken(context, next), news))
+            card.builder(context, channel)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setContentIntent(openApp(context))
                 .setAutoCancel(true)

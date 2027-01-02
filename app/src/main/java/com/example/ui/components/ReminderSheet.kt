@@ -213,7 +213,7 @@ private fun ReminderList(petName: String, reminders: List<Reminder>, onEdit: (Re
             )
         }
     }
-    VoiceSwitch(petName)
+    SoundSettings(petName)
     PhoneSettingNotes()
 }
 

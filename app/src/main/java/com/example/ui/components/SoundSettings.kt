@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -34,40 +36,38 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.reminders.ReminderVoice
 
-/** Whether the character says reminders aloud. Switched on, it says hello as a test. */
+/** When the character speaks, with which voice, and whether its knock can be heard. */
 @Composable
-fun VoiceSwitch(petName: String) {
+fun SoundSettings(petName: String) {
     val context = LocalContext.current
     val app = context.applicationContext
-    fun read() = VoiceSettings(ReminderVoice.isOn(app), ReminderVoice.state(app), ReminderVoice.voices(app), ReminderVoice.voice(app))
-    var voice by remember { mutableStateOf(read()) }
+    fun read() = Sounds(
+        ReminderVoice.speech(app), ReminderVoice.state(app), ReminderVoice.voices(app), ReminderVoice.voice(app), ReminderVoice.isKnockAudible(app)
+    )
+    var sounds by remember { mutableStateOf(read()) }
     DisposableEffect(app) {
-        val listener = OnSharedPreferenceChangeListener { _, _ -> voice = read() }
+        val listener = OnSharedPreferenceChangeListener { _, _ -> sounds = read() }
         val store = ReminderVoice.prefs(app)
         store.registerOnSharedPreferenceChangeListener(listener)
-        voice = read()
+        sounds = read()
         onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val (isOn, state, voices, chosen) = voice
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(isOn, role = Role.Switch) { ReminderVoice.turn(app, it) }
-            .testTag("voice_switch"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(Icons.Rounded.RecordVoiceOver, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.voice_title), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                if (isOn && state == ReminderVoice.State.PREPARING) stringResource(R.string.voice_preparing)
-                else stringResource(R.string.voice_about, petName),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+    val (speech, state, voices, chosen, isKnockAudible) = sounds
+    val isOn = speech != ReminderVoice.Speech.NEVER
+    SoundRow(
+        Icons.Rounded.RecordVoiceOver,
+        stringResource(R.string.voice_when, petName),
+        if (isOn && state == ReminderVoice.State.PREPARING) stringResource(R.string.voice_preparing) else stringResource(R.string.voice_about)
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (choice in ReminderVoice.Speech.entries) {
+            ChoicePill(
+                label = stringResource(choice.labelRes),
+                selected = choice == speech,
+                onClick = { if (choice != speech) ReminderVoice.speak(app, choice) },
+                testTag = "speech_${choice.name.lowercase()}"
             )
         }
-        Switch(checked = isOn, onCheckedChange = null)
     }
     if (isOn && state == ReminderVoice.State.NO_VOICE) {
         SettingNote(stringResource(R.string.voice_missing), stringResource(R.string.voice_install)) {
@@ -94,6 +94,42 @@ fun VoiceSwitch(petName: String) {
             ) { Text(stringResource(R.string.voice_more)) }
         }
     }
+    SoundRow(
+        Icons.Rounded.TouchApp,
+        stringResource(R.string.knock_title),
+        stringResource(R.string.knock_about),
+        Modifier
+            .toggleable(isKnockAudible, role = Role.Switch) { ReminderVoice.setKnockAudible(app, it) }
+            .testTag("knock_switch")
+    ) { Switch(checked = isKnockAudible, onCheckedChange = null) }
 }
 
-private data class VoiceSettings(val isOn: Boolean, val state: ReminderVoice.State, val voices: List<String>, val chosen: String?)
+@Composable
+private fun SoundRow(icon: ImageVector, title: String, about: String, modifier: Modifier = Modifier, end: @Composable () -> Unit = {}) = Row(
+    modifier = Modifier.fillMaxWidth().then(modifier),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp)
+) {
+    Icon(icon, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
+    Column(modifier = Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    end()
+}
+
+private val ReminderVoice.Speech.labelRes: Int
+    get() = when (this) {
+        ReminderVoice.Speech.NEVER -> R.string.voice_never
+        ReminderVoice.Speech.POMODORO -> R.string.voice_pomodoro
+        ReminderVoice.Speech.REMINDERS -> R.string.voice_reminders
+        ReminderVoice.Speech.ALWAYS -> R.string.voice_always
+    }
+
+private data class Sounds(
+    val speech: ReminderVoice.Speech,
+    val state: ReminderVoice.State,
+    val voices: List<String>,
+    val chosen: String?,
+    val isKnockAudible: Boolean
+)

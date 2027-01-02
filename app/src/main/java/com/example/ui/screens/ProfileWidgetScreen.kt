@@ -99,6 +99,7 @@ import com.example.ui.components.RoomBackdrop
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.ScreenPadding
 import com.example.ui.components.SectionTitle
+import com.example.ui.components.SoundSettings
 import com.example.ui.components.fieldColors
 import com.example.ui.components.rememberWidgetState
 import com.example.ui.theme.BerryInk
@@ -402,6 +403,13 @@ fun ProfileWidgetScreen(
             }
 
             item { LovedOneSetting(widget.lovedOne, friends, onChooseLovedOne) }
+
+            item {
+                AppCard {
+                    SectionTitle(stringResource(R.string.settings_sounds))
+                    SoundSettings(profile.petName)
+                }
+            }
 
             item {
                 AppCard {

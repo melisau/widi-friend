@@ -175,7 +175,7 @@ internal fun PomodoroSheetContent(petName: String, session: PomodoroSession?, on
             modifier = Modifier.fillMaxWidth().height(56.dp).testTag("pomodoro_start")
         ) { Text(stringResource(R.string.pomodoro_start)) }
     }
-    VoiceSwitch(petName)
+    SoundSettings(petName)
     PhoneSettingNotes()
 }
 

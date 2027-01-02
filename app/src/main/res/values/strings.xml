@@ -650,9 +650,9 @@
     </plurals>
     <string name="voice_language">en</string>
     <string name="voice_title">Say it aloud</string>
-    <string name="voice_about">%1$s says reminders aloud, also on a locked screen. Silent mode stays silent.</string>
+    <string name="voice_about">Also on a locked screen. Silent mode stays silent.</string>
     <string name="voice_preparing">Getting the voice ready...</string>
-    <string name="voice_missing">Your phone has no voice for this language. Until then there is only a knock.</string>
+    <string name="voice_missing">Your phone has no voice for this language. Until then your character can\'t speak.</string>
     <string name="voice_install">Install</string>
     <string name="voice_hello">Hi, it\'s %1$s! This is how I\'ll remind you when it\'s time.</string>
     <string name="voice_channel_name">Spoken reminders</string>
@@ -749,5 +749,15 @@
     <string name="birthday_replay">Play the celebration again</string>
     <string name="voice_number">Voice %1$d</string>
     <string name="voice_more">More voices</string>
+    <string name="voice_when">When %1$s speaks</string>
+    <string name="voice_never">Never</string>
+    <string name="voice_pomodoro">Pomodoro</string>
+    <string name="voice_reminders">Reminders</string>
+    <string name="voice_always">Both</string>
+    <string name="knock_title">Knock sound</string>
+    <string name="knock_about">For reminders and pomodoro. Switched off, it only vibrates.</string>
+    <string name="settings_sounds">Sounds</string>
+    <string name="reminder_quiet_channel_name">Reminders, no knock sound</string>
+    <string name="pomodoro_quiet_channel_name">Pomodoro, no knock sound</string>
     <string name="pomodoro_widget_paused">Paused %1$s</string>
 </resources>
