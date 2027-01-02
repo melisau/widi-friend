@@ -24,7 +24,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.TimeUnit
 
-/** Looks for new visits while the app is closed and brings them to the widget. */
+/** Looks for new visits and friend requests while the app is closed. */
 class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -40,6 +40,8 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val repository = PetRepository(db)
             val unseen = withTimeout(TIMEOUT_MS) { repository.unseenVisits(userId) }
             VisitInbox.announceNewest(applicationContext, userId, unseen)
+            val requests = withTimeout(TIMEOUT_MS) { repository.friendRequests(userId) }
+            RequestInbox.announce(applicationContext, userId, requests)
             // Friends see the night, the morning and the weather change too
             withTimeout(TIMEOUT_MS) {
                 OwnHome.shareIfChanged(applicationContext, userId) { repository.shareHome(userId, it) }

@@ -5,6 +5,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.pomodoro.Pomodoro
 import com.example.reminders.ReminderVoice
 import com.example.reminders.Reminders
+import com.example.visits.RequestInbox
 import com.example.visits.VisitInbox
 import com.example.weather.LocalWeather
 import com.example.widget.PawsyWidgetState
@@ -18,7 +19,7 @@ object LocalData {
         ReminderVoice.forget(context)
         LocalWeather.turnOff(context)
         OwnHome.forget(context)
-        listOf(OwnMood.PREFS, Intro.PREFS, SentRequests.PREFS, VisitInbox.PREFS)
+        listOf(OwnMood.PREFS, Intro.PREFS, SentRequests.PREFS, VisitInbox.PREFS, RequestInbox.PREFS)
             .forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
         NotificationManagerCompat.from(context).cancelAll()
         PawsyWidgetState.reset(context)

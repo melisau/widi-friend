@@ -14,21 +14,30 @@ function dataOf(visitId, visit) {
   return data;
 }
 
+/** The same for a friend request. Everything in it was written by the one who asks, except who is asked. */
+function requestDataOf(request) {
+  const data = { kind: "friend_request", recipientUid: request.recipientUid, createdAt: String(millisOf(request.createdAt)) };
+  for (const key of ["fromUid", "petName", "petSpecies", "ownerLabel", "avatarStyle"]) {
+    if (typeof request[key] === "string") data[key] = request[key];
+  }
+  return data;
+}
+
 /** Cut off like Timestamp.toDate() on the phone, not rounded: the phone compares the two. */
 function millisOf(timestamp) {
   return timestamp.seconds * 1000 + Math.floor(timestamp.nanoseconds / 1e6);
 }
 
-/** Tells every phone of the recipient about [visit] and forgets the phones that no longer have the app. */
-async function tellPhones(db, messaging, visitId, visit) {
-  const devices = await db.collection(`users/${visit.recipientUid}/devices`)
+/** Sends [data] to every phone of its recipient and forgets the phones that no longer have the app. */
+async function tellPhones(db, messaging, data) {
+  const devices = await db.collection(`users/${data.recipientUid}/devices`)
     .orderBy("updatedAt", "desc").limit(MAX_PHONES).get();
   if (devices.empty) return { told: 0, errors: [] };
 
   const answer = await messaging.sendEachForMulticast({
     fids: devices.docs.map((device) => device.id),
-    data: dataOf(visitId, visit),
-    // High wakes a sleeping phone. A visit older than a day is not announced any more.
+    data,
+    // High wakes a sleeping phone. What is older than a day is not announced any more.
     android: { priority: "high", ttl: DAY_MS },
   });
   const codes = answer.responses.map((response) => (response.success ? null : response.error?.code ?? "unknown"));
@@ -36,4 +45,4 @@ async function tellPhones(db, messaging, visitId, visit) {
   return { told: answer.successCount, errors: codes.filter((code) => code && code !== GONE) };
 }
 
-module.exports = { dataOf, tellPhones };
+module.exports = { dataOf, requestDataOf, tellPhones };

@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
+import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import com.example.data.FriendStatus
 import com.example.model.BlockedUser
 import com.example.model.FriendLink
@@ -54,6 +56,20 @@ class FriendsScreenTest {
             onBlockFriend = { calls += "block ${it.friendUid}" },
             onBlockRequester = { calls += "block ${it.fromUid}" },
             onUnblock = { calls += "unblock ${it.blockedUid}" }
+        )
+    }
+
+    @Test
+    fun `an invitation says where to get the app and which code to enter`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val text = inviteText(context, UserProfile(userId = "me", petName = "Luna", friendCode = "PAW123"))
+        assertEquals(
+            listOf(
+                "Luna wants to visit your phone screen!", "",
+                "1. Get widifriend: https://play.google.com/store/apps/details?id=com.aistudio.pawsypet.kqxmzp",
+                "2. Enter my code in the Friends tab: PAW123"
+            ),
+            text.lines()
         )
     }
 

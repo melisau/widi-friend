@@ -583,11 +583,19 @@ private fun FriendMenu(friend: FriendLink, onRemove: () -> Unit, onBlock: () -> 
     }
 }
 
+/** Also for somebody who has never heard of the app: where to get it, then the code. */
+internal fun inviteText(context: Context, profile: UserProfile): String = context.getString(
+    R.string.friends_share_text,
+    profile.petName,
+    "https://play.google.com/store/apps/details?id=${context.packageName}",
+    profile.friendCode
+)
+
 fun shareFriendCode(context: Context, profile: UserProfile) {
     val shareIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.share_code_subject))
-        putExtra(Intent.EXTRA_TEXT, context.getString(R.string.friends_share_text, profile.petName, profile.friendCode))
+        putExtra(Intent.EXTRA_TEXT, inviteText(context, profile))
     }
     context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.friends_share_title)))
 }
