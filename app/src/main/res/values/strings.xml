@@ -647,7 +647,7 @@
     <string name="voice_preparing">Getting the voice ready...</string>
     <string name="voice_missing">Your phone has no voice for this language. Until then there is only a knock.</string>
     <string name="voice_install">Install</string>
-    <string name="voice_hello">Hi, it\'s %1$s! This is my voice.</string>
+    <string name="voice_hello">Hi, it\'s %1$s! This is how I\'ll remind you when it\'s time.</string>
     <string name="voice_channel_name">Spoken reminders</string>
     <string name="voice_channel_description">Reminders and pomodoro, said aloud by your character.</string>
     <string name="pomodoro_title">Pomodoro</string>
@@ -704,4 +704,7 @@
     <string name="birthday_friend_wished">Your birthday wish to %1$s is on its way!</string>
     <string name="birthday_celebrate">Celebrate</string>
     <string name="birthday_replay">Play the celebration again</string>
+    <string name="voice_number">Voice %1$d</string>
+    <string name="voice_more">More voices</string>
+    <string name="pomodoro_widget_paused">Paused %1$s</string>
 </resources>

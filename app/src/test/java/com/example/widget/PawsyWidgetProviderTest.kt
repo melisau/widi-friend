@@ -8,7 +8,9 @@ import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import android.os.PowerManager
 import android.view.View
+import android.widget.Chronometer
 import android.widget.ImageView
+import android.widget.RemoteViews
 import android.widget.TextView
 import android.widget.ViewFlipper
 import androidx.test.core.app.ApplicationProvider
@@ -23,6 +25,8 @@ import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
 import com.example.model.WeatherEffect
+import com.example.pomodoro.Pomodoro
+import com.example.pomodoro.PomodoroPlan
 import com.example.reminders.Reminder
 import com.example.reminders.ReminderKind
 import com.example.reminders.Reminders
@@ -41,7 +45,18 @@ import java.util.concurrent.TimeUnit
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowAppWidgetManager
+
+/** Robolectric ignores partial updates; the real phone applies them to the views that are there. */
+@Implements(AppWidgetManager::class)
+class PartialUpdates : ShadowAppWidgetManager() {
+    @Implementation
+    fun partiallyUpdateAppWidget(ids: IntArray, views: RemoteViews) = updateAppWidget(ids, views)
+}
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // otherwise every picture is empty and all are equal
@@ -417,6 +432,37 @@ class PawsyWidgetProviderTest {
         context = context, title = "Mochi", message = message, badge = "", species = PetSpecies.GIRL,
         reactionType = reaction, mood = mood, chosenNow = mood != null // or the hour of the test decides
     )
+
+    private fun pomodoro() = view().findViewById<Chronometer>(R.id.widget_pomodoro)
+
+    @Test
+    @Config(shadows = [PartialUpdates::class])
+    fun `a running pomodoro counts down next to the label`() {
+        assertEquals(View.GONE, pomodoro().visibility)
+        val before = picture()
+        Pomodoro.start(context, PomodoroPlan(focus = 50, shortBreak = 10))
+        waitUntilDrawn()
+        assertEquals(View.VISIBLE, pomodoro().visibility)
+        assertTrue(pomodoro().isCountDown)
+        assertTrue(pomodoro().text.toString(), Regex("Focus (50:00|49:5\\d)").matches(pomodoro().text))
+        assertSame("The character goes on undisturbed", before, picture())
+
+        save("Changed")
+        waitFor { message() == "Changed" }
+        waitUntilDrawn()
+        assertEquals("It stays when the character is drawn again", View.VISIBLE, pomodoro().visibility)
+
+        Pomodoro.pause(context)
+        waitUntilDrawn()
+        assertTrue(pomodoro().text.toString(), pomodoro().text.startsWith("Paused "))
+        Pomodoro.resume(context)
+        Pomodoro.skip(context)
+        waitUntilDrawn()
+        assertTrue(pomodoro().text.toString(), pomodoro().text.startsWith("Break "))
+        Pomodoro.stop(context)
+        waitUntilDrawn()
+        assertEquals(View.GONE, pomodoro().visibility)
+    }
 
     private fun view(): View = shadowOf(manager).getViewFor(widgetId)
     private fun message() = view().findViewById<TextView>(R.id.widget_message).text.toString()

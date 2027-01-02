@@ -18,6 +18,7 @@ import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.format.DateUtils
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -45,6 +46,8 @@ import com.example.model.VisitTexts
 import com.example.model.WeatherEffect
 import com.example.model.WeatherOverlayRenderer
 import com.example.model.status
+import com.example.pomodoro.Pomodoro
+import com.example.pomodoro.PomodoroPhase
 import com.example.reminders.Reminder
 import com.example.reminders.ReminderReceiver
 import com.example.reminders.Reminders
@@ -640,6 +643,43 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        /** A pomodoro began, paused, went on or ended. The pictures and a running animation stay. */
+        fun updatePomodoro(context: Context) {
+            val app = context.applicationContext
+            val manager = AppWidgetManager.getInstance(app)
+            val ids = manager.getAppWidgetIds(ComponentName(app, PawsyWidgetProvider::class.java))
+            if (ids.isEmpty()) return
+            val show = {
+                forEachStage(manager, ids) { stageIds, compact ->
+                    val views = RemoteViews(app.packageName, layoutFor(compact))
+                    addPomodoro(app, views, isShort = Reminders.current(app) != null)
+                    manager.partiallyUpdateAppWidget(stageIds, views)
+                }
+            }
+            show() // at once, because an alarm gives the app only a moment
+            renderExecutor.execute(show) // and after a drawing that had begun with the former state
+        }
+
+        /** What it is time for and how much is left. [isShort]: only the time, next to the buttons of a reminder. */
+        private fun addPomodoro(context: Context, views: RemoteViews, isShort: Boolean) {
+            val session = Pomodoro.session(context)
+            views.setViewVisibility(R.id.widget_pomodoro, if (session == null) View.GONE else View.VISIBLE)
+            if (session == null) {
+                views.setChronometer(R.id.widget_pomodoro, SystemClock.elapsedRealtime(), null, false)
+                return
+            }
+            val left = session.left(System.currentTimeMillis())
+            val format = if (isShort) "%s" else "${context.getString(session.phase.labelRes)} %s"
+            views.setChronometerCountDown(R.id.widget_pomodoro, true)
+            views.setChronometer(R.id.widget_pomodoro, SystemClock.elapsedRealtime() + left, format, !session.isPaused)
+            if (session.isPaused) {
+                // A stopped one would show another time whenever the launcher draws it again
+                val time = DateUtils.formatElapsedTime(left / 1000)
+                views.setTextViewText(R.id.widget_pomodoro, if (isShort) time else context.getString(R.string.pomodoro_widget_paused, time))
+            }
+            views.setTextColor(R.id.widget_pomodoro, if (session.phase == PomodoroPhase.FOCUS) 0xFFFFD6DE.toInt() else 0xFFA7F3D0.toInt())
+        }
+
         private fun stageWidth(compact: Boolean) = if (compact) COMPACT_STAGE_WIDTH else WIDE_STAGE_WIDTH
 
         /** Groups the widgets by layout, so each picture is drawn once however many are placed. */
@@ -992,6 +1032,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 views.removeAllViews(loop)
                 views.setViewVisibility(loop, View.GONE)
             }
+            addPomodoro(context, views, isShort = reminder != null)
 
             val openApp = PendingIntent.getActivity(
                 context,
@@ -1002,6 +1043,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_message, openApp)
+            views.setOnClickPendingIntent(R.id.widget_pomodoro, openApp)
             views.setOnClickPendingIntent(R.id.widget_pet_image, reactPendingIntent(context, PawsyWidgetState.MODE_KNOCK, 201, fromPicture = true))
             views.setOnClickPendingIntent(R.id.widget_btn_wave, reactPendingIntent(context, PawsyWidgetState.MODE_WAVE, 101))
             views.setOnClickPendingIntent(R.id.widget_btn_kiss, reactPendingIntent(context, PawsyWidgetState.MODE_KISS, 102))

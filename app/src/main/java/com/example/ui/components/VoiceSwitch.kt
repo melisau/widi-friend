@@ -5,8 +5,10 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -15,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +39,7 @@ import com.example.reminders.ReminderVoice
 fun VoiceSwitch(petName: String) {
     val context = LocalContext.current
     val app = context.applicationContext
-    fun read() = ReminderVoice.isOn(app) to ReminderVoice.state(app)
+    fun read() = VoiceSettings(ReminderVoice.isOn(app), ReminderVoice.state(app), ReminderVoice.voices(app), ReminderVoice.voice(app))
     var voice by remember { mutableStateOf(read()) }
     DisposableEffect(app) {
         val listener = OnSharedPreferenceChangeListener { _, _ -> voice = read() }
@@ -45,7 +48,7 @@ fun VoiceSwitch(petName: String) {
         voice = read()
         onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val (isOn, state) = voice
+    val (isOn, state, voices, chosen) = voice
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -68,7 +71,29 @@ fun VoiceSwitch(petName: String) {
     }
     if (isOn && state == ReminderVoice.State.NO_VOICE) {
         SettingNote(stringResource(R.string.voice_missing), stringResource(R.string.voice_install)) {
+            ReminderVoice.lookAgain(app)
             open(context, Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+        }
+    } else if (isOn && voices.isNotEmpty()) {
+        // The phone does not say who is a woman or a man: the owner listens and picks
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            voices.forEachIndexed { index, name ->
+                ChoicePill(
+                    label = stringResource(R.string.voice_number, index + 1),
+                    selected = name == chosen,
+                    onClick = { ReminderVoice.choose(app, name) },
+                    testTag = "voice_${index + 1}"
+                )
+            }
+            TextButton(
+                onClick = {
+                    ReminderVoice.lookAgain(app)
+                    open(context, Intent("com.android.settings.TTS_SETTINGS"))
+                },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("voice_settings")
+            ) { Text(stringResource(R.string.voice_more)) }
         }
     }
 }
+
+private data class VoiceSettings(val isOn: Boolean, val state: ReminderVoice.State, val voices: List<String>, val chosen: String?)

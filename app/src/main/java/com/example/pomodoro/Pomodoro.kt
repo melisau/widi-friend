@@ -8,6 +8,7 @@ import androidx.annotation.StringRes
 import com.example.R
 import com.example.reminders.ReminderVoice
 import com.example.reminders.Reminders
+import com.example.widget.PawsyWidgetProvider
 
 enum class PomodoroPhase(@StringRes val labelRes: Int) {
     FOCUS(R.string.pomodoro_focus),
@@ -162,6 +163,7 @@ object Pomodoro {
     }
 
     private fun settle(context: Context, session: PomodoroSession?, now: Long) {
+        val isNew = session(context) != session
         prefs(context).edit().apply {
             if (session == null) remove(KEY_PHASE) else putString(KEY_PHASE, session.phase.name)
                 .putInt(KEY_ROUND, session.round).putLong(KEY_ENDS, session.endsAt)
@@ -170,6 +172,7 @@ object Pomodoro {
         }.apply()
         schedule(context, session?.takeIf { !it.isPaused }?.endsAt)
         PomodoroNotification.showRunning(context, session, now)
+        if (isNew) PawsyWidgetProvider.updatePomodoro(context)
     }
 
     /** Apart from the alarm of the reminders, which only [Reminders] sets. */
