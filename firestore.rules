@@ -28,7 +28,7 @@ service cloud.firestore {
     }
 
     function isValidSpecies(species) {
-      return species is string && species in ['GIRL', 'BOY', 'MOCHI', 'PIP', 'BOBA', 'LULU'];
+      return species is string && species in ['GIRL', 'BOY', 'MOCHI', 'PIP', 'BOBA', 'LULU', 'MILO', 'PANKO', 'POMI'];
     }
 
     function isValidMood(mood) {
