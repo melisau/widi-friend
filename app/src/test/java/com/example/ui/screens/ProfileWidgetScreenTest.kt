@@ -16,6 +16,7 @@ import com.example.model.Bag
 import com.example.model.Beard
 import com.example.model.BottomStyle
 import com.example.model.Bracelet
+import com.example.model.Carried
 import com.example.model.ClothColor
 import com.example.model.ExtraColor
 import com.example.model.EyeColor
@@ -203,8 +204,12 @@ class ProfileWidgetScreenTest {
             click("look_tab_extras")
             click("look_part_bag")
             click("bag_beige")
+            click("look_part_carried")
+            click("carried_cup")
+            // Only women are offered lipstick
+            if (kind == "women") compose.onNodeWithTag("look_part_lipstick").assertExists() else compose.onNodeWithTag("look_part_lipstick").assertDoesNotExist()
             click("save_pet_profile_button")
-            assertEquals(AvatarStyle.defaultFor(species).copy(figure = Figure.ADULT, bag = Bag.BEIGE), saved?.third)
+            assertEquals(AvatarStyle.defaultFor(species).copy(figure = Figure.ADULT, bag = Bag.BEIGE, carried = Carried.CUP), saved?.third)
         }
     }
 

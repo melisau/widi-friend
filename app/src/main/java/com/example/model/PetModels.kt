@@ -94,7 +94,9 @@ enum class PetSpecies(
 enum class HairStyle(@StringRes val labelRes: Int) {
     WAVY(R.string.hair_wavy),
     LONG(R.string.hair_long),
+    MIDWAVE(R.string.hair_midwave),
     BOB(R.string.hair_bob),
+    SIDEBOB(R.string.hair_sidebob),
     PONYTAIL(R.string.hair_ponytail),
     MESSY(R.string.hair_messy),
     SHORT(R.string.hair_short),
@@ -172,6 +174,7 @@ enum class HeightType(@StringRes val labelRes: Int, val heightScale: Float, val 
 
 enum class OutfitColor(@StringRes val labelRes: Int, val hex: Int, val darkHex: Int, val lightHex: Int) {
     ROSE(R.string.outfit_rose, android.graphics.Color.parseColor("#C96B7B"), android.graphics.Color.parseColor("#964554"), android.graphics.Color.parseColor("#E396A3")),
+    BLUSH(R.string.outfit_blush, android.graphics.Color.parseColor("#CF9EA2"), android.graphics.Color.parseColor("#A06F76"), android.graphics.Color.parseColor("#E6C3C4")),
     MUSTARD(R.string.outfit_mustard, android.graphics.Color.parseColor("#E2AD4D"), android.graphics.Color.parseColor("#B37F25"), android.graphics.Color.parseColor("#F5CE7E")),
     SKY(R.string.outfit_sky, android.graphics.Color.parseColor("#6AA8DE"), android.graphics.Color.parseColor("#4277A8"), android.graphics.Color.parseColor("#9FC9F0")),
     SAGE(R.string.outfit_sage, android.graphics.Color.parseColor("#6CB599"), android.graphics.Color.parseColor("#42826A"), android.graphics.Color.parseColor("#9ED4BF")),
@@ -230,7 +233,9 @@ data class AvatarStyle(
     val bracelet: Bracelet = Bracelet.NONE,
     val jewelColor: JewelColor = JewelColor.GOLD,
     val figure: Figure = Figure.SMALL,
-    val bag: Bag = Bag.NONE
+    val bag: Bag = Bag.NONE,
+    val lipstick: Lipstick = Lipstick.NONE,
+    val carried: Carried = Carried.NONE
 ) {
     /**
      * At most 80 characters, which is what firestore.rules accept. The "2" marks styles saved since the
@@ -242,7 +247,9 @@ data class AvatarStyle(
             "${eyeShape.code}|${eyeColor.code}|${glasses.code}|${frameColor.code}|${beard.code}|" +
             // One letter each without separators: clothes, then what is worn with them
             "${top.code}${bottom.code}${bottomColor.code}${shoes.code}${shoeColor.code}${if (figure == Figure.SMALL) "" else figure.code}|" +
-            "${hairExtra.code}${extraColor.code}${necklace.code}${ring.code}${bracelet.code}${jewelColor.code}${if (bag == Bag.NONE) "" else bag.code}"
+            "${hairExtra.code}${extraColor.code}${necklace.code}${ring.code}${bracelet.code}${jewelColor.code}" +
+            // Came later: left out at the end where there is nothing, so that looks without them are saved as before
+            "${bag.code}${lipstick.code}${carried.code}".trimEnd(Bag.NONE.code)
 
     companion object {
         // Saved automatically before the default looks changed, so nobody picked them on purpose.
@@ -299,7 +306,9 @@ data class AvatarStyle(
                 bracelet = Bracelet.fromCode(worn.getOrNull(4), def.bracelet),
                 jewelColor = JewelColor.fromCode(worn.getOrNull(5), def.jewelColor),
                 figure = Figure.fromCode(clothes.getOrNull(5)),
-                bag = Bag.fromCode(worn.getOrNull(6))
+                bag = Bag.fromCode(worn.getOrNull(6)),
+                lipstick = Lipstick.fromCode(worn.getOrNull(7)),
+                carried = Carried.fromCode(worn.getOrNull(8))
             )
         }
     }

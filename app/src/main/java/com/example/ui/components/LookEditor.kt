@@ -45,6 +45,7 @@ import com.example.model.Bag
 import com.example.model.Beard
 import com.example.model.BottomStyle
 import com.example.model.Bracelet
+import com.example.model.Carried
 import com.example.model.ClothColor
 import com.example.model.ExtraColor
 import com.example.model.EyeColor
@@ -57,6 +58,7 @@ import com.example.model.HairExtra
 import com.example.model.HairStyle
 import com.example.model.HeightType
 import com.example.model.JewelColor
+import com.example.model.Lipstick
 import com.example.model.Necklace
 import com.example.model.OutfitColor
 import com.example.model.PetSpecies
@@ -76,7 +78,7 @@ private enum class ClothesPart(@StringRes val labelRes: Int) {
 }
 
 private enum class ExtrasPart(@StringRes val labelRes: Int) {
-    HAIR_EXTRA(R.string.look_hair_extra), BAG(R.string.look_bag), NECKLACE(R.string.look_necklace), RING(R.string.look_ring), BRACELET(R.string.look_bracelet)
+    HAIR_EXTRA(R.string.look_hair_extra), BAG(R.string.look_bag), CARRIED(R.string.look_carried), LIPSTICK(R.string.look_lipstick), NECKLACE(R.string.look_necklace), RING(R.string.look_ring), BRACELET(R.string.look_bracelet)
 }
 
 /** Everything about the look of a human character, one part at a time. */
@@ -163,8 +165,10 @@ private fun Clothes(species: PetSpecies, style: AvatarStyle, onChange: (AvatarSt
 
 @Composable
 private fun Extras(species: PetSpecies, style: AvatarStyle, onChange: (AvatarStyle) -> Unit) {
-    var part by rememberSaveable { mutableStateOf(ExtrasPart.HAIR_EXTRA) }
-    Parts(ExtrasPart.entries, part, { it.labelRes }) { part = it }
+    var chosenPart by rememberSaveable { mutableStateOf(ExtrasPart.HAIR_EXTRA) }
+    val parts = if (species == PetSpecies.GIRL) ExtrasPart.entries else ExtrasPart.entries - ExtrasPart.LIPSTICK
+    val part = if (chosenPart in parts) chosenPart else ExtrasPart.HAIR_EXTRA
+    Parts(parts, part, { it.labelRes }) { chosenPart = it }
     val isWorn = when (part) {
         ExtrasPart.HAIR_EXTRA -> {
             Looks(species, HairExtra.entries, style.hairExtra, "hair_extra", { it.labelRes }, LookFocus.HEAD, onChange) { style.copy(hairExtra = it) }
@@ -175,6 +179,14 @@ private fun Extras(species: PetSpecies, style: AvatarStyle, onChange: (AvatarSty
         }
         ExtrasPart.BAG -> {
             Looks(species, Bag.entries, style.bag, "bag", { it.labelRes }, LookFocus.BOTTOM, onChange) { style.copy(bag = it) }
+            false
+        }
+        ExtrasPart.CARRIED -> {
+            Looks(species, Carried.entries, style.carried, "carried", { it.labelRes }, LookFocus.TOP, onChange) { style.copy(carried = it) }
+            false
+        }
+        ExtrasPart.LIPSTICK -> {
+            Looks(species, Lipstick.entries, style.lipstick, "lipstick", { it.labelRes }, LookFocus.FACE, onChange) { style.copy(lipstick = it) }
             false
         }
         ExtrasPart.NECKLACE -> {
