@@ -436,6 +436,16 @@ const home = (changes = {}) => ({
 });
 const homeDoc = (reader, owner) => dbOf(reader).collection("homes").doc(owner);
 
+test("A home may tell the clock of its owner in whole minutes from UTC", async () => {
+  for (const utcOffset of [0, 180, 345, -210, -720, 840]) {
+    await assertSucceeds(homeDoc(BOB_UID, BOB_UID).set(home({ utcOffset })));
+  }
+  await assertSucceeds(homeDoc(BOB_UID, BOB_UID).set(home()));
+  for (const utcOffset of [-721, 841, 180.5, "180", "Europe/Istanbul", null]) {
+    await assertFails(homeDoc(BOB_UID, BOB_UID).set(home({ utcOffset })));
+  }
+});
+
 test("A home is read by approved friends only, and nobody can list homes", async () => {
   await assertSucceeds(homeDoc(BOB_UID, BOB_UID).set(home()));
   await assertSucceeds(homeDoc(BOB_UID, BOB_UID).get());
@@ -490,6 +500,54 @@ test("A home is written by its owner only and holds nothing but the allowed fiel
   }
 
   await assertSucceeds(mine.delete());
+});
+
+test("The days of two friends are seen and changed by these two only, and go with the friendship", async () => {
+  const past = new Date(Date.now() - 5000);
+  const days = `sharedDays/${ALICE_UID}/with/${BOB_UID}`;
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const reunion = { reunion: "2027-01-14", updatedAt: serverTimestamp() };
+
+  // Strangers, and a friendship of one side only
+  await assertFails(aliceDb.doc(days).set(reunion, { merge: true }));
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc(`users/${ALICE_UID}/friends/${BOB_UID}`).set({ friendUid: BOB_UID });
+  });
+  await assertFails(aliceDb.doc(days).set(reunion, { merge: true }));
+  await assertFails(aliceDb.doc(days).get());
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc(`users/${BOB_UID}/friends/${ALICE_UID}`).set({ friendUid: ALICE_UID });
+  });
+
+  // Like PetRepository.setSharedDay: each may set, see, change and remove
+  await assertSucceeds(aliceDb.doc(days).get());
+  await assertSucceeds(aliceDb.doc(days).set(reunion, { merge: true }));
+  assert.equal((await assertSucceeds(bobDb.doc(days).get())).data().reunion, "2027-01-14");
+  await assertSucceeds(bobDb.doc(days).set({ anniversary: "1998-06-05", updatedAt: serverTimestamp() }, { merge: true }));
+  await assertSucceeds(bobDb.doc(days).set({ reunion: deleteField(), updatedAt: serverTimestamp() }, { merge: true }));
+  assert.deepEqual(Object.keys((await aliceDb.doc(days).get()).data()).sort(), ["anniversary", "updatedAt"]);
+
+  // Nothing but days, in one place only
+  for (const wrong of [{ reunion: "soon" }, { reunion: "2027-13-01" }, { reunion: 5 }, { note: "x" }]) {
+    await assertFails(aliceDb.doc(days).set({ ...wrong, updatedAt: past }, { merge: true }));
+  }
+  await assertFails(aliceDb.doc(`sharedDays/${BOB_UID}/with/${ALICE_UID}`).set(reunion));
+  await assertFails(aliceDb.collection(`sharedDays/${ALICE_UID}/with`).get());
+
+  // Nobody else
+  await assertFails(charlieDb.doc(days).get());
+  await assertFails(charlieDb.doc(days).set(reunion, { merge: true }));
+  await assertFails(charlieDb.doc(days).delete());
+  await assertFails(testEnv.unauthenticatedContext().firestore().doc(days).get());
+
+  // Blocked or not friends any more: nothing to see, but it can still be deleted
+  await assertSucceeds(bobDb.doc(`users/${BOB_UID}/friends/${ALICE_UID}`).delete());
+  await assertFails(aliceDb.doc(days).get());
+  await assertFails(aliceDb.doc(days).set(reunion, { merge: true }));
+  await assertSucceeds(aliceDb.doc(days).delete());
+  await assertSucceeds(bobDb.doc(days).delete());
 });
 
 test("A visitor is answered from the widget once, also when the phone tries again", async () => {
@@ -676,6 +734,7 @@ test("Deleting an account removes everything about it, in the order of PetReposi
     await db.doc(`homes/${ALICE_UID}`).set({ petName: "Mochi" });
     await db.doc(`users/${ALICE_UID}/friends/${BOB_UID}`).set(link(BOB_UID));
     await db.doc(`users/${BOB_UID}/friends/${ALICE_UID}`).set(link(ALICE_UID));
+    await db.doc(`sharedDays/${ALICE_UID}/with/${BOB_UID}`).set({ reunion: "2027-01-14", updatedAt: past });
     await db.doc(`users/${ALICE_UID}/friendRequests/${CHARLIE_UID}`).set({ fromUid: CHARLIE_UID });
     await db.doc(`users/${CHARLIE_UID}/friendRequests/${ALICE_UID}`).set({ fromUid: ALICE_UID });
     await db.doc(`users/${ALICE_UID}/blocks/x`).set({ blockedUid: "x" });
@@ -695,6 +754,7 @@ test("Deleting an account removes everything about it, in the order of PetReposi
 
   // Twice: a try that was cut short is repeated
   for (let round = 0; round < 2; round++) {
+    await remove([db.doc(`sharedDays/${ALICE_UID}/with/${BOB_UID}`)]);
     await remove([
       db.doc(`homes/${ALICE_UID}`),
       ...(await own("friends")), ...(await own("friendRequests")), ...(await own("blocks")),
@@ -714,7 +774,7 @@ test("Deleting an account removes everything about it, in the order of PetReposi
     for (const name of ["users", "homes", "friendCodes", "interactions"]) {
       (await all.collection(name).get()).forEach((d) => left.push(d.ref.path));
     }
-    for (const name of ["friends", "friendRequests", "blocks", "devices"]) {
+    for (const name of ["friends", "friendRequests", "blocks", "devices", "with"]) {
       (await all.collectionGroup(name).get()).forEach((d) => left.push(d.ref.path));
     }
     assert.deepEqual(left.sort(), ["interactions/others", `users/${BOB_UID}`]);

@@ -37,9 +37,13 @@ import com.example.model.ShoeStyle
 import com.example.model.TopStyle
 import com.example.model.UserProfile
 import androidx.compose.runtime.getValue
+import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertTextEquals
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.LovedOnes
+import com.example.model.FriendLink
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -49,7 +53,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w400dp-h2200dp")
+@Config(sdk = [36], qualifiers = "w400dp-h2600dp")
 class ProfileWidgetScreenTest {
 
     @get:Rule
@@ -59,6 +63,8 @@ class ProfileWidgetScreenTest {
     private var saved: Triple<String, PetSpecies, AvatarStyle>? = null
     private val birthdays = mutableListOf<Birthday?>()
     private var birthday by mutableStateOf<String?>(null)
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private var friends by mutableStateOf(emptyList<FriendLink>())
     private var signedOut = 0
     private var deleted = 0
 
@@ -73,7 +79,11 @@ class ProfileWidgetScreenTest {
                 onSignOut = { signedOut++ },
                 onOpenPrivacy = {},
                 onDeleteAccount = { deleted++ },
-                onSetBirthday = { birthdays += it }
+                onSetBirthday = { birthdays += it },
+                friends = friends,
+                onChooseLovedOne = { friend ->
+                    if (friend == null) LovedOnes.forget(context) else LovedOnes.choose(context, "me", friend, home = null)
+                }
             )
         }
     }
@@ -114,6 +124,24 @@ class ProfileWidgetScreenTest {
         click("birthday_button")
         click("birthday_remove")
         assertEquals(listOf(Birthday(2, 29), null), birthdays)
+    }
+
+    @Test
+    fun `a loved one is chosen, named and taken away again`() {
+        fun chosen() = LovedOnes.current(context)?.let { it.uid to it.name }
+        click("loved_one_switch")
+        assertEquals("Nobody to choose yet", null, chosen())
+        friends = listOf(FriendLink(friendUid = "mia", petName = "Mia"), FriendLink(friendUid = "leo", petName = "Leo", petSpecies = "BOY"))
+        tick()
+        compose.onNodeWithTag("loved_one_label_input").assertDoesNotExist()
+        click("loved_one_switch")
+        assertEquals("mia" to "Mia", chosen())
+        click("loved_one_leo")
+        compose.onNodeWithTag("loved_one_label_input").performTextReplacement("Aşkım")
+        tick()
+        assertEquals("leo" to "Aşkım", chosen())
+        click("loved_one_switch")
+        assertEquals(null, chosen())
     }
 
     @Test

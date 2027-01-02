@@ -5,6 +5,8 @@ import com.example.family.FamilyRepository
 import com.example.model.AvatarStyle
 import com.example.model.Birthday
 import com.example.model.BlockedUser
+import com.example.model.CalendarDay
+import com.example.model.DayKind
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
 import com.example.model.FriendRequest
@@ -14,6 +16,7 @@ import com.example.model.PetInteraction
 import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.ReactionType
+import com.example.model.SharedDays
 import com.example.model.UserProfile
 import com.example.visits.VisitReply
 import com.google.android.gms.tasks.Task
@@ -26,6 +29,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
 import kotlin.random.Random
@@ -34,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
@@ -61,6 +66,10 @@ class PetRepository(
 
     private fun deviceRef(ownerUid: String, deviceId: String) =
         db.collection("users").document(ownerUid).collection("devices").document(deviceId)
+
+    /** One record for the two, whoever looks: the uid that comes first in the alphabet leads. */
+    private fun sharedDaysRef(uid: String, friendUid: String) =
+        db.collection("sharedDays").document(minOf(uid, friendUid)).collection("with").document(maxOf(uid, friendUid))
 
     private fun homeRef(ownerUid: String) = db.collection("homes").document(ownerUid)
 
@@ -143,11 +152,75 @@ class PetRepository(
     fun observeHome(friendUid: String): Flow<PetHome?> =
         homeRef(friendUid).snapshots()
             .map { it.toObject(PetHome::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-            .retryWhen { error, attempt ->
-                if (unwrapFirestoreError(error) == null) return@retryWhen false
-                delay((HOME_RETRY_MS shl attempt.coerceAtMost(6).toInt()).coerceAtMost(HOME_RETRY_MAX_MS))
-                true
+            .untilAllowed()
+
+    private fun <T> Flow<T>.untilAllowed(): Flow<T> = retryWhen { error, attempt ->
+        if (unwrapFirestoreError(error) == null) return@retryWhen false
+        delay((HOME_RETRY_MS shl attempt.coerceAtMost(6).toInt()).coerceAtMost(HOME_RETRY_MAX_MS))
+        true
+    }
+
+    /** The days that the two share, without any if nobody has set one yet. */
+    fun observeSharedDays(userId: String, friendUid: String): Flow<SharedDays> =
+        sharedDaysRef(userId, friendUid).snapshots()
+            // Without a connection nobody knows whether there are none
+            .filter { it.exists() || !it.metadata.isFromCache }
+            .map(::sharedDaysOf)
+            .untilAllowed()
+
+    /** The same once, for when the app is closed. Null if the two are not friends any more. */
+    suspend fun sharedDays(userId: String, friendUid: String): SharedDays? = try {
+        sharedDaysOf(sharedDaysRef(userId, friendUid).get(Source.SERVER).await())
+    } catch (e: FirebaseFirestoreException) {
+        if (!isRefused(e)) throw e
+        null
+    }
+
+    private fun sharedDaysOf(snapshot: DocumentSnapshot): SharedDays =
+        snapshot.toObject(SharedDays::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: SharedDays()
+
+    /** Null takes the day away again, for both. */
+    suspend fun setSharedDay(userId: String, friendUid: String, kind: DayKind, day: CalendarDay?): Result<Unit> {
+        val path = "sharedDays"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Account changed; please retry." }
+            val field = when (kind) {
+                DayKind.REUNION -> "reunion"
+                DayKind.ANNIVERSARY -> "anniversary"
+                DayKind.BIRTHDAY -> error("Everybody enters their own birthday.")
             }
+            sharedDaysRef(uid, friendUid).set(
+                mapOf(field to (day?.encode() ?: FieldValue.delete()), "updatedAt" to FieldValue.serverTimestamp()),
+                SetOptions.merge()
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Ends the friendship with [endIt] and forgets the shared days. They go on their own, so that a
+     * refusal by rules from before there were any does not keep the friendship alive.
+     */
+    private suspend fun withoutSharedDays(uid: String, friendUid: String, endIt: suspend () -> Unit) {
+        val days = sharedDaysRef(uid, friendUid).delete()
+        endIt()
+        try {
+            days.await()
+        } catch (e: FirebaseFirestoreException) {
+            if (!isRefused(e)) throw e
+        }
+    }
+
+    /** Once, for the check in the background; fails with a refusal if [friendUid] is no friend any more. */
+    suspend fun homeOf(friendUid: String): PetHome? =
+        homeRef(friendUid).get(Source.SERVER).await()
+            .toObject(PetHome::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
 
     /** Shows [home] to approved friends. */
     suspend fun shareHome(userId: String, home: PetHome): Result<Unit> {
@@ -155,7 +228,13 @@ class PetRepository(
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Account changed; please retry." }
-            homeRef(uid).set(OwnHome.asDocument(home)).await()
+            try {
+                homeRef(uid).set(OwnHome.asDocument(home)).await()
+            } catch (e: FirebaseFirestoreException) {
+                // Rules from before the local time refuse the whole home
+                if (!isRefused(e) || home.utcOffset == null) throw e
+                homeRef(uid).set(OwnHome.asDocument(home.copy(utcOffset = null))).await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -537,11 +616,13 @@ class PetRepository(
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Account changed; please retry." }
-            db.batch()
-                .delete(friendRef(uid, friendUid))
-                .delete(friendRef(friendUid, uid))
-                .delete(requestRef(friendUid, uid))
-                .commit().await()
+            withoutSharedDays(uid, friendUid) {
+                db.batch()
+                    .delete(friendRef(uid, friendUid))
+                    .delete(friendRef(friendUid, uid))
+                    .delete(requestRef(friendUid, uid))
+                    .commit().await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -557,13 +638,15 @@ class PetRepository(
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Account changed; please retry." }
-            db.batch()
-                .set(blockRef(uid, person.uid), person.asBlock())
-                .delete(friendRef(uid, person.uid))
-                .delete(friendRef(person.uid, uid))
-                .delete(requestRef(uid, person.uid))
-                .delete(requestRef(person.uid, uid))
-                .commit().await()
+            withoutSharedDays(uid, person.uid) {
+                db.batch()
+                    .set(blockRef(uid, person.uid), person.asBlock())
+                    .delete(friendRef(uid, person.uid))
+                    .delete(friendRef(person.uid, uid))
+                    .delete(requestRef(uid, person.uid))
+                    .delete(requestRef(person.uid, uid))
+                    .commit().await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -692,7 +775,7 @@ class PetRepository(
         false
     }
 
-    private fun isRefused(error: Throwable) =
+    internal fun isRefused(error: Throwable) =
         unwrapFirestoreError(error)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
 
     /** Asks the server only for visits that are still unseen, so a check costs next to nothing. */
@@ -753,6 +836,13 @@ class PetRepository(
                 userRef.collection(collection).get(Source.SERVER).await().documents.map { it.reference }
 
             val friends = own("friends")
+            // Before the friendships: another try finds them through these
+            try {
+                delete(friends.map { sharedDaysRef(uid, it.id) })
+            } catch (e: FirebaseFirestoreException) {
+                // Rules from before there were shared days: then none could be saved either
+                if (!isRefused(e)) throw e
+            }
             delete(
                 listOf(homeRef(uid)) + friends + own("friendRequests") + own("blocks") +
                     friends.map { friendRef(it.id, uid) } +

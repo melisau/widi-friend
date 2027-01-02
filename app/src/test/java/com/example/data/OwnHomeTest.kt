@@ -22,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Calendar
+import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -57,7 +58,7 @@ class OwnHomeTest {
         OwnHome.remember(context, me)
         val document = OwnHome.asDocument(OwnHome.current(context, "me", at(14))!!)
 
-        assertEquals(setOf("petName", "petSpecies", "avatarStyle", "mood", "weatherEffect", "updatedAt"), document.keys)
+        assertEquals(setOf("petName", "petSpecies", "avatarStyle", "mood", "weatherEffect", "utcOffset", "updatedAt"), document.keys)
         assertEquals("RAIN", document["weatherEffect"])
         assertEquals("WORKING", document["mood"]) // the real mood, not the one the server substitutes
         assertFalse(document.values.any { "41.0" in it.toString() || "latitude" in it.toString() })
@@ -73,6 +74,22 @@ class OwnHomeTest {
         assertFalse("birthday" in document())
         share()
         assertEquals(listOf("03-14", null), sent.map { it.birthday })
+    }
+
+    @Test
+    fun `friends learn the clock of the phone, also after a flight`() {
+        val usual = TimeZone.getDefault()
+        try {
+            OwnHome.remember(context, me)
+            for (zone in listOf("Europe/Istanbul", "America/New_York")) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                share()
+                share()
+            }
+            assertEquals(listOf(180, -300), sent.map { it.utcOffset })
+        } finally {
+            TimeZone.setDefault(usual)
+        }
     }
 
     @Test

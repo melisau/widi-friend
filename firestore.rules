@@ -59,15 +59,28 @@ service cloud.firestore {
       return birthday is string && birthday.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
     }
 
+    function isValidDay(day) {
+      return day is string && day.matches('^(19|20)[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidSharedDays(data) {
+      return data.keys().hasOnly(['reunion', 'anniversary', 'updatedAt']) &&
+             (!('reunion' in data) || isValidDay(data.reunion)) &&
+             (!('anniversary' in data) || isValidDay(data.anniversary)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
     // Homes also know the moods that are newer than the ones in users and interactions.
     function isValidHome(data) {
-      return data.keys().hasOnly(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'birthday', 'updatedAt']) &&
+      return data.keys().hasOnly(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'birthday', 'utcOffset', 'updatedAt']) &&
              data.keys().hasAll(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'updatedAt']) &&
              data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
              isValidSpecies(data.petSpecies) &&
              isValidAvatarStyle(data.avatarStyle) &&
              (isValidMood(data.mood) || data.mood in ['WORKING', 'DANCING', 'WAKING']) &&
              (!('birthday' in data) || isValidBirthday(data.birthday)) &&
+             // Minutes from UTC: the local time of its owner, not their place
+             (!('utcOffset' in data) || (data.utcOffset is int && data.utcOffset >= -720 && data.utcOffset <= 840)) &&
              data.weatherEffect in ['NONE', 'SNOW', 'RAIN', 'SUN', 'CLOUDS', 'MOON'] &&
              isValidTimestamp(data.updatedAt);
     }
@@ -332,6 +345,20 @@ service cloud.firestore {
                                isValidHome(incoming());
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- /sharedDays/{first}/with/{second}: the days two friends count down to, first < second ---
+    match /sharedDays/{first}/with/{second} {
+      function isOneOfTheTwo() {
+        return isSignedIn() && isValidId(first) && isValidId(second) && first < second &&
+               request.auth.uid in [first, second];
+      }
+
+      allow get: if isOneOfTheTwo() && areFriends(first, second);
+      allow list: if false;
+      allow create, update: if isOneOfTheTwo() && isValidSharedDays(incoming()) && areFriends(first, second);
+      // Also after the friendship has ended
+      allow delete: if isOneOfTheTwo();
     }
 
     // --- /friendCodes/{code} ---

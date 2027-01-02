@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.model.Countdown
 import com.example.model.DayRhythm
 import com.example.model.FriendLink
 import com.example.model.FriendStreak
@@ -56,6 +57,7 @@ import com.example.ui.components.AvatarChoice
 import com.example.ui.components.BirthdayCard
 import com.example.ui.components.ChoicePill
 import com.example.ui.components.CircleChoice
+import com.example.ui.components.CountdownCard
 import com.example.ui.components.FriendBirthdayCard
 import com.example.ui.components.InteractivePetStage
 import com.example.ui.components.PomodoroButton
@@ -103,6 +105,9 @@ fun HomePetScreen(
     onWish: (FriendLink) -> Unit = {},
     /** Plays the celebration for this name. */
     onCelebrate: (String) -> Unit = {},
+    /** What comes next with friends, the nearest first. */
+    countdowns: List<Countdown> = emptyList(),
+    onOpenFriend: (uid: String) -> Unit = {},
     /** For members of a family group: the "I'm fine" button. */
     familyOk: (@Composable () -> Unit)? = null
 ) {
@@ -228,6 +233,8 @@ fun HomePetScreen(
                     testTag = "birthday_${friend.friendUid}"
                 )
             }
+
+            if (countdowns.isNotEmpty()) item { CountdownCard(countdowns, onOpenFriend) }
 
             widget.reminder?.let { due ->
                 item { ReminderCard(profile.petName, due, onOpen = { showReminders = true }) }

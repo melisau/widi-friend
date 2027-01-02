@@ -278,7 +278,7 @@
       "description": "A family that shares one home. Its document ID is the 8-character code that others join with.",
       "type": "object",
       "properties": {
-        "name": { "type": "string", "description": "Name of the family (1-40 chars)." },
+        "name": { "type": "string", "description": "Name of the family (1-30 chars)." },
         "ownerUid": { "type": "string", "description": "Member who can remove others." },
         "memberUids": { "type": "array", "items": { "type": "string" }, "description": "At most 20 members; somebody new needs a request and a member who lets them in." },
         "signAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the last sign of life." },
@@ -304,6 +304,26 @@
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written on updates." }
       },
       "required": ["familyCode", "uid", "friendCode", "petName", "petSpecies", "ownerLabel", "createdAt", "updatedAt"]
+    },
+    "SharedDays": {
+      "title": "SharedDays",
+      "description": "Reunion and anniversary of two friends, as YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "reunion": {
+          "type": "string"
+        },
+        "anniversary": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "updatedAt"
+      ]
     },
     "PetInteraction": {
       "title": "PetInteraction",
@@ -402,6 +422,12 @@
     "/homes/{userId}": {
       "schema": { "$ref": "#/entities/PetHome" },
       "description": "What approved friends see of userId's home, written by userId only."
+    },
+    "/sharedDays/{first}/with/{second}": {
+      "schema": {
+        "$ref": "#/entities/SharedDays"
+      },
+      "description": "Days that two approved friends count down to, written by either. first is the smaller uid."
     },
     "/friendCodes/{code}": {
       "schema": { "$ref": "#/entities/FriendCodeEntry" },

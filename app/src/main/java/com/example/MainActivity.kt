@@ -76,10 +76,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.DaysTogether
 import com.example.data.PetRepository
 import com.example.family.FamilyInbox
 import com.example.family.FamilyOk
 import com.example.family.FamilyRepository
+import com.example.model.Countdown
+import com.example.model.DayKind
 import com.example.model.DayRhythm
 import com.example.model.FriendStreak
 import com.example.model.QuickWish
@@ -126,6 +129,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
+import java.util.TimeZone
 
 private enum class PawsyTab(
     val labelRes: Int,
@@ -143,6 +147,7 @@ class MainActivity : ComponentActivity() {
 
     private var pendingWidgetReaction by mutableStateOf<String?>(null)
     private var friendsAsked by mutableStateOf(false)
+    private var homeAsked by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -150,6 +155,7 @@ class MainActivity : ComponentActivity() {
         pendingWidgetReaction = intent?.getStringExtra(PawsyWidgetState.EXTRA_REACTION_TYPE)
         // Not again after a turn of the phone
         friendsAsked = savedInstanceState == null && intent?.getBooleanExtra(EXTRA_OPEN_FRIENDS, false) == true
+        homeAsked = intent?.getStringExtra(EXTRA_OPEN_HOME)?.takeIf { savedInstanceState == null }
 
         setContent {
             PawsyTheme {
@@ -157,7 +163,9 @@ class MainActivity : ComponentActivity() {
                     pendingWidgetReaction = pendingWidgetReaction,
                     onConsumeWidgetReaction = { pendingWidgetReaction = null },
                     friendsAsked = friendsAsked,
-                    onFriendsOpened = { friendsAsked = false }
+                    onFriendsOpened = { friendsAsked = false },
+                    homeAsked = homeAsked,
+                    onHomeOpened = { homeAsked = null }
                 )
             }
         }
@@ -168,11 +176,15 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         pendingWidgetReaction = intent.getStringExtra(PawsyWidgetState.EXTRA_REACTION_TYPE)
         if (intent.getBooleanExtra(EXTRA_OPEN_FRIENDS, false)) friendsAsked = true
+        intent.getStringExtra(EXTRA_OPEN_HOME)?.let { homeAsked = it }
     }
 
     companion object {
         /** Opens the friend list, for the notification about a friend request. */
         const val EXTRA_OPEN_FRIENDS = "com.example.extra.OPEN_FRIENDS"
+
+        /** Opens the home of the friend with this uid, for the loved one on the widget. */
+        const val EXTRA_OPEN_HOME = "com.example.extra.OPEN_HOME"
     }
 }
 
@@ -181,7 +193,9 @@ fun AppNavigation(
     pendingWidgetReaction: String?,
     onConsumeWidgetReaction: () -> Unit,
     friendsAsked: Boolean,
-    onFriendsOpened: () -> Unit
+    onFriendsOpened: () -> Unit,
+    homeAsked: String?,
+    onHomeOpened: () -> Unit
 ) {
     val auth = remember { Firebase.auth }
     var currentUser by remember { mutableStateOf(auth.currentUser) }
@@ -207,7 +221,9 @@ fun AppNavigation(
                 pendingWidgetReaction = pendingWidgetReaction,
                 onConsumeWidgetReaction = onConsumeWidgetReaction,
                 friendsAsked = friendsAsked,
-                onFriendsOpened = onFriendsOpened
+                onFriendsOpened = onFriendsOpened,
+                homeAsked = homeAsked,
+                onHomeOpened = onHomeOpened
             )
         }
     }
@@ -220,7 +236,9 @@ private fun PawsyAppContent(
     pendingWidgetReaction: String?,
     onConsumeWidgetReaction: () -> Unit,
     friendsAsked: Boolean,
-    onFriendsOpened: () -> Unit
+    onFriendsOpened: () -> Unit,
+    homeAsked: String?,
+    onHomeOpened: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -260,6 +278,7 @@ private fun PawsyAppContent(
     val friendsState by viewModel.friendsState.collectAsStateWithLifecycle()
     val friendStatuses by viewModel.friendStatuses.collectAsStateWithLifecycle()
     val friendHomes by viewModel.friendHomes.collectAsStateWithLifecycle()
+    val sharedDays by viewModel.sharedDays.collectAsStateWithLifecycle()
     val friendRequests by viewModel.friendRequests.collectAsStateWithLifecycle()
     val blockedUsers by viewModel.blockedUsers.collectAsStateWithLifecycle()
     val interactionsState by viewModel.interactionsState.collectAsStateWithLifecycle()
@@ -360,6 +379,12 @@ private fun PawsyAppContent(
 
     val openFamily = families?.firstOrNull { it.family.code == openFamilyCode }?.takeIf { currentTab == PawsyTab.FRIENDS }
     val waiting = friendRequests.size + families.orEmpty().sumOf { it.requests.size }
+    val daysTogether = remember(visitableFriends, friendHomes, sharedDays) {
+        DaysTogether.merge(DaysTogether.of(context, currentUserId), visitableFriends, friendHomes, sharedDays)
+    }
+    if (friendsState is UiState.Success && !isDeleting) LaunchedEffect(daysTogether) {
+        DaysTogether.save(context.applicationContext, currentUserId, daysTogether)
+    }
 
     val isOwnBirthday = profile?.birthdayDate?.isOn(now) == true
     val birthdayFriends = visitableFriends.filter { friendHomes[it.friendUid]?.birthdayDate?.isOn(now) == true }
@@ -388,6 +413,15 @@ private fun PawsyAppContent(
             openTab(PawsyTab.FRIENDS)
             showVisitSheet = false
             onFriendsOpened()
+        }
+    }
+
+    LaunchedEffect(homeAsked) {
+        if (homeAsked != null) {
+            openTab(PawsyTab.FRIENDS)
+            openHomeUid = homeAsked
+            showVisitSheet = false
+            onHomeOpened()
         }
     }
 
@@ -546,6 +580,13 @@ private fun PawsyAppContent(
                                     onCelebrate = viewModel::celebrate,
                                     familyOk = familyOk?.takeIf { it.hasFamily }?.let { state ->
                                         { FamilyOkButton(state, onClick = { FamilyOk.send(context.applicationContext) }) }
+                                    },
+                                    // A birthday has its own card on the day itself
+                                    countdowns = Countdown.upcoming(daysTogether, today)
+                                        .filterNot { it.kind == DayKind.BIRTHDAY && it.isToday },
+                                    onOpenFriend = { uid ->
+                                        currentTab = PawsyTab.FRIENDS
+                                        openHomeUid = uid
                                     }
                                 )
                                 PawsyTab.FRIENDS -> if (openHome != null) FriendHomeScreen(
@@ -568,7 +609,9 @@ private fun PawsyAppContent(
                                     isBirthday = openHome in birthdayFriends,
                                     isWished = openHome.friendUid in wished,
                                     onWish = { viewModel.wishHappyBirthday(openHome) },
-                                    onCelebrate = { viewModel.celebrate(openHome.petName) }
+                                    onCelebrate = { viewModel.celebrate(openHome.petName) },
+                                    days = daysTogether.firstOrNull { it.uid == openHome.friendUid },
+                                    onSetDay = { kind, day -> viewModel.setSharedDay(openHome, kind, day) }
                                 ) else if (openFamily != null) FamilyScreen(
                                     group = openFamily,
                                     ownUid = currentUserId,
@@ -647,6 +690,8 @@ private fun PawsyAppContent(
                                     isBusy = isBusy,
                                     onSaveProfile = viewModel::updateMyPet,
                                     onSetBirthday = viewModel::setBirthday,
+                                    friends = visitableFriends,
+                                    onChooseLovedOne = viewModel::chooseLovedOne,
                                     onSignOut = {
                                         VisitChecks.stop(context.applicationContext)
                                         FamilyOk.forget(context.applicationContext)
@@ -713,13 +758,14 @@ private fun TabIcon(tab: PawsyTab, selected: Boolean, waiting: Int) {
     }
 }
 
-/** Shares the home whenever friends would see something else: character, birthday, mood, hour or weather. */
+/** Shares the home whenever friends would see something else: character, birthday, mood, hour, clock or weather. */
 @Composable
 private fun KeepHomeShared(profile: UserProfile, onShare: (UserProfile) -> Unit) {
     val widget by rememberWidgetState()
     val now by rememberNow()
     val mood = DayRhythm.shownMood(profile.moodEnum, widget.moodAt, now)
-    LaunchedEffect(profile.petName, profile.petSpecies, profile.avatarStyle, profile.birthday, mood, widget.weatherEffect) {
+    val utcOffset = TimeZone.getDefault().getOffset(now) // after a flight, or when summer time begins
+    LaunchedEffect(profile.petName, profile.petSpecies, profile.avatarStyle, profile.birthday, mood, widget.weatherEffect, utcOffset) {
         onShare(profile)
     }
 }
