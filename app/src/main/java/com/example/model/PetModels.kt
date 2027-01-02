@@ -93,6 +93,7 @@ enum class HairStyle(@StringRes val labelRes: Int) {
     SWEPT(R.string.hair_swept),
     BUN(R.string.hair_bun),
     BUNS(R.string.hair_buns),
+    SPACEBUN(R.string.hair_spacebun),
     BRAIDS(R.string.hair_braids),
     BANGS(R.string.hair_bangs),
     PIXIE(R.string.hair_pixie),

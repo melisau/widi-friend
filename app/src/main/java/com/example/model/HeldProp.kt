@@ -25,8 +25,11 @@ enum class HeldProp {
     }
 }
 
-/** Draws [prop] standing upright in a hand at [x], [y]; [u] is the body unit of the character. */
-internal fun CharacterRig.heldProp(prop: HeldProp, x: Float, y: Float, u: Float) {
+/**
+ * Draws [prop] standing upright in a hand at [x], [y]; [u] is the body unit of the character. With
+ * [near], -1..1 for the side on which the arm is, a cup is held by its handle there.
+ */
+internal fun CharacterRig.heldProp(prop: HeldProp, x: Float, y: Float, u: Float, near: Float? = null) {
     if (prop == HeldProp.NONE) return
     val ink = u * 0.045f
     val outline = 0xFF3D2B24.toInt()
@@ -53,8 +56,10 @@ internal fun CharacterRig.heldProp(prop: HeldProp, x: Float, y: Float, u: Float)
         }
         HeldProp.TEA, HeldProp.COFFEE -> {
             val cup = if (prop == HeldProp.TEA) 0xFFE3F3E4.toInt() else 0xFFFFEBD2.toInt()
-            canvas.drawCircle(u * 0.14f, -u * 0.05f, u * 0.065f, line(outline, u * 0.085f))
-            canvas.drawCircle(u * 0.14f, -u * 0.05f, u * 0.065f, line(cup, u * 0.045f))
+            val handle = (near ?: 1f) * u * 0.15f
+            if (near != null) canvas.translate(-handle * 1.25f, u * 0.04f)
+            canvas.drawCircle(handle, -u * 0.05f, u * 0.070f, line(outline, u * 0.085f))
+            canvas.drawCircle(handle, -u * 0.05f, u * 0.070f, line(cup, u * 0.045f))
             canvas.drawRoundRect(-u * 0.14f, -u * 0.17f, u * 0.14f, u * 0.09f, u * 0.05f, u * 0.05f, line(outline, ink))
             canvas.drawRoundRect(-u * 0.14f, -u * 0.17f, u * 0.14f, u * 0.09f, u * 0.05f, u * 0.05f, fill(cup))
             oval(0f, -u * 0.155f, u * 0.115f, u * 0.032f, fill(if (prop == HeldProp.TEA) 0xFFC98A3C.toInt() else 0xFF6F4536.toInt()))
