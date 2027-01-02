@@ -80,17 +80,19 @@ internal class CharacterCard(
 /**
  * A channel whose notifications drop onto the screen, with their own sound and vibration. Android
  * never changes the sound of a channel that exists, so this one takes the place of [formerIds],
- * the latest one first.
+ * the latest one first. It only vibrates if [sound] is null.
  */
 internal class PopupChannel(
     private val id: String,
     private val formerIds: List<String> = emptyList(),
     private val nameRes: Int,
     private val descriptionRes: Int,
-    @param:RawRes private val sound: Int,
+    @param:RawRes private val sound: Int?,
     private val vibration: LongArray,
     /** Instead of [sound]: a file of the app that the phone is allowed to read. */
-    private val soundFile: ((Context) -> Uri)? = null
+    private val soundFile: ((Context) -> Uri)? = null,
+    /** The channel for the same news with another sound. It stays, and its importance counts here too. */
+    private val twin: PopupChannel? = null
 ) {
     fun builder(context: Context): NotificationCompat.Builder {
         ensure(context)
@@ -111,7 +113,8 @@ internal class PopupChannel(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = manager(context)
         // Somebody who made the former channel quiet or switched it off wants this one to be the same
-        val importance = formerIds.firstNotNullOfOrNull { manager.getNotificationChannel(it) }?.importance ?: NotificationManager.IMPORTANCE_HIGH
+        val relatives = formerIds + twin?.let { listOf(it.id) + it.formerIds }.orEmpty()
+        val importance = relatives.firstNotNullOfOrNull { manager.getNotificationChannel(it) }?.importance ?: NotificationManager.IMPORTANCE_HIGH
         // Also when it exists already: Android then only takes over the name and description, in the current language
         val channel = NotificationChannel(id, context.getString(nameRes), importance)
         channel.description = context.getString(descriptionRes)
@@ -131,7 +134,9 @@ internal class PopupChannel(
     private fun manager(context: Context) = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     /** By name, because the numbers of resources change with every version of the app. */
-    private fun soundUri(context: Context): Uri = soundFile?.invoke(context) ?: Uri.Builder()
+    private fun soundUri(context: Context): Uri? = soundFile?.invoke(context) ?: sound?.let { uriOf(context, it) }
+
+    private fun uriOf(context: Context, @RawRes sound: Int): Uri = Uri.Builder()
         .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
         .authority(context.packageName)
         .appendPath("raw")

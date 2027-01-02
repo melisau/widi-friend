@@ -31,6 +31,16 @@ internal object ReminderNotification {
         vibration = ScreenTap.VIBRATION
     )
 
+    /** For owners who switched the sound of the knock off. */
+    private val quiet = PopupChannel(
+        id = "reminders_quiet",
+        nameRes = R.string.reminder_quiet_channel_name,
+        descriptionRes = R.string.reminder_channel_description,
+        sound = null,
+        vibration = ScreenTap.VIBRATION,
+        twin = channel
+    )
+
     fun isAllowed(context: Context) = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     fun show(context: Context, reminder: Reminder, now: Long = System.currentTimeMillis()) {
@@ -41,7 +51,7 @@ internal object ReminderNotification {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val card = cardOf(context, reminder, now)
-        val channel = ReminderVoice.channelFor(context, reminder.message(context), channel)
+        val channel = ReminderVoice.channelFor(context, ReminderVoice.Topic.REMINDER, reminder.message(context), channel, quiet)
         val name = PawsyWidgetState.home(context)?.name ?: context.getString(R.string.app_name)
         val notification = card.builder(context, channel)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
