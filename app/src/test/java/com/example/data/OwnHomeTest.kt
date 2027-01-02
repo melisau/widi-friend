@@ -64,6 +64,18 @@ class OwnHomeTest {
     }
 
     @Test
+    fun `friends learn a birthday only if there is one`() {
+        fun document() = OwnHome.asDocument(OwnHome.current(context, "me", at(14))!!)
+        OwnHome.remember(context, me.copy(birthday = "03-14"))
+        assertEquals("03-14", document()["birthday"])
+        share()
+        OwnHome.remember(context, me)
+        assertFalse("birthday" in document())
+        share()
+        assertEquals(listOf("03-14", null), sent.map { it.birthday })
+    }
+
+    @Test
     fun `a home is sent once until something changes`() {
         OwnHome.remember(context, me)
         share()

@@ -2,6 +2,7 @@ package com.example.data
 
 import com.example.R
 import com.example.model.AvatarStyle
+import com.example.model.Birthday
 import com.example.model.BlockedUser
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
@@ -386,6 +387,30 @@ class PetRepository(
             db.collection("users").document(uid).update(
                 mapOf(
                     "petMood" to mood.serverName,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    /** Null takes it away again. */
+    suspend fun updateBirthday(
+        userId: String,
+        birthday: Birthday?
+    ): Result<Unit> {
+        val path = "users/$userId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Account changed; please retry." }
+            db.collection("users").document(uid).update(
+                mapOf(
+                    "birthday" to (birthday?.encode() ?: FieldValue.delete()),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()

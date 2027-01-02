@@ -35,6 +35,10 @@
           "type": "string",
           "description": "6-character uppercase alphanumeric connect code."
         },
+        "birthday": {
+          "type": "string",
+          "description": "Optional month and day as MM-DD, without a year."
+        },
         "lastVisitorName": {
           "type": "string",
           "description": "Optional name of the latest visiting friend pet."
@@ -256,6 +260,10 @@
           "type": "string",
           "enum": ["NONE", "SNOW", "RAIN", "SUN", "CLOUDS", "MOON"],
           "description": "Weather effect shown on the owner's screen right now."
+        },
+        "birthday": {
+          "type": "string",
+          "description": "Optional month and day as MM-DD, without a year."
         },
         "updatedAt": {
           "type": "string",

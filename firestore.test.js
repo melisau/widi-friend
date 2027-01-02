@@ -6,6 +6,7 @@ const {
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { deleteField } = require("firebase/firestore");
 
 let testEnv;
 const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
@@ -143,6 +144,15 @@ test("User profile enforces owner-only access, schema, and immutable fields", as
       updatedAt: new Date(Date.now() - 1000),
     })
   );
+
+  // Like PetRepository.updateBirthday
+  const mine = aliceDb.collection("users").doc(ALICE_UID);
+  const now = () => new Date(Date.now() - 500);
+  await assertSucceeds(mine.update({ birthday: "03-14", updatedAt: now() }));
+  await assertFails(mine.update({ birthday: "1999-03-14", updatedAt: now() }));
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).update({ birthday: "03-15", updatedAt: now() }));
+  await assertSucceeds(mine.update({ petMood: "HAPPY", updatedAt: now() }));
+  await assertSucceeds(mine.update({ birthday: deleteField(), updatedAt: now() }));
 
   // Immutable friendCode and createdAt rejected
   await assertFails(
@@ -472,6 +482,12 @@ test("A home is written by its owner only and holds nothing but the allowed fiel
   await assertFails(mine.set(home({ updatedAt: new Date(Date.now() + 60000) })));
   const { mood, ...withoutMood } = home();
   await assertFails(mine.set(withoutMood));
+
+  // The birthday is optional and has no year
+  await assertSucceeds(mine.set(home({ birthday: "02-29" })));
+  for (const birthday of ["1999-02-28", "13-01", "00-10", "04-32", "4-3", "", 42, null]) {
+    await assertFails(mine.set(home({ birthday })));
+  }
 
   await assertSucceeds(mine.delete());
 });
