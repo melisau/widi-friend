@@ -26,15 +26,15 @@ import com.example.model.PetSpecies
  * whole square picture of somebody of medium height comes to the middle, or to [at] of the height.
  */
 enum class LookFocus(val zoom: Float, val y: Float, val x: Float = 0.5f, val at: Float = 0.5f) {
-    HEAD(1.55f, 0.39f, at = 0.54f),
+    HEAD(1.62f, 0.36f, at = 0.54f),
     /** Eyes and beards are small. */
-    FACE(2.1f, 0.39f, at = 0.54f),
-    NECK(3f, 0.6f),
-    TOP(2.2f, 0.66f),
-    BOTTOM(2.6f, 0.78f),
+    FACE(2.25f, 0.37f, at = 0.54f),
+    NECK(3.2f, 0.56f),
+    TOP(2.2f, 0.62f),
+    BOTTOM(2.6f, 0.77f),
     FEET(3.4f, 0.85f),
-    RING(4f, 0.7f, x = 0.67f),
-    WRIST(4f, 0.68f, x = 0.33f)
+    RING(4f, 0.67f, x = 0.70f),
+    WRIST(4f, 0.65f, x = 0.31f)
 }
 
 /**
