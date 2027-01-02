@@ -7,13 +7,13 @@ import android.net.Uri
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import com.example.R
 import com.example.model.HeldProp
-import com.example.model.PetSpecies
 import com.example.notifications.CharacterCard
 import com.example.notifications.PopupChannel
 import com.example.pomodoro.Pomodoro
@@ -41,6 +41,11 @@ object ReminderVoice {
     private const val PREFS = "reminder_voice"
     private const val KEY_ON = "on"
     private const val KEY_STATE = "state"
+    private const val KEY_VOICES = "voices"
+    private const val KEY_CHOSEN = "chosen"
+
+    /** Its voices sound the most natural; without it Android takes the phone's own engine. */
+    private const val BEST_ENGINE = "com.google.android.tts"
     private const val FOLDER = "voice"
     private const val OLD_MS = 10 * 60_000L
     private const val SYSTEM_UI = "com.android.systemui"
@@ -60,6 +65,27 @@ object ReminderVoice {
 
     fun state(context: Context): State =
         State.entries.firstOrNull { it.name == prefs(context).getString(KEY_STATE, null) } ?: State.PREPARING
+
+    /** The names of the voices on this phone, the best one first. */
+    fun voices(context: Context): List<String> =
+        prefs(context).getString(KEY_VOICES, null).orEmpty().split('\n').filter { it.isNotEmpty() }
+
+    /** The voice that the owner picked, otherwise the best one. */
+    fun voice(context: Context): String? = voices(context).let { all ->
+        prefs(context).getString(KEY_CHOSEN, null)?.takeIf { it in all } ?: all.firstOrNull()
+    }
+
+    /** From now on the character speaks with [name], and says hello with it. */
+    fun choose(context: Context, name: String) {
+        prefs(context).edit().putString(KEY_CHOSEN, name).putString(KEY_STATE, State.PREPARING.name).apply()
+        prepare(context, whenReady = { sayHello(context) })
+    }
+
+    /** The owner goes to add voices: everything is recorded anew when the app is opened again. */
+    fun lookAgain(context: Context) {
+        prefs(context).edit().putString(KEY_STATE, State.PREPARING.name).apply()
+        folder(context).deleteRecursively()
+    }
 
     /** Switched on, the character introduces itself, which also shows whether it can be heard. */
     fun turn(context: Context, on: Boolean) {
@@ -164,17 +190,16 @@ object ReminderVoice {
             if (!failed) whenReady()
         }
 
-        engine = TextToSpeech(context) { status ->
+        val onReady = TextToSpeech.OnInitListener { status ->
             // Not on the main thread: looking for the voices takes a moment
             thread(name = "reminder_voice") {
                 val voice = engine
                 val language = language(context)
-                if (status != TextToSpeech.SUCCESS || voice == null || voice.setLanguage(language) < TextToSpeech.LANG_AVAILABLE || !staysOnPhone(voice, language)) {
+                if (status != TextToSpeech.SUCCESS || voice == null || voice.setLanguage(language) < TextToSpeech.LANG_AVAILABLE || !takeVoice(context, voice, language)) {
                     voice?.shutdown()
                     finish(context, State.NO_VOICE)
                     return@thread
                 }
-                voice.setPitch(pitch(context))
                 voice.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
                     override fun onDone(utteranceId: String?) = answered(utteranceId, true)
@@ -188,13 +213,25 @@ object ReminderVoice {
                 }
             }
         }
+        engine = TextToSpeech(context, onReady, BEST_ENGINE)
     }
 
-    /** Reminders are private: a voice that sends the words over the internet is not used. */
-    private fun staysOnPhone(engine: TextToSpeech, language: Locale): Boolean {
-        if (engine.voice?.isNetworkConnectionRequired != true) return true
-        val local = engine.voices.orEmpty().firstOrNull { it.locale.language == language.language && !it.isNetworkConnectionRequired }
-        return local != null && engine.setVoice(local) == TextToSpeech.SUCCESS
+    /**
+     * Takes the chosen voice or the best one, as it is: another pitch makes every voice sound like a
+     * robot. Reminders are private, so a voice that sends the words over the internet is not used.
+     */
+    private fun takeVoice(context: Context, engine: TextToSpeech, language: Locale): Boolean {
+        val usable = engine.voices.orEmpty().filterNotNull().filter {
+            it.locale.language == language.language && !it.isNetworkConnectionRequired &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+        }
+        // "tr-TR-language" is only another name for one of the others
+        val voices = usable.filterNot { it.name.endsWith("-language") }.ifEmpty { usable }
+            .sortedWith(compareByDescending<Voice> { it.quality }.thenBy { it.name })
+        prefs(context).edit().putString(KEY_VOICES, voices.joinToString("\n") { it.name }).apply()
+        val name = voice(context)
+        val voice = voices.firstOrNull { it.name == name } ?: return engine.voice?.isNetworkConnectionRequired != true
+        return engine.setVoice(voice) == TextToSpeech.SUCCESS
     }
 
     private fun save(part: File, target: File): Boolean = try {
@@ -209,12 +246,6 @@ object ReminderVoice {
     private fun language(context: Context): Locale =
         Locale.forLanguageTag(context.getString(R.string.voice_language))
 
-    private fun pitch(context: Context): Float = when (PawsyWidgetState.home(context)?.species) {
-        PetSpecies.BOY -> 0.85f
-        PetSpecies.GIRL, null -> 1.15f
-        else -> 1.45f
-    }
-
     private fun folder(context: Context) = File(context.filesDir, FOLDER)
 
     /** What the notification plays. Its channel can never get another address, so the content changes. */
@@ -223,7 +254,7 @@ object ReminderVoice {
     private fun playedUri(context: Context): Uri = Uri.parse("content://${context.packageName}.voice/$FOLDER/now.wav")
 
     internal fun recording(context: Context, text: String): File {
-        val key = "${language(context)}|${pitch(context)}|$text"
+        val key = "${language(context)}|${prefs(context).getString(KEY_CHOSEN, null)}|$text"
         val hash = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).take(12).joinToString("") { "%02x".format(it) }
         return File(folder(context), "$hash.wav")
     }

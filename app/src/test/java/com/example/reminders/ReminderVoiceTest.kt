@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import androidx.test.core.app.ApplicationProvider
 import com.example.R
 import org.robolectric.shadows.ShadowTextToSpeech
@@ -99,6 +100,37 @@ class ReminderVoiceTest {
         assertTrue(ReminderVoice.recording(context, "Vitamin D").exists())
         val hello = shadowOf(manager).allNotifications.single()
         assertEquals("It can be heard at once", "reminders_voice", hello.channelId)
+    }
+
+    private fun voice(name: String, quality: Int, online: Boolean = false, language: String = "en", vararg features: String) =
+        ShadowTextToSpeech.addVoice(Voice(name, Locale.forLanguageTag(language), quality, Voice.LATENCY_NORMAL, online, setOf(*features)))
+
+    /** Lets the phone's voice record everything and returns the one it used. */
+    private fun recordedWith(start: () -> Unit): String {
+        manager.cancelAll()
+        start()
+        val engine = ShadowTextToSpeech.getLastTextToSpeechInstance()
+        shadowOf(engine).simulateSynthesizeToFileResult(TextToSpeech.SUCCESS)
+        shadowOf(engine).onInitListener.onInit(TextToSpeech.SUCCESS)
+        val end = System.currentTimeMillis() + 5_000
+        while (shadowOf(manager).size() == 0 && System.currentTimeMillis() < end) Thread.sleep(10)
+        assertEquals("It says hello", 1, shadowOf(manager).size())
+        return shadowOf(engine).currentVoice.name
+    }
+
+    @Test
+    fun `the best voice that stays on the phone speaks, until another one is picked`() {
+        ShadowTextToSpeech.addLanguageAvailability(Locale.forLanguageTag("en"))
+        voice("en-language", Voice.QUALITY_VERY_HIGH)
+        voice("plain", Voice.QUALITY_NORMAL)
+        voice("good", Voice.QUALITY_HIGH)
+        voice("online", Voice.QUALITY_VERY_HIGH, online = true)
+        voice("turkish", Voice.QUALITY_VERY_HIGH, language = "tr")
+        voice("missing", Voice.QUALITY_VERY_HIGH, features = arrayOf(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
+        assertEquals("good", recordedWith { ReminderVoice.turn(context, true) })
+        assertEquals(listOf("good", "plain"), ReminderVoice.voices(context))
+        assertEquals("plain", recordedWith { ReminderVoice.choose(context, "plain") })
+        assertEquals("plain", ReminderVoice.voice(context))
     }
 
     @Test

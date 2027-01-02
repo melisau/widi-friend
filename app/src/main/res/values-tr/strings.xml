@@ -646,7 +646,7 @@
     <string name="voice_preparing">Ses hazırlanıyor...</string>
     <string name="voice_missing">Telefonunda Türkçe konuşma sesi yok. Yükleyene kadar yalnızca tıklatma sesi gelir.</string>
     <string name="voice_install">Yükle</string>
-    <string name="voice_hello">Merhaba, ben %1$s! Sesim bu.</string>
+    <string name="voice_hello">Merhaba, ben %1$s! Zamanı gelince sana böyle sesleneceğim.</string>
     <string name="voice_channel_name">Sesli hatırlatmalar</string>
     <string name="voice_channel_description">Karakterinin yüksek sesle söylediği hatırlatmalar ve pomodoro.</string>
     <string name="pomodoro_title">Pomodoro zamanlayıcı</string>
@@ -703,4 +703,7 @@
     <string name="birthday_friend_wished">%1$s için kutlaman yola çıktı!</string>
     <string name="birthday_celebrate">Kutla</string>
     <string name="birthday_replay">Kutlamayı yeniden oynat</string>
+    <string name="voice_number">Ses %1$d</string>
+    <string name="voice_more">Daha fazla ses</string>
+    <string name="pomodoro_widget_paused">Durdu %1$s</string>
 </resources>
