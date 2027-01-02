@@ -20,7 +20,7 @@ class AvatarStyleTest {
             ClothColor.entries.map { AvatarStyle(bottomColor = it) } + ClothColor.entries.map { AvatarStyle(shoeColor = it) } +
             HairExtra.entries.map { AvatarStyle(hairExtra = it) } + ExtraColor.entries.map { AvatarStyle(extraColor = it) } +
             Necklace.entries.map { AvatarStyle(necklace = it) } + Ring.entries.map { AvatarStyle(ring = it) } +
-            Bracelet.entries.map { AvatarStyle(bracelet = it) } + JewelColor.entries.map { AvatarStyle(jewelColor = it) } + OutfitColor.entries.map { AvatarStyle(outfitColor = it) } + ReadyCharacter.all.map { it.style }
+            Bracelet.entries.map { AvatarStyle(bracelet = it) } + JewelColor.entries.map { AvatarStyle(jewelColor = it) } + Figure.entries.map { AvatarStyle(figure = it) } + Bag.entries.map { AvatarStyle(bag = it) } + OutfitColor.entries.map { AvatarStyle(outfitColor = it) } + ReadyCharacter.all.map { it.style }
         for (look in looks) for (species in listOf(PetSpecies.GIRL, PetSpecies.BOY)) {
             assertEquals(look, AvatarStyle.decode(look.encode(), species))
         }
@@ -55,7 +55,7 @@ class AvatarStyleTest {
         val length = longest(HairStyle.entries.map { it.name }) + longest(HairColor.entries.map { it.name }) +
             longest(HeightType.entries.map { it.name }) + longest(OutfitColor.entries.map { it.name }) + longest(SkinTone.entries.map { it.name }) + 1 +
             longest(EyeShape.entries.map { it.code }) + longest(EyeColor.entries.map { it.code }) + longest(Glasses.entries.map { it.code }) +
-            longest(FrameColor.entries.map { it.code }) + longest(Beard.entries.map { it.code }) + 5 + 6 + 12
+            longest(FrameColor.entries.map { it.code }) + longest(Beard.entries.map { it.code }) + 6 + 7 + 12
         assertTrue("$length", length <= 80)
     }
 
@@ -65,7 +65,7 @@ class AvatarStyleTest {
             listOf(
                 TopStyle.entries.map { it.code }, BottomStyle.entries.map { it.code }, ShoeStyle.entries.map { it.code }, ClothColor.entries.map { it.code },
                 HairExtra.entries.map { it.code }, ExtraColor.entries.map { it.code }, Necklace.entries.map { it.code }, Ring.entries.map { it.code },
-                Bracelet.entries.map { it.code }, JewelColor.entries.map { it.code }
+                Bracelet.entries.map { it.code }, JewelColor.entries.map { it.code }, Figure.entries.map { it.code }, Bag.entries.map { it.code }
             ).map { codes -> codes.map(Char::toString) }
         codes.forEach { assertEquals(it, it.distinct()) }
         assertEquals(ReadyCharacter.all.size, ReadyCharacter.all.map { it.key }.toSet().size)

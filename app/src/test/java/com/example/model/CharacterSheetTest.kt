@@ -228,9 +228,9 @@ class CharacterSheetTest {
                 )
                 val pixels = IntArray(size * size).also { bitmap.getPixels(it, 0, size, 0, 0, size, size) }
                 val name = "$species ${style.hairStyle} at $yaw degrees"
-                // From the crown to the hips on the middle line everything is opaque
+                // From the crown to the hips, which an adult has higher up, everything is opaque on the middle line
                 val top = (0 until size).first { Color.alpha(pixels[it * size + size / 2]) > 250 }
-                for (y in top..(size * 0.72f).toInt()) {
+                for (y in top..(size * (if (style.figure == Figure.ADULT) 0.62f else 0.72f)).toInt()) {
                     assertTrue("$name: hole at $y", Color.alpha(pixels[y * size + size / 2]) > 250)
                 }
                 previous?.let { old ->

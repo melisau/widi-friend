@@ -654,4 +654,13 @@
     <string name="pomodoro_line_focus">%1$d min. I\'m right here!</string>
     <string name="pomodoro_line_break">Well done! Rest for %1$d min.</string>
     <string name="pomodoro_line_done">All rounds done. So proud!</string>
+    <string name="top_blouse">Blouse</string>
+    <string name="figure_small">Little</string>
+    <string name="figure_adult">Adult</string>
+    <string name="hair_halfwave">Half up, wavy</string>
+    <string name="look_bag">Bag</string>
+    <string name="top_overshirt">Open shirt</string>
+    <string name="hair_tousled">Tousled fringe</string>
+    <string name="hair_combed">Combed back</string>
+    <string name="hair_flow">Neck length</string>
 </resources>

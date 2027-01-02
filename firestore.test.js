@@ -408,7 +408,7 @@ test("Strangers and one-sided friends cannot send visits", async () => {
 const home = (changes = {}) => ({
   petName: "Leo",
   petSpecies: "BOY",
-  avatarStyle: "PONYTAIL|DARK_BROWN|MEDIUM|CHARCOAL|MEDIUM|2|B|GR|R|GO|N|CTUSU|NPFNNG",
+  avatarStyle: "PONYTAIL|DARK_BROWN|MEDIUM|CHARCOAL|MEDIUM|2|B|GR|R|GO|N|CTUSUA|NPFNNGB",
   mood: "WORKING",
   weatherEffect: "RAIN",
   updatedAt: new Date(Date.now() - 1000),
@@ -517,7 +517,7 @@ test("Interactions enforce participant isolation, valid types, status lock, and 
     senderPetSpecies: "GIRL",
     senderOwnerLabel: "Alice",
     senderFriendCode: "PAW123",
-    senderAvatarStyle: "PONYTAIL|DARK_BROWN|MEDIUM|CHARCOAL|MEDIUM|2|B|GR|R|GO|N|CTUSU|NPFNNG",
+    senderAvatarStyle: "PONYTAIL|DARK_BROWN|MEDIUM|CHARCOAL|MEDIUM|2|B|GR|R|GO|N|CTUSUA|NPFNNGB",
     recipientPetName: "Leo",
     type: "VISIT",
     note: "Knock knock!",

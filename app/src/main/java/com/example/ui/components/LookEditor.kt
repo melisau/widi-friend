@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AvatarStyle
+import com.example.model.Bag
 import com.example.model.Beard
 import com.example.model.BottomStyle
 import com.example.model.Bracelet
@@ -48,6 +49,7 @@ import com.example.model.ClothColor
 import com.example.model.ExtraColor
 import com.example.model.EyeColor
 import com.example.model.EyeShape
+import com.example.model.Figure
 import com.example.model.FrameColor
 import com.example.model.Glasses
 import com.example.model.HairColor
@@ -74,7 +76,7 @@ private enum class ClothesPart(@StringRes val labelRes: Int) {
 }
 
 private enum class ExtrasPart(@StringRes val labelRes: Int) {
-    HAIR_EXTRA(R.string.look_hair_extra), NECKLACE(R.string.look_necklace), RING(R.string.look_ring), BRACELET(R.string.look_bracelet)
+    HAIR_EXTRA(R.string.look_hair_extra), BAG(R.string.look_bag), NECKLACE(R.string.look_necklace), RING(R.string.look_ring), BRACELET(R.string.look_bracelet)
 }
 
 /** Everything about the look of a human character, one part at a time. */
@@ -119,6 +121,7 @@ fun LookEditor(species: PetSpecies, style: AvatarStyle, onChange: (AvatarStyle) 
                     }
                 }
                 LookTab.BODY -> {
+                    Looks(species, Figure.entries, style.figure, "figure", { it.labelRes }, null, onChange) { style.copy(figure = it) }
                     OptionRow(HeightType.entries, style.height, spacing = 8) { height ->
                         ChoicePill(
                             label = stringResource(height.labelRes),
@@ -170,6 +173,10 @@ private fun Extras(species: PetSpecies, style: AvatarStyle, onChange: (AvatarSty
             }
             false
         }
+        ExtrasPart.BAG -> {
+            Looks(species, Bag.entries, style.bag, "bag", { it.labelRes }, LookFocus.BOTTOM, onChange) { style.copy(bag = it) }
+            false
+        }
         ExtrasPart.NECKLACE -> {
             Looks(species, Necklace.entries, style.necklace, "necklace", { it.labelRes }, LookFocus.NECK, onChange) { style.copy(necklace = it) }
             style.necklace != Necklace.NONE
@@ -202,7 +209,7 @@ private fun <T : Enum<T>> Parts(parts: List<T>, chosen: T, label: (T) -> Int, on
 /** Choices shown on the character itself, each picture [shown] with the change that the choice makes. */
 @Composable
 private fun <T : Enum<T>> Looks(
-    species: PetSpecies, options: List<T>, chosen: T?, tag: String, label: (T) -> Int, focus: LookFocus,
+    species: PetSpecies, options: List<T>, chosen: T?, tag: String, label: (T) -> Int, focus: LookFocus?,
     onChange: (AvatarStyle) -> Unit, shown: (AvatarStyle) -> AvatarStyle = { it }, with: (T) -> AvatarStyle
 ) = OptionRow(options, chosen, spacing = 4) { option ->
     AvatarChoice(

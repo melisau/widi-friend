@@ -653,4 +653,13 @@
     <string name="pomodoro_line_focus">%1$d dakika, yanındayım!</string>
     <string name="pomodoro_line_break">Aferin! %1$d dakika dinlen.</string>
     <string name="pomodoro_line_done">Bütün turlar bitti, bravo!</string>
+    <string name="top_blouse">Bluz</string>
+    <string name="figure_small">Minik</string>
+    <string name="figure_adult">Yetişkin</string>
+    <string name="hair_halfwave">Yarım toplu</string>
+    <string name="look_bag">Çanta</string>
+    <string name="top_overshirt">Açık gömlek</string>
+    <string name="hair_tousled">Dağınık kâkül</string>
+    <string name="hair_combed">Geriye taralı</string>
+    <string name="hair_flow">Enseye uzun</string>
 </resources>

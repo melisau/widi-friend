@@ -88,6 +88,9 @@ enum class HairStyle(@StringRes val labelRes: Int) {
     PONYTAIL(R.string.hair_ponytail),
     MESSY(R.string.hair_messy),
     SHORT(R.string.hair_short),
+    TOUSLED(R.string.hair_tousled),
+    COMBED(R.string.hair_combed),
+    FLOW(R.string.hair_flow),
     CURLY(R.string.hair_curly),
     SPIKY(R.string.hair_spiky),
     SWEPT(R.string.hair_swept),
@@ -103,6 +106,7 @@ enum class HairStyle(@StringRes val labelRes: Int) {
     AFRO(R.string.hair_afro),
     TAILS(R.string.hair_tails),
     HALFUP(R.string.hair_halfup),
+    HALFWAVE(R.string.hair_halfwave),
     LOWBUN(R.string.hair_lowbun),
     MERMAID(R.string.hair_mermaid),
     PLAIT(R.string.hair_plait),
@@ -214,7 +218,9 @@ data class AvatarStyle(
     val necklace: Necklace = Necklace.NONE,
     val ring: Ring = Ring.NONE,
     val bracelet: Bracelet = Bracelet.NONE,
-    val jewelColor: JewelColor = JewelColor.GOLD
+    val jewelColor: JewelColor = JewelColor.GOLD,
+    val figure: Figure = Figure.SMALL,
+    val bag: Bag = Bag.NONE
 ) {
     /**
      * At most 80 characters, which is what firestore.rules accept. The "2" marks styles saved since the
@@ -225,8 +231,8 @@ data class AvatarStyle(
         "${hairStyle.name}|${hairColor.name}|${height.name}|${outfitColor.name}|${skinTone.name}|2|" +
             "${eyeShape.code}|${eyeColor.code}|${glasses.code}|${frameColor.code}|${beard.code}|" +
             // One letter each without separators: clothes, then what is worn with them
-            "${top.code}${bottom.code}${bottomColor.code}${shoes.code}${shoeColor.code}|" +
-            "${hairExtra.code}${extraColor.code}${necklace.code}${ring.code}${bracelet.code}${jewelColor.code}"
+            "${top.code}${bottom.code}${bottomColor.code}${shoes.code}${shoeColor.code}${if (figure == Figure.SMALL) "" else figure.code}|" +
+            "${hairExtra.code}${extraColor.code}${necklace.code}${ring.code}${bracelet.code}${jewelColor.code}${if (bag == Bag.NONE) "" else bag.code}"
 
     companion object {
         // Saved automatically before the default looks changed, so nobody picked them on purpose.
@@ -281,7 +287,9 @@ data class AvatarStyle(
                 necklace = Necklace.fromCode(worn.getOrNull(2), def.necklace),
                 ring = Ring.fromCode(worn.getOrNull(3), def.ring),
                 bracelet = Bracelet.fromCode(worn.getOrNull(4), def.bracelet),
-                jewelColor = JewelColor.fromCode(worn.getOrNull(5), def.jewelColor)
+                jewelColor = JewelColor.fromCode(worn.getOrNull(5), def.jewelColor),
+                figure = Figure.fromCode(clothes.getOrNull(5)),
+                bag = Bag.fromCode(worn.getOrNull(6))
             )
         }
     }

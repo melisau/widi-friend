@@ -71,6 +71,20 @@ enum class Bracelet(val code: Char, @StringRes val labelRes: Int) {
     }
 }
 
+/** A bag over the shoulder. Nothing is saved for [NONE]. */
+enum class Bag(val code: Char, @StringRes val labelRes: Int, val hex: Int) {
+    NONE('N', R.string.extra_none, 0),
+    BEIGE('B', R.string.cloth_beige, 0xFFDCC5A3.toInt()),
+    BROWN('R', R.string.cloth_brown, 0xFF94633F.toInt()),
+    BLACK('K', R.string.cloth_black, 0xFF3A3742.toInt()),
+    RED('E', R.string.cloth_red, 0xFFC93F4C.toInt()),
+    PINK('P', R.string.cloth_pink, 0xFFEB8FB0.toInt());
+
+    companion object {
+        fun fromCode(code: Char?): Bag = entries.firstOrNull { it.code == code } ?: NONE
+    }
+}
+
 /** The metal of necklace, ring and bracelet. */
 enum class JewelColor(val code: Char, @StringRes val labelRes: Int, val hex: Int) {
     GOLD('G', R.string.jewel_gold, 0xFFE0AE3E.toInt()),
