@@ -447,6 +447,13 @@
     <string name="widget_sleeping">%1$s uyuyor</string>
     <string name="widget_start">Öp, Çal ya da Yürü düğmesine dokun!</string>
     <string name="widget_your_friend">Arkadaşın</string>
+    <string name="loved_one_title">Hep yanında</string>
+    <string name="loved_one_switch">Sevdiğin kişiyi widget\'ta göster</string>
+    <string name="loved_one_about">Karakteri, modu ve yerel saatiyle hep seninkinin yanında durur.</string>
+    <string name="loved_one_no_friends">Önce bir arkadaş ekle, sonra onu burada seçebilirsin.</string>
+    <string name="loved_one_label">Ona ne diyorsun?</string>
+    <string name="loved_one_label_hint">Bu adı yalnızca sen görürsün.</string>
+    <string name="loved_one_no_time">Yerel saati, o uygulamanın yeni sürümünü açınca görünür.</string>
     <string name="settings_title">Karakter ve widget</string>
     <string name="settings_preview">Widget</string>
     <string name="settings_pin_help">Eklemek için ana ekrana uzun bas → Widget\'lar → widifriend!</string>
@@ -625,15 +632,15 @@
     <string name="delete_not_confirmed">Hesabın doğrulanamadı, hiçbir şey silinmedi.</string>
     <string name="privacy_title">Gizlilik</string>
     <string name="privacy_what_title">Hangi bilgiler saklanır</string>
-    <string name="privacy_what_text">Google hesabından adın, e-posta adresin ve profil resminin adresi. Uygulamadan karakterin, takma adın, modun, eklediysen doğum günün (gün ve ay), arkadaş kodun, arkadaşların, isteklerin, engellediklerin ve gönderip aldığın ziyaretler ile notları. Ziyaretleri hemen haber verebilmek için bu telefondaki kurulumun kimlik numarası.</string>
+    <string name="privacy_what_text">Google hesabından adın, e-posta adresin ve profil resminin adresi. Uygulamadan karakterin, takma adın, modun, eklediysen doğum günün (gün ve ay), bir arkadaşınla eklediğin kavuşma günü ve yıldönümü, arkadaş kodun, arkadaşların, isteklerin, engellediklerin ve gönderip aldığın ziyaretler ile notları. Ziyaretleri hemen haber verebilmek için bu telefondaki kurulumun kimlik numarası.</string>
     <string name="privacy_who_title">Kim görür</string>
-    <string name="privacy_who_text">Arkadaş kodunu bilen kişi karakterini ve takma adını görür. Onayladığın arkadaşların ayrıca modunu, havanı, doğum gününü ve onlara gönderdiklerini görür. E-posta adresini ve kimi engellediğini uygulamada kimse görmez.</string>
+    <string name="privacy_who_text">Arkadaş kodunu bilen kişi karakterini ve takma adını görür. Onayladığın arkadaşların ayrıca modunu, havanı, yerel saatini, doğum gününü ve onlara gönderdiklerini görür. Kavuşma gününü ve yıldönümünü yalnızca paylaştığın arkadaşın görür. E-posta adresini ve kimi engellediğini uygulamada kimse görmez.</string>
     <string name="privacy_where_title">Nerede durur</string>
     <string name="privacy_where_text">Uygulamanın giriş ve veri için kullandığı Google Firebase sunucularında. Ziyaret ve arkadaşlık isteği bildirimleri uygulamanın kendi sunucusundan geçer, orada saklanmaz. Uygulamada reklam ve kullanım takibi yoktur, verilerin satılmaz.</string>
     <string name="privacy_place_title">Konum</string>
-    <string name="privacy_place_text">Yalnızca bulunduğun yerin havasını açarsan kullanılır. Yerin yaklaşık 10 kilometreye yuvarlanır, hava durumu için Open-Meteo.com\'a gönderilir ve bu telefonda saklanır. Arkadaşların havayı görür, yerini görmez.</string>
+    <string name="privacy_place_text">Yalnızca bulunduğun yerin havasını açarsan kullanılır. Yerin yaklaşık 10 kilometreye yuvarlanır, hava durumu için Open-Meteo.com\'a gönderilir ve bu telefonda saklanır. Arkadaşların havayı ve telefonunun saatini görür, yerini görmez.</string>
     <string name="privacy_phone_title">Yalnızca bu telefonda</string>
-    <string name="privacy_phone_text">Hatırlatmaların sunucuya hiç gönderilmez.</string>
+    <string name="privacy_phone_text">Hatırlatmaların ve widget\'ta kimi hangi adla gösterdiğin sunucuya hiç gönderilmez.</string>
     <string name="privacy_delete_title">Verilerini silmek</string>
     <string name="privacy_delete_text">Widget sekmesi, Hesap, Hesabımı sil. Burada sayılanların hepsi arkadaşlarındakiler dahil hemen silinir. Başka bir telefondan gönderdiğin ve yanıtlanmamış arkadaşlık istekleri, karşındaki reddedene kadar onda kalabilir.</string>
     <plurals name="streak_days">
@@ -688,6 +695,42 @@
     <!-- Birthday -->
     <string name="wish_birthday">Doğum günün kutlu olsun</string>
     <string name="wish_note_birthday">Doğum günün kutlu olsun! Yeni yaşın harika geçsin!</string>
+    <string name="days_title">Özel günleriniz</string>
+    <string name="days_reunion">Kavuşma günü</string>
+    <string name="days_reunion_add">Kavuşma gününü ekle</string>
+    <string name="days_reunion_about">Günleri ikiniz de burada ve widget\'ta sayarsınız.</string>
+    <string name="days_reunion_today">Bugün kavuşma günü!</string>
+    <string name="days_anniversary">Her şeyin başladığı gün</string>
+    <string name="days_anniversary_add">Yıldönümü ekle</string>
+    <string name="days_anniversary_about">Her şeyin başladığı gün, örneğin düğün günü.</string>
+    <string name="days_birthday_today">Bugün doğum günü!</string>
+    <string name="days_today">bugün!</string>
+    <string name="days_of_friend">%1$s: %2$s</string>
+    <string name="days_both">Bu günleri %1$s ile birlikte görür ve değiştirirsiniz.</string>
+    <string name="days_remove">Kaldır</string>
+    <string name="days_saved">Kaydedildi! %1$s ile birlikte sayıyorsunuz.</string>
+    <string name="days_removed">Gün kaldırıldı.</string>
+    <string name="days_failed">Gün kaydedilemedi. Lütfen daha sonra yeniden dene.</string>
+    <plurals name="days_to_reunion">
+        <item quantity="one">Kavuşmaya %1$d gün</item>
+        <item quantity="other">Kavuşmaya %1$d gün</item>
+    </plurals>
+    <plurals name="days_to_anniversary">
+        <item quantity="one">Yıldönümüne %1$d gün</item>
+        <item quantity="other">Yıldönümüne %1$d gün</item>
+    </plurals>
+    <plurals name="days_anniversary_today">
+        <item quantity="one">Bugün %1$d. yıldönümünüz!</item>
+        <item quantity="other">Bugün %1$d. yıldönümünüz!</item>
+    </plurals>
+    <plurals name="days_to_birthday">
+        <item quantity="one">Doğum gününe %1$d gün</item>
+        <item quantity="other">Doğum gününe %1$d gün</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">%1$d gün</item>
+        <item quantity="other">%1$d gün</item>
+    </plurals>
     <string name="birthday_title">Doğum günün</string>
     <string name="birthday_about">Gün ve ay yeter. O gün sana ve onayladığın arkadaşlarına pasta, hediye ve havai fişek çıkar.</string>
     <string name="birthday_add">Doğum gününü ekle</string>

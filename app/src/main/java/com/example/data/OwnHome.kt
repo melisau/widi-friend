@@ -9,6 +9,7 @@ import com.example.widget.PawsyWidgetState
 import com.google.firebase.firestore.FieldValue
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.TimeZone
 
 /**
  * The own home as friends see it: the same mood and weather as on the own screen. The app remembers
@@ -55,7 +56,8 @@ object OwnHome {
             avatarStyle = prefs.getString(KEY_STYLE, null),
             mood = DayRhythm.shownMood(PetMood.fromRaw(prefs.getString(KEY_MOOD, null)), widget.moodAt, now).name,
             weatherEffect = widget.weatherEffect.name,
-            birthday = prefs.getString(KEY_BIRTHDAY, null)
+            birthday = prefs.getString(KEY_BIRTHDAY, null),
+            utcOffset = TimeZone.getDefault().getOffset(now) / 60_000
         )
     }
 
@@ -80,6 +82,7 @@ object OwnHome {
         "mood" to home.moodEnum.name,
         "weatherEffect" to home.weatherEnum.name,
         home.birthday?.let { "birthday" to it },
+        home.utcOffset?.let { "utcOffset" to it },
         "updatedAt" to FieldValue.serverTimestamp()
     ).toMap()
 }

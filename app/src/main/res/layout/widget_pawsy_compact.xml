@@ -55,6 +55,25 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
+        <!-- Days until the next reunion, anniversary or birthday -->
+        <TextView
+            android:id="@+id/widget_countdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_widget_pill"
+            android:drawablePadding="4dp"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:paddingLeft="7dp"
+            android:paddingTop="2dp"
+            android:paddingRight="7dp"
+            android:paddingBottom="2dp"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/widget_btn_done"
             android:layout_width="wrap_content"
@@ -73,11 +92,25 @@
     </LinearLayout>
 
     <!-- Wide transparent walking stage where the 3D character walks directly on the phone wallpaper -->
-    <include
-        layout="@layout/widget_stage"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <include
+            layout="@layout/widget_stage"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+        <!-- Only if the owner has chosen somebody, see LovedOnes -->
+        <include
+            layout="@layout/widget_loved_one"
+            android:layout_width="72dp"
+            android:layout_height="match_parent" />
+    </LinearLayout>
 
     <!-- Small sizes: clear icon buttons that always fit; tapping the friend knocks -->
     <LinearLayout
