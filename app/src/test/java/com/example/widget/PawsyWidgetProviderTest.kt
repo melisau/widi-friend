@@ -27,6 +27,10 @@ import com.example.model.ReactionType
 import com.example.model.WeatherEffect
 import com.example.pomodoro.Pomodoro
 import com.example.pomodoro.PomodoroPlan
+import com.example.data.DaysTogether
+import com.example.model.CalendarDay
+import com.example.model.FriendDays
+import com.example.model.dayNumber
 import com.example.reminders.Reminder
 import com.example.reminders.ReminderKind
 import com.example.reminders.Reminders
@@ -462,6 +466,38 @@ class PawsyWidgetProviderTest {
         Pomodoro.stop(context)
         waitUntilDrawn()
         assertEquals(View.GONE, pomodoro().visibility)
+    }
+
+    private fun countdown() = view().findViewById<TextView>(R.id.widget_countdown)
+    private fun reunionIn(days: Int) = CalendarDay.of(dayNumber(System.currentTimeMillis()) + days).encode()
+
+    @Test
+    @Config(shadows = [PartialUpdates::class], qualifiers = "tr")
+    fun `counts down to the reunion next to the label`() {
+        assertEquals(View.GONE, countdown().visibility)
+        val before = picture()
+        DaysTogether.save(context, "me", listOf(FriendDays("leo", "Leo", reunion = reunionIn(12))))
+        waitUntilDrawn()
+        assertEquals(View.VISIBLE, countdown().visibility)
+        assertEquals("Kavuşmaya 12 gün", countdown().text.toString())
+        assertEquals("Leo: Kavuşmaya 12 gün", countdown().contentDescription)
+        assertSame("The character goes on undisturbed", before, picture())
+
+        save("Changed")
+        waitFor { message() == "Changed" }
+        waitUntilDrawn()
+        assertEquals("It stays when the character is drawn again", View.VISIBLE, countdown().visibility)
+
+        Pomodoro.start(context, PomodoroPlan())
+        waitUntilDrawn()
+        assertEquals("A pomodoro needs the place", View.GONE, countdown().visibility)
+        Pomodoro.stop(context)
+        waitUntilDrawn()
+        assertEquals(View.VISIBLE, countdown().visibility)
+
+        DaysTogether.save(context, "me", emptyList())
+        waitUntilDrawn()
+        assertEquals(View.GONE, countdown().visibility)
     }
 
     private fun view(): View = shadowOf(manager).getViewFor(widgetId)
