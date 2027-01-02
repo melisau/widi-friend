@@ -56,6 +56,9 @@ import com.example.ui.components.AvatarChoice
 import com.example.ui.components.ChoicePill
 import com.example.ui.components.CircleChoice
 import com.example.ui.components.InteractivePetStage
+import com.example.ui.components.PomodoroButton
+import com.example.ui.components.PomodoroCard
+import com.example.ui.components.PomodoroSheet
 import com.example.ui.components.ReactionGrid
 import com.example.ui.components.ReminderButton
 import com.example.ui.components.ReminderCard
@@ -67,6 +70,7 @@ import com.example.ui.components.StreakReminder
 import com.example.ui.components.fieldColors
 import com.example.ui.components.icon
 import com.example.ui.components.rememberNow
+import com.example.ui.components.rememberPomodoro
 import com.example.ui.components.rememberReminders
 import com.example.ui.components.rememberWidgetState
 
@@ -93,7 +97,9 @@ fun HomePetScreen(
     val widget by rememberWidgetState()
     val now by rememberNow()
     val reminders by rememberReminders()
+    val pomodoro by rememberPomodoro()
     var showReminders by remember { mutableStateOf(false) }
+    var showPomodoro by remember { mutableStateOf(false) }
     // At night and in the morning it follows the hour, until a mood is picked
     val shownMood = DayRhythm.shownMood(profile.moodEnum, widget.moodAt, now)
     var customNote by rememberSaveable { mutableStateOf("") }
@@ -108,6 +114,7 @@ fun HomePetScreen(
     }
 
     if (showReminders) ReminderSheet(profile.petName, reminders, onDismiss = { showReminders = false })
+    if (showPomodoro) PomodoroSheet(profile.petName, pomodoro, onDismiss = { showPomodoro = false })
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -119,6 +126,7 @@ fun HomePetScreen(
         ) {
             item {
                 ScreenHeader("widifriend") {
+                    PomodoroButton(isRunning = pomodoro != null, onClick = { showPomodoro = true })
                     ReminderButton(reminders, onClick = { showReminders = true })
                 }
             }
@@ -191,6 +199,8 @@ fun HomePetScreen(
             widget.reminder?.let { due ->
                 item { ReminderCard(profile.petName, due, onOpen = { showReminders = true }) }
             }
+
+            pomodoro?.let { running -> item { PomodoroCard(running) } }
 
             item {
                 if (friends.isEmpty() && friendsLoaded) ConnectCard(onGoToFriends)

@@ -7,6 +7,9 @@ import com.example.model.PetMood
 import com.example.model.UserProfile
 import com.example.reminders.Reminder
 import com.example.reminders.ReminderKind
+import com.example.pomodoro.Pomodoro
+import com.example.pomodoro.PomodoroPlan
+import com.example.reminders.ReminderVoice
 import com.example.reminders.Reminders
 import com.example.widget.PawsyWidgetState
 import org.junit.Assert.assertEquals
@@ -25,6 +28,8 @@ class LocalDataTest {
     fun `nothing of a deleted account stays on the phone`() {
         val profile = UserProfile(userId = "me", petName = "Rex", petSpecies = "BOY")
         Reminders.save(context, Reminder.suggestion(ReminderKind.MEDICINE))
+        Pomodoro.start(context, PomodoroPlan(focus = 50))
+        ReminderVoice.turn(context, true)
         OwnHome.remember(context, profile)
         OwnMood.save(context, PetMood.WORKING)
         Intro.setPending(context, "me", true)
@@ -37,6 +42,9 @@ class LocalDataTest {
 
         assertEquals(emptyList<Reminder>(), Reminders.all(context))
         assertNull(shadowOf(context.getSystemService(AlarmManager::class.java)).nextScheduledAlarm)
+        assertNull(Pomodoro.session(context))
+        assertEquals(PomodoroPlan(), Pomodoro.plan(context))
+        assertFalse(ReminderVoice.isOn(context))
         assertNull(OwnHome.current(context, "me", now = 0))
         assertFalse(Intro.isPending(context, "me"))
         assertEquals(emptySet<String>(), SentRequests.of(context, "me"))

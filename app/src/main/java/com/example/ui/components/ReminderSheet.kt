@@ -177,14 +177,6 @@ fun ReminderSheet(petName: String, reminders: List<Reminder>, onDismiss: () -> U
 private fun ReminderList(petName: String, reminders: List<Reminder>, onEdit: (Reminder) -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext
-    var mayNotify by remember { mutableStateOf(true) }
-    var isPunctual by remember { mutableStateOf(true) }
-    // Both can change in the settings of the phone
-    LifecycleResumeEffect(Unit) {
-        mayNotify = ReminderNotification.isAllowed(app)
-        isPunctual = Reminders.isPunctual(app)
-        onPauseOrDispose { }
-    }
     Text(stringResource(R.string.reminder_channel_name), style = MaterialTheme.typography.headlineSmall)
     Text(
         stringResource(R.string.reminder_about, petName),
@@ -221,6 +213,23 @@ private fun ReminderList(petName: String, reminders: List<Reminder>, onEdit: (Re
             )
         }
     }
+    VoiceSwitch(petName)
+    PhoneSettingNotes()
+}
+
+/** What keeps the character from reminding on time, and the way to change it. */
+@Composable
+internal fun PhoneSettingNotes() {
+    val context = LocalContext.current
+    val app = context.applicationContext
+    var mayNotify by remember { mutableStateOf(true) }
+    var isPunctual by remember { mutableStateOf(true) }
+    // Both can change in the settings of the phone
+    LifecycleResumeEffect(Unit) {
+        mayNotify = ReminderNotification.isAllowed(app)
+        isPunctual = Reminders.isPunctual(app)
+        onPauseOrDispose { }
+    }
     if (!mayNotify) {
         SettingNote(stringResource(R.string.reminder_no_notifications), stringResource(R.string.reminder_turn_on)) {
             open(context, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -238,14 +247,14 @@ private fun ReminderList(petName: String, reminders: List<Reminder>, onEdit: (Re
 private fun details(context: Context) =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
-private fun open(context: Context, settings: Intent) = try {
+internal fun open(context: Context, settings: Intent) = try {
     context.startActivity(settings)
 } catch (_: ActivityNotFoundException) {
     context.startActivity(details(context))
 }
 
 @Composable
-private fun SettingNote(text: String, action: String, onClick: () -> Unit) {
+internal fun SettingNote(text: String, action: String, onClick: () -> Unit) {
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(modifier = Modifier.padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
