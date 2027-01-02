@@ -2,6 +2,9 @@ package com.example.data
 
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
+import com.example.family.FamilyAsked
+import com.example.family.FamilyInbox
+import com.example.family.FamilyOk
 import com.example.pomodoro.Pomodoro
 import com.example.reminders.ReminderVoice
 import com.example.reminders.Reminders
@@ -19,8 +22,11 @@ object LocalData {
         ReminderVoice.forget(context)
         LocalWeather.turnOff(context)
         OwnHome.forget(context)
-        listOf(OwnMood.PREFS, Intro.PREFS, SentRequests.PREFS, VisitInbox.PREFS, RequestInbox.PREFS, Birthdays.PREFS)
-            .forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
+        FamilyOk.forget(context)
+        listOf(
+            OwnMood.PREFS, Intro.PREFS, SentRequests.PREFS, VisitInbox.PREFS, RequestInbox.PREFS, Birthdays.PREFS,
+            FamilyInbox.PREFS, FamilyAsked.PREFS
+        ).forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
         NotificationManagerCompat.from(context).cancelAll()
         PawsyWidgetState.reset(context)
     }

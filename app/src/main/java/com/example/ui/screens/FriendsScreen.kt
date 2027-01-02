@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.FriendStatus
+import com.example.family.Family
 import com.example.model.AvatarStyle
 import com.example.model.BlockedUser
 import com.example.model.FriendCodeEntry
@@ -114,7 +116,10 @@ fun FriendsScreen(
     /** Whether [friends] are there yet. */
     loadState: UiState<*> = UiState.Success(Unit),
     onRetry: () -> Unit = {},
-    streaks: Map<String, FriendStreak> = emptyMap()
+    streaks: Map<String, FriendStreak> = emptyMap(),
+    onJoinFamily: (code: String) -> Unit = {},
+    /** The family group, above the friends. */
+    family: LazyListScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
     var codeInput by rememberSaveable { mutableStateOf("") }
@@ -143,9 +148,9 @@ fun FriendsScreen(
                         TextField(
                             value = codeInput,
                             onValueChange = { raw ->
-                                codeInput = raw.uppercase().filter { it.isLetterOrDigit() }.take(6)
+                                codeInput = raw.uppercase().filter { it.isLetterOrDigit() }.take(Family.CODE_LENGTH)
                             },
-                            placeholder = { Text(stringResource(R.string.friends_code_hint)) },
+                            placeholder = { Text(stringResource(R.string.friends_or_family_code_hint)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                             shape = MaterialTheme.shapes.medium,
@@ -155,8 +160,8 @@ fun FriendsScreen(
                                 .testTag("friend_code_input")
                         )
                         FilledIconButton(
-                            onClick = { onLookupCode(codeInput) },
-                            enabled = codeInput.length == 6 && !isBusy,
+                            onClick = { if (codeInput.length == Family.CODE_LENGTH) onJoinFamily(codeInput) else onLookupCode(codeInput) },
+                            enabled = (codeInput.length == 6 || codeInput.length == Family.CODE_LENGTH) && !isBusy,
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier
                                 .size(56.dp)
@@ -225,6 +230,8 @@ fun FriendsScreen(
                     }
                 }
             }
+
+            family()
 
             // Requests waiting for an answer
             if (requests.isNotEmpty()) {

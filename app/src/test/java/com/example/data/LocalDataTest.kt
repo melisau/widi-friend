@@ -3,6 +3,10 @@ package com.example.data
 import android.app.AlarmManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.testing.WorkManagerTestInitHelper
+import com.example.family.FamilyAsked
+import com.example.family.FamilyOk
+import com.example.family.OkState
 import com.example.model.PetMood
 import com.example.model.UserProfile
 import com.example.reminders.Reminder
@@ -36,10 +40,13 @@ class LocalDataTest {
         Intro.setPending(context, "me", true)
         SentRequests.remember(context, "me", "mia")
         Birthdays.claim(context, "me", 7)
+        FamilyOk.sync(context, hasFamily = true, okAt = 5)
+        FamilyAsked.set(context, "me", setOf("AHMET234"))
         PawsyWidgetState.saveAndRefresh(
             context, title = "Rex", message = "", badge = "", species = profile.speciesEnum, reactionType = null, mood = PetMood.HAPPY
         )
 
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
         LocalData.forget(context)
 
         assertEquals(emptyList<Reminder>(), Reminders.all(context))
@@ -51,6 +58,8 @@ class LocalDataTest {
         assertFalse(Intro.isPending(context, "me"))
         assertEquals(emptySet<String>(), SentRequests.of(context, "me"))
         assertTrue(Birthdays.claim(context, "me", 7))
+        assertEquals(OkState(), FamilyOk.state(context))
+        assertEquals(emptySet<String>(), FamilyAsked.of(context, "me"))
         assertEquals("Luna", PawsyWidgetState.read(context).title)
     }
 

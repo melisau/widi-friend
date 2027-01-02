@@ -273,6 +273,38 @@
       },
       "required": ["petName", "petSpecies", "avatarStyle", "mood", "weatherEffect", "updatedAt"]
     },
+    "Family": {
+      "title": "Family",
+      "description": "A family that shares one home. Its document ID is the 8-character code that others join with.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of the family (1-40 chars)." },
+        "ownerUid": { "type": "string", "description": "Member who can remove others." },
+        "memberUids": { "type": "array", "items": { "type": "string" }, "description": "At most 20 members; somebody new needs a request and a member who lets them in." },
+        "signAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the last sign of life." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written on updates." }
+      },
+      "required": ["name", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "What the family sees of one member. Kept apart from the family, so that blocked people never read each other's.",
+      "type": "object",
+      "properties": {
+        "familyCode": { "type": "string", "description": "Code of the family." },
+        "uid": { "type": "string", "description": "UID of the member." },
+        "friendCode": { "type": "string", "description": "6-character connect code." },
+        "petName": { "type": "string", "description": "Pet name (1-24 chars)." },
+        "petSpecies": { "type": "string", "description": "Character species, as in UserProfile." },
+        "ownerLabel": { "type": "string", "description": "Owner nickname (1-40 chars)." },
+        "avatarStyle": { "type": "string", "description": "Optional pipe-encoded chibi customization." },
+        "okAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the last \"I'm fine\", at most once a minute." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written on updates." }
+      },
+      "required": ["familyCode", "uid", "friendCode", "petName", "petSpecies", "ownerLabel", "createdAt", "updatedAt"]
+    },
     "PetInteraction": {
       "title": "PetInteraction",
       "description": "Live animated greeting, kiss, angry reaction, visit, hug, or sparkle exchanged between two phones.",
@@ -386,6 +418,18 @@
     "/users/{userId}/blocks/{blockedUid}": {
       "schema": { "$ref": "#/entities/BlockedUser" },
       "description": "People blocked by userId, visible to userId only."
+    },
+    "/families/{code}": {
+      "schema": { "$ref": "#/entities/Family" },
+      "description": "A family, readable by its members only."
+    },
+    "/families/{code}/joinRequests/{fromUid}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Who asks to come in, written by the sender, answered by any member."
+    },
+    "/familyMembers/{code}_{userId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Card of a member, read one by one by the family unless one blocked the other."
     },
     "/interactions/{interactionId}": {
       "schema": { "$ref": "#/entities/PetInteraction" },

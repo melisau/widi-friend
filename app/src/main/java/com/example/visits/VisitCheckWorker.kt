@@ -15,6 +15,8 @@ import androidx.work.WorkerParameters
 import com.example.R
 import com.example.data.OwnHome
 import com.example.data.PetRepository
+import com.example.family.FamilyInbox
+import com.example.family.FamilyRepository
 import com.example.weather.LocalWeather
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -46,6 +48,7 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             withTimeout(TIMEOUT_MS) {
                 OwnHome.shareIfChanged(applicationContext, userId) { repository.shareHome(userId, it) }
             }
+            withTimeout(TIMEOUT_MS) { FamilyInbox.check(applicationContext, userId, FamilyRepository(db)) }
             Result.success()
         } catch (e: TimeoutCancellationException) {
             Result.success() // the next check comes soon enough

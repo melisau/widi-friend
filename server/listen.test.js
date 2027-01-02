@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { listenForVisits, listenForRequests } = require("./listen");
+const { listenForVisits, listenForRequests, listenForOks, listenForJoinRequests } = require("./listen");
 
 const NOW = 1_800_000_000_000;
 const visit = (at, status = "SENT") => ({ status, createdAt: { toMillis: () => at } });
@@ -98,4 +98,41 @@ test("a friend request is told once to the one who was asked, and again only if 
   await arrive("mia", "me", NOW + 9);
   assert.deepEqual(told, ["mia > me 1", "mia > leo 2", "mia > me 9"]);
   assert.equal(store.value, NOW + 9);
+});
+
+test("everybody in a family who says they are fine is told once each time, other changes of the card are not", async () => {
+  let next;
+  const query = { orderBy: () => query, onSnapshot: (on) => { next = on; return () => {}; } };
+  const db = { collection: (name) => { assert.equal(name, "familyMembers"); return { where: () => query }; } };
+  const told = [];
+  const store = { value: null, read: () => store.value, write: (until) => { store.value = until; } };
+  const listener = listenForOks({
+    db, store, now: () => NOW, onError: (error) => { throw error; },
+    tell: async (_key, card) => told.push(`${card.uid} ${card.createdAt.toMillis() - NOW}`),
+  });
+  const arrive = async (uid, at, type) => {
+    const doc = { id: `FAM_${uid}`, data: () => ({ uid, okAt: { toMillis: () => at }, createdAt: { toMillis: () => 5 } }) };
+    next({ docChanges: () => [{ type, doc }] });
+    await listener.idle();
+  };
+  await arrive("gran", NOW + 1, "added");
+  await arrive("gran", NOW + 1, "modified"); // a new picture
+  await arrive("gran", NOW + 90_000, "modified");
+  await arrive("mia", NOW + 90_001, "added");
+  await arrive("mia", NOW + 90_001, "removed");
+  assert.deepEqual(told, ["gran 1", "gran 90000", "mia 90001"]);
+});
+
+test("a request to join is told with the code of the family", async () => {
+  let next;
+  const db = { collectionGroup: (name) => ({ onSnapshot: (on) => { assert.equal(name, "joinRequests"); next = on; return () => {}; } }) };
+  const told = [];
+  const listener = listenForJoinRequests({
+    db, store: { read: () => null, write: () => {} }, now: () => NOW, onError: (error) => { throw error; },
+    tell: async (_key, request) => told.push([request.familyCode, request.fromUid]),
+  });
+  const ref = { path: "families/AHMET234/joinRequests/mia", parent: { parent: { id: "AHMET234" } } };
+  next({ docChanges: () => [{ type: "added", doc: { id: "mia", ref, data: () => ({ fromUid: "mia", createdAt: { toMillis: () => NOW + 1 } }) } }] });
+  await listener.idle();
+  assert.deepEqual(told, [["AHMET234", "mia"]]);
 });

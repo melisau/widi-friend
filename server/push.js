@@ -23,6 +23,15 @@ function requestDataOf(request) {
   return data;
 }
 
+/** "I'm fine" or a request to join, for the family [familyName]. Who it goes to comes later. */
+function familyDataOf(kind, familyName, entry) {
+  const data = { kind, familyName, uid: entry.uid ?? entry.fromUid, createdAt: String(millisOf(entry.createdAt)) };
+  for (const key of ["petName", "petSpecies", "ownerLabel", "avatarStyle"]) {
+    if (typeof entry[key] === "string") data[key] = entry[key];
+  }
+  return data;
+}
+
 /** Cut off like Timestamp.toDate() on the phone, not rounded: the phone compares the two. */
 function millisOf(timestamp) {
   return timestamp.seconds * 1000 + Math.floor(timestamp.nanoseconds / 1e6);
@@ -45,4 +54,27 @@ async function tellPhones(db, messaging, data) {
   return { told: answer.successCount, errors: codes.filter((code) => code && code !== GONE) };
 }
 
-module.exports = { dataOf, requestDataOf, tellPhones };
+/**
+ * Sends [entry] of somebody to the phones of the family [code]. Nobody hears of a person with whom they
+ * have a block, in either direction: the app shows them nothing of each other either.
+ */
+async function tellFamily(db, messaging, kind, code, entry) {
+  const family = (await db.doc(`families/${code}`).get()).data();
+  const uid = entry.uid ?? entry.fromUid;
+  const isMember = family?.memberUids.includes(uid);
+  // Left, removed, let in or the group is gone in the meantime
+  if (!family || isMember !== (kind === "family_ok")) return { told: 0, errors: [] };
+
+  const others = family.memberUids.filter((other) => other !== uid);
+  if (others.length === 0) return { told: 0, errors: [] };
+  const blocks = await db.getAll(...others.flatMap((other) => [
+    db.doc(`users/${other}/blocks/${uid}`), db.doc(`users/${uid}/blocks/${other}`),
+  ]));
+  const data = familyDataOf(kind, family.name, entry);
+  const results = await Promise.all(others
+    .filter((_, i) => !blocks[2 * i].exists && !blocks[2 * i + 1].exists)
+    .map((recipientUid) => tellPhones(db, messaging, { ...data, recipientUid })));
+  return { told: results.reduce((sum, { told }) => sum + told, 0), errors: results.flatMap(({ errors }) => errors) };
+}
+
+module.exports = { dataOf, requestDataOf, familyDataOf, tellPhones, tellFamily };

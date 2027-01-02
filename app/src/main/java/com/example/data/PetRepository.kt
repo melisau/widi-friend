@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.R
+import com.example.family.FamilyRepository
 import com.example.model.AvatarStyle
 import com.example.model.Birthday
 import com.example.model.BlockedUser
@@ -738,14 +739,15 @@ class PetRepository(
 
     /**
      * Deletes everything about [profile] on the server, also what lies with other people: friendships,
-     * requests to [asked] and all visits. The profile goes last, so that a try that was cut short can
+     * requests to [asked] and all visits. First the family group, with the requests to [askedFamilies]. The profile goes last, so that a try that was cut short can
      * be repeated.
      */
-    suspend fun deleteAllData(profile: UserProfile, asked: Set<String>): Result<Unit> {
+    suspend fun deleteAllData(profile: UserProfile, asked: Set<String>, askedFamilies: Set<String>): Result<Unit> {
         val path = "users/${profile.userId}"
         return try {
             val uid = requireUserId()
             check(uid == profile.userId) { "Account changed; please retry." }
+            FamilyRepository(db, auth).forget(uid, askedFamilies)
             val userRef = db.collection("users").document(uid)
             suspend fun own(collection: String) =
                 userRef.collection(collection).get(Source.SERVER).await().documents.map { it.reference }

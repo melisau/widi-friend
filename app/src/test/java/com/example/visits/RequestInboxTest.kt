@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.example.MainActivity
 import com.example.data.LocalData
 import com.example.model.FriendRequest
@@ -87,6 +88,7 @@ class RequestInboxTest {
     @Test
     fun `a deleted account leaves nothing behind`() {
         RequestInbox.announce(context, "me", listOf(request()))
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
         LocalData.forget(context)
         assertEquals(0, shown().size)
         RequestInbox.announce(context, "me", listOf(request()))
