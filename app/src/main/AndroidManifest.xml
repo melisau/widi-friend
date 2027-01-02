@@ -56,6 +56,19 @@
                 android:resource="@xml/pawsy_widget_info" />
         </receiver>
 
+        <!-- A second widget: one large button that tells the family group "I'm fine" -->
+        <receiver
+            android:name=".family.FamilyOkWidget"
+            android:exported="false"
+            android:label="@string/family_ok_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/family_ok_widget_info" />
+        </receiver>
+
         <receiver
             android:name=".reminders.ReminderReceiver"
             android:exported="false">

@@ -107,7 +107,9 @@ fun HomePetScreen(
     onCelebrate: (String) -> Unit = {},
     /** What comes next with friends, the nearest first. */
     countdowns: List<Countdown> = emptyList(),
-    onOpenFriend: (uid: String) -> Unit = {}
+    onOpenFriend: (uid: String) -> Unit = {},
+    /** For members of a family group: the "I'm fine" button. */
+    familyOk: (@Composable () -> Unit)? = null
 ) {
     val widget by rememberWidgetState()
     val now by rememberNow()
@@ -145,6 +147,9 @@ fun HomePetScreen(
                     ReminderButton(reminders, onClick = { showReminders = true })
                 }
             }
+
+            // On top, where nobody has to look for it
+            if (familyOk != null) item { familyOk() }
 
             // With whom: alone or with a friend
             item {

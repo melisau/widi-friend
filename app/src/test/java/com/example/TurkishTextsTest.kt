@@ -65,13 +65,13 @@ class TurkishTextsTest {
 
     private fun texts(folder: String): Map<String, String> = buildMap {
         val parser = XmlPullParserFactory.newInstance().newPullParser()
-        File("src/main/res/$folder/strings.xml").reader().use { reader ->
+        File("src/main/res/$folder").listFiles { file -> file.name.startsWith("strings") }!!.forEach { file -> file.reader().use { reader ->
             parser.setInput(reader)
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 if (parser.eventType == XmlPullParser.START_TAG && parser.name == "string") {
                     put(parser.getAttributeValue(null, "name"), parser.nextText())
                 }
             }
-        }
+        } }
     }
 }

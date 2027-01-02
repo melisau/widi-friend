@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { dataOf, requestDataOf, tellPhones } = require("./push");
+const { dataOf, requestDataOf, tellPhones, tellFamily } = require("./push");
 
 const visit = {
   senderUid: "mia", recipientUid: "me", participantUids: ["mia", "me"], senderPetName: "Pip", senderPetSpecies: "PIP",
@@ -73,6 +73,36 @@ test("nothing is sent to somebody without a phone", async () => {
   const messaging = fakeMessaging({});
   assert.deepEqual(await tellPhones(fakeDb([]), messaging, dataOf("v1", visit)), { told: 0, errors: [] });
   assert.equal(messaging.sent.length, 0);
+});
+
+function familyDb(memberUids, blocks = []) {
+  const db = fakeDb(["phone"]);
+  db.doc = (path) => ({ path, get: async () => ({ data: () => memberUids && { name: "Aile", memberUids } }) });
+  db.getAll = async (...refs) => refs.map(({ path }) => ({ exists: blocks.includes(path) }));
+  return db;
+}
+const gran = { uid: "gran", familyCode: "AHMET234", petName: "Lulu", petSpecies: "LULU", ownerLabel: "Gran", friendCode: "AAA111", createdAt: { seconds: 1800000000, nanoseconds: 0 } };
+
+test("the whole family hears that somebody is fine, except the person and whoever has a block", async () => {
+  const messaging = fakeMessaging({});
+  const db = familyDb(["gran", "mia", "leo", "max", "zoe"], ["users/leo/blocks/gran", "users/gran/blocks/max"]);
+  assert.deepEqual(await tellFamily(db, messaging, "family_ok", "AHMET234", gran), { told: 2, errors: [] });
+  assert.deepEqual(db.asked, ["users/mia/devices", "users/zoe/devices"]);
+  assert.deepEqual(messaging.sent[0].data, {
+    kind: "family_ok", familyName: "Aile", uid: "gran", createdAt: "1800000000000", petName: "Lulu", petSpecies: "LULU",
+    ownerLabel: "Gran", recipientUid: "mia",
+  });
+});
+
+test("who left the family is not heard any more, and who was let in does not ask any more", async () => {
+  const messaging = fakeMessaging({});
+  const nothing = { told: 0, errors: [] };
+  const request = { ...gran, uid: undefined, fromUid: "gran" };
+  assert.deepEqual(await tellFamily(familyDb(["mia"]), messaging, "family_ok", "A", gran), nothing);
+  assert.deepEqual(await tellFamily(familyDb(null), messaging, "family_ok", "A", gran), nothing);
+  assert.deepEqual(await tellFamily(familyDb(["gran"]), messaging, "family_ok", "A", gran), nothing);
+  assert.deepEqual(await tellFamily(familyDb(["mia", "gran"]), messaging, "family_request", "A", request), nothing);
+  assert.deepEqual(await tellFamily(familyDb(["mia"]), messaging, "family_request", "A", request), { told: 1, errors: [] });
 });
 
 test("the server listens to the database of the app", () => {

@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.R
 import com.example.data.PetRepository
 import com.example.data.answerSoon
+import com.example.family.FamilyInbox
 import com.example.model.FriendRequest
 import com.example.model.PetInteraction
 import com.google.firebase.Firebase
@@ -103,6 +104,7 @@ class VisitPushService : FirebaseMessagingService() {
     /** Shows it with what the message holds: there is no time to ask the server. */
     override fun onMessageReceived(message: RemoteMessage) {
         val userId = Firebase.auth.currentUser?.uid ?: return
+        if (FamilyInbox.receive(applicationContext, userId, message.data)) return
         VisitPush.visitOf(message.data)?.let { VisitInbox.announceNewest(applicationContext, userId, listOf(it)) }
         VisitPush.requestOf(message.data, userId)?.let { RequestInbox.announce(applicationContext, userId, listOf(it)) }
     }

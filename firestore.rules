@@ -425,5 +425,180 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() && isValidId(interactionId) && request.auth.uid in existing().participantUids;
     }
+
+    // --- Family groups ---
+    // The code only lets somebody ask. A member has to let them in, and then the group shows a card of
+    // its own about each person: homes, moods and birthdays stay with approved friends.
+    function isValidFamilyCode(code) {
+      return code is string && code.matches('^[A-Z0-9]{8}$');
+    }
+
+    function familyPath(code) {
+      return /databases/$(database)/documents/families/$(code);
+    }
+
+    function familyCardPath(code, uid) {
+      return /databases/$(database)/documents/familyMembers/$(code + '_' + uid);
+    }
+
+    function familyRequestPath(code, uid) {
+      return /databases/$(database)/documents/families/$(code)/joinRequests/$(uid);
+    }
+
+    function isInFamily(code, uid) {
+      return uid in get(familyPath(code)).data.memberUids;
+    }
+
+    function isInFamilyAfter(code, uid) {
+      return existsAfter(familyPath(code)) && uid in getAfter(familyPath(code)).data.memberUids;
+    }
+
+    function isValidFamily(data) {
+      return data.keys().hasAll(['name', 'ownerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['name', 'ownerUid', 'memberUids', 'signAt', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 30 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 &&
+             data.ownerUid in data.memberUids &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // One more member, who asked and is let in by somebody who is in already
+    function isLettingIn(code) {
+      let added = incoming().memberUids[incoming().memberUids.size() - 1];
+      return incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+             !(added in existing().memberUids) &&
+             incoming().memberUids == existing().memberUids.concat([added]) &&
+             exists(familyRequestPath(code, added)) &&
+             !existsAfter(familyRequestPath(code, added)) &&
+             existsAfter(familyCardPath(code, added)) &&
+             !isBlockedEitherWay(request.auth.uid, added);
+    }
+
+    // One member less: whoever leaves, or somebody whom the owner removes
+    function isLettingOut() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'ownerUid', 'updatedAt']) &&
+             incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+             existing().memberUids.hasAll(incoming().memberUids) &&
+             (
+               !(request.auth.uid in incoming().memberUids) ||
+               (request.auth.uid == existing().ownerUid && incoming().ownerUid == existing().ownerUid)
+             ) &&
+             (incoming().ownerUid == existing().ownerUid || request.auth.uid == existing().ownerUid);
+    }
+
+    function isValidFamilyCard(data) {
+      return data.keys().hasAll(['familyCode', 'uid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['familyCode', 'uid', 'friendCode', 'petName', 'petSpecies', 'ownerLabel', 'avatarStyle', 'okAt', 'createdAt', 'updatedAt']) &&
+             isValidFamilyCode(data.familyCode) &&
+             isValidId(data.uid) &&
+             isValidFriendCode(data.friendCode) &&
+             data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
+             isValidSpecies(data.petSpecies) &&
+             data.ownerLabel is string && data.ownerLabel.size() >= 1 && data.ownerLabel.size() <= 40 &&
+             (!('avatarStyle' in data) || isValidAvatarStyle(data.avatarStyle)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Nobody puts a name or a picture on somebody else that they did not send themselves
+    function looksLikeRequest(data, asked) {
+      return data.friendCode == asked.friendCode &&
+             data.petName == asked.petName &&
+             data.petSpecies == asked.petSpecies &&
+             data.ownerLabel == asked.ownerLabel &&
+             data.get('avatarStyle', '') == asked.get('avatarStyle', '');
+    }
+
+    // "I'm fine" counts from the moment it reaches the server, once a minute at most
+    function isHonestOk() {
+      return incoming().get('okAt', null) == existing().get('okAt', null) ||
+             (
+               incoming().okAt == request.time &&
+               (existing().get('okAt', null) == null || request.time > existing().okAt + duration.value(1, 'm'))
+             );
+    }
+
+    // --- /families/{code} ---
+    match /families/{code} {
+      allow get, list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidFamilyCode(code) &&
+                       isValidFamily(incoming()) &&
+                       !('signAt' in incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().memberUids == [request.auth.uid] &&
+                       existsAfter(familyCardPath(code, request.auth.uid));
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid in existing().memberUids &&
+                       isValidFamily(incoming()) &&
+                       (
+                         isLettingIn(code) ||
+                         isLettingOut() ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['signAt']) && incoming().signAt == request.time)
+                       );
+
+      // The last one switches off the light
+      allow delete: if isSignedIn() && existing().memberUids == [request.auth.uid];
+
+      // --- /families/{code}/joinRequests/{fromUid} ---
+      match /joinRequests/{fromUid} {
+        allow get: if isSignedIn() && (request.auth.uid == fromUid || isInFamily(code, request.auth.uid));
+        allow list: if isSignedIn() && isInFamily(code, request.auth.uid);
+
+        allow create, update: if isSignedIn() &&
+                                 isValidFamilyCode(code) &&
+                                 request.auth.uid == fromUid &&
+                                 isValidFriendRequest(incoming(), fromUid) &&
+                                 exists(familyPath(code)) &&
+                                 !isInFamily(code, fromUid);
+
+        allow delete: if isSignedIn() && (request.auth.uid == fromUid || isInFamily(code, request.auth.uid));
+      }
+    }
+
+    // --- /familyMembers/{code}_{uid}: what the family sees of one member ---
+    match /familyMembers/{cardId} {
+      // One by one, so that somebody who is blocked gets no card, whoever let them in
+      allow get: if isSignedIn() &&
+                    (
+                      request.auth.uid == existing().uid ||
+                      (
+                        isInFamily(existing().familyCode, request.auth.uid) &&
+                        isInFamily(existing().familyCode, existing().uid) &&
+                        !isBlockedEitherWay(request.auth.uid, existing().uid)
+                      )
+                    );
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidFamilyCard(incoming()) &&
+                       cardId == incoming().familyCode + '_' + incoming().uid &&
+                       !('okAt' in incoming()) &&
+                       isInFamilyAfter(incoming().familyCode, incoming().uid) &&
+                       (
+                         request.auth.uid == incoming().uid ||
+                         (
+                           isInFamily(incoming().familyCode, request.auth.uid) &&
+                           looksLikeRequest(incoming(), get(familyRequestPath(incoming().familyCode, incoming().uid)).data)
+                         )
+                       );
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == existing().uid &&
+                       isValidFamilyCard(incoming()) &&
+                       incoming().familyCode == existing().familyCode &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isInFamily(existing().familyCode, request.auth.uid) &&
+                       isHonestOk();
+
+      // Together with leaving the group
+      allow delete: if isSignedIn() &&
+                       !isInFamilyAfter(existing().familyCode, existing().uid) &&
+                       (request.auth.uid == existing().uid || get(familyPath(existing().familyCode)).data.ownerUid == request.auth.uid);
+    }
   }
 }

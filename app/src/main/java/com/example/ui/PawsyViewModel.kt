@@ -24,6 +24,7 @@ import com.example.data.SentRequests
 import com.example.data.answerNow
 import com.example.data.answerSoon
 import com.example.data.isOnItsWay
+import com.example.family.FamilyAsked
 import com.example.model.AvatarStyle
 import com.example.model.Birthday
 import com.example.model.BlockedUser
@@ -717,6 +718,11 @@ class PawsyViewModel(
     /** For friends that an older version saved on this side only. */
     fun requestApproval(friend: FriendLink) = askToBeFriends(FriendCard.of(friend))
 
+    /** Somebody from the family group. */
+    fun addPerson(person: FriendCard) = askToBeFriends(person)
+
+    fun blockPerson(person: FriendCard) = block(person)
+
     private fun askToBeFriends(target: FriendCard) {
         val profile = (profileState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
@@ -884,7 +890,7 @@ class PawsyViewModel(
             VisitChecks.stop(appContext)
             OwnHome.forget(appContext) // or a check in the background would share the home again
             val asked = SentRequests.of(appContext, currentUserId)
-            answerNow(DELETE_TIMEOUT_MS) { repository.deleteAllData(profile, asked) }
+            answerNow(DELETE_TIMEOUT_MS) { repository.deleteAllData(profile, asked, FamilyAsked.of(appContext, currentUserId)) }
                 .onSuccess {
                     LocalData.forget(appContext)
                     val isComplete = deleteSignIn()

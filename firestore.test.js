@@ -6,7 +6,7 @@ const {
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { deleteField, serverTimestamp } = require("firebase/firestore");
+const { arrayRemove, arrayUnion, deleteField, serverTimestamp } = require("firebase/firestore");
 
 let testEnv;
 const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
@@ -795,4 +795,156 @@ test("Only the owner saves, sees and removes their phones, with nothing but the 
   await assertFails(phone(BOB_UID).delete());
   await assertFails(testEnv.unauthenticatedContext().firestore().doc(`users/${ALICE_UID}/devices/fA1_b-2`).get());
   await assertSucceeds(phone(ALICE_UID).delete());
+});
+
+// --- Family groups, written as PetRepository's family part (data/FamilyRepository.kt) writes them ---
+const DAVE_UID = "dave_uid_000";
+const FAMILY = "AHMET234";
+const look = (uid) => ({ friendCode: "AAA111", petName: `Pet ${uid}`.slice(0, 24), petSpecies: "GIRL", ownerLabel: uid.slice(0, 40), avatarStyle: "a|b" });
+const as = (uid) => testEnv.authenticatedContext(uid).firestore();
+const time = serverTimestamp;
+const cardRef = (db, uid) => db.doc(`familyMembers/${FAMILY}_${uid}`);
+const askRef = (db, uid) => db.doc(`families/${FAMILY}/joinRequests/${uid}`);
+const familyCard = (uid) => ({ familyCode: FAMILY, uid, ...look(uid), createdAt: time(), updatedAt: time() });
+
+function createFamily(uid = ALICE_UID) {
+  const db = as(uid);
+  return db.batch()
+    .set(db.doc(`families/${FAMILY}`), { name: "Aile", ownerUid: uid, memberUids: [uid], createdAt: time(), updatedAt: time() })
+    .set(cardRef(db, uid), familyCard(uid))
+    .commit();
+}
+const ask = (uid) => askRef(as(uid), uid).set({ fromUid: uid, ...look(uid), createdAt: time(), updatedAt: time() });
+function letIn(byUid, uid, changes = {}) {
+  const db = as(byUid);
+  return db.batch()
+    .update(db.doc(`families/${FAMILY}`), { memberUids: arrayUnion(uid), updatedAt: time() })
+    .set(cardRef(db, uid), { ...familyCard(uid), ...changes })
+    .delete(askRef(db, uid))
+    .commit();
+}
+function letOut(byUid, uid, changes = {}) {
+  const db = as(byUid);
+  return db.batch()
+    .update(db.doc(`families/${FAMILY}`), { memberUids: arrayRemove(uid), updatedAt: time(), ...changes })
+    .delete(cardRef(db, uid))
+    .commit();
+}
+function sayOk(uid) {
+  const db = as(uid);
+  return db.batch()
+    .update(cardRef(db, uid), { okAt: time(), updatedAt: time() })
+    .update(db.doc(`families/${FAMILY}`), { signAt: time() })
+    .commit();
+}
+const shutOut = (uid, other) => as(uid).doc(`users/${uid}/blocks/${other}`).set({ blockedUid: other, petName: "P", petSpecies: "GIRL", ownerLabel: "O", createdAt: time() });
+async function familyOf(...uids) {
+  await assertSucceeds(createFamily(uids[0]));
+  for (const uid of uids.slice(1)) {
+    await assertSucceeds(ask(uid));
+    await assertSucceeds(letIn(uids[0], uid));
+  }
+}
+
+test("A family code only lets somebody ask; any member lets them in, with the look they sent", async () => {
+  await assertSucceeds(createFamily());
+  const bob = as(BOB_UID);
+  await assertFails(createFamily(BOB_UID)); // not over the one that is there
+  await assertFails(bob.doc(`families/${FAMILY}`).get());
+  await assertFails(cardRef(bob, ALICE_UID).get());
+  await assertFails(bob.collection("families").get());
+  await assertFails(bob.collection("familyMembers").get());
+  await assertFails(letIn(BOB_UID, BOB_UID));
+  await assertFails(bob.doc(`families/${FAMILY}`).update({ memberUids: [ALICE_UID, BOB_UID], updatedAt: time() }));
+  await assertFails(letIn(ALICE_UID, BOB_UID)); // who did not ask is not dragged in
+  await assertSucceeds(askRef(bob, BOB_UID).get());
+
+  await assertSucceeds(ask(BOB_UID));
+  await assertFails(letIn(BOB_UID, BOB_UID));
+  await assertFails(askRef(as(CHARLIE_UID), BOB_UID).get());
+  await assertFails(askRef(bob, BOB_UID).parent.get());
+  await assertSucceeds(askRef(as(ALICE_UID), BOB_UID).parent.get());
+  await assertFails(letIn(ALICE_UID, BOB_UID, { ownerLabel: "Somebody else" }));
+  await assertSucceeds(letIn(ALICE_UID, BOB_UID));
+
+  // Now Bob is in, sees the others and may let in the next one
+  await assertSucceeds(bob.collection("families").where("memberUids", "array-contains", BOB_UID).get());
+  await assertSucceeds(cardRef(bob, ALICE_UID).get());
+  await assertFails(ask(BOB_UID));
+  await assertSucceeds(ask(CHARLIE_UID));
+  await assertSucceeds(letIn(BOB_UID, CHARLIE_UID));
+  await assertSucceeds(cardRef(as(CHARLIE_UID), ALICE_UID).get());
+
+  await assertSucceeds(ask(DAVE_UID));
+  await assertSucceeds(askRef(as(CHARLIE_UID), DAVE_UID).delete()); // declined
+  await assertFails(letIn(ALICE_UID, DAVE_UID));
+  const unknown = bob.doc(`families/NOBODY22/joinRequests/${BOB_UID}`);
+  await assertFails(unknown.set({ fromUid: BOB_UID, ...look(BOB_UID), createdAt: time(), updatedAt: time() }));
+});
+
+test("The family opens nobody's own home and no visits", async () => {
+  await familyOf(ALICE_UID, BOB_UID);
+  await testEnv.withSecurityRulesDisabled((context) => context.firestore().doc(`homes/${ALICE_UID}`).set({ mood: "SAD" }));
+  await assertFails(as(BOB_UID).doc(`homes/${ALICE_UID}`).get());
+  await assertFails(as(BOB_UID).doc(`users/${ALICE_UID}`).get());
+  await assertFails(as(BOB_UID).doc("interactions/v").set({
+    senderUid: BOB_UID, recipientUid: ALICE_UID, participantUids: [BOB_UID, ALICE_UID], senderPetName: "B", senderPetSpecies: "GIRL",
+    senderOwnerLabel: "Bob", senderFriendCode: "AAA111", recipientPetName: "A", type: "HUG", note: "", status: "SENT", createdAt: time(), updatedAt: time(),
+  }));
+});
+
+test("Blocking hides two members of a family from each other, and nobody lets in who they have a block with", async () => {
+  await familyOf(ALICE_UID, BOB_UID, CHARLIE_UID);
+  await assertSucceeds(shutOut(ALICE_UID, BOB_UID));
+  await assertFails(cardRef(as(BOB_UID), ALICE_UID).get());
+  await assertFails(cardRef(as(ALICE_UID), BOB_UID).get());
+  await assertSucceeds(cardRef(as(CHARLIE_UID), ALICE_UID).get());
+  await assertSucceeds(cardRef(as(CHARLIE_UID), BOB_UID).get());
+
+  await assertSucceeds(ask(DAVE_UID));
+  await assertSucceeds(shutOut(DAVE_UID, CHARLIE_UID));
+  await assertFails(letIn(CHARLIE_UID, DAVE_UID));
+  await assertSucceeds(letIn(ALICE_UID, DAVE_UID));
+  await assertFails(cardRef(as(DAVE_UID), CHARLIE_UID).get());
+});
+
+test("I'm fine is said for oneself only, with the time of the server and not in quick succession", async () => {
+  await familyOf(ALICE_UID, BOB_UID);
+  await assertSucceeds(sayOk(ALICE_UID));
+  await assertFails(sayOk(ALICE_UID)); // a second tap within the minute
+  const old = new Date(Date.now() - 120_000);
+  await testEnv.withSecurityRulesDisabled((context) => cardRef(context.firestore(), ALICE_UID).update({ okAt: old }));
+  await assertSucceeds(cardRef(as(ALICE_UID), ALICE_UID).update({ petName: "Neu", updatedAt: time() }));
+  await assertSucceeds(sayOk(ALICE_UID));
+  await assertFails(cardRef(as(BOB_UID), ALICE_UID).update({ okAt: time(), updatedAt: time() }));
+  await assertFails(cardRef(as(BOB_UID), BOB_UID).update({ okAt: old, updatedAt: time() }));
+  await assertFails(cardRef(as(BOB_UID), BOB_UID).update({ uid: ALICE_UID }));
+  await assertFails(sayOk(CHARLIE_UID));
+  await assertFails(as(BOB_UID).doc(`families/${FAMILY}`).update({ name: "Other" }));
+});
+
+test("Members leave, the owner removes others and hands the group over, the last one deletes it", async () => {
+  await familyOf(ALICE_UID, BOB_UID, CHARLIE_UID, DAVE_UID);
+  await assertFails(letOut(BOB_UID, CHARLIE_UID));
+  await assertFails(cardRef(as(ALICE_UID), BOB_UID).delete()); // not the card alone
+  await assertSucceeds(letOut(ALICE_UID, DAVE_UID));
+  await assertFails(cardRef(as(DAVE_UID), ALICE_UID).get());
+  await assertFails(sayOk(DAVE_UID));
+  await assertFails(letOut(BOB_UID, BOB_UID, { ownerUid: CHARLIE_UID }));
+  await assertFails(letOut(ALICE_UID, ALICE_UID)); // without an owner
+  await assertSucceeds(letOut(ALICE_UID, ALICE_UID, { ownerUid: BOB_UID }));
+  await assertSucceeds(letOut(CHARLIE_UID, CHARLIE_UID));
+  await assertFails(as(CHARLIE_UID).doc(`families/${FAMILY}`).delete());
+
+  await assertSucceeds(ask(DAVE_UID));
+  const bob = as(BOB_UID);
+  await assertSucceeds(
+    bob.batch().delete(askRef(bob, DAVE_UID)).delete(cardRef(bob, BOB_UID)).delete(bob.doc(`families/${FAMILY}`)).commit()
+  );
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const query of [db.collection("families"), db.collection("familyMembers"), db.collectionGroup("joinRequests")]) {
+      assert.deepEqual((await query.get()).docs.map((d) => d.ref.path), []);
+    }
+  });
 });

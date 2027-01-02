@@ -17,6 +17,8 @@ import com.example.data.DaysTogether
 import com.example.data.LovedOnes
 import com.example.data.OwnHome
 import com.example.data.PetRepository
+import com.example.family.FamilyInbox
+import com.example.family.FamilyRepository
 import com.example.weather.LocalWeather
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -50,6 +52,7 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             withTimeout(TIMEOUT_MS) {
                 OwnHome.shareIfChanged(applicationContext, userId) { repository.shareHome(userId, it) }
             }
+            withTimeout(TIMEOUT_MS) { FamilyInbox.check(applicationContext, userId, FamilyRepository(db)) }
             lookAtLovedOne(repository, userId)
             // The widget counts down to a day that a friend has set meanwhile
             withTimeout(TIMEOUT_MS) {

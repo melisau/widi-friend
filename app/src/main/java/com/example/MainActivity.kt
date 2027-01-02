@@ -78,6 +78,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.DaysTogether
 import com.example.data.PetRepository
+import com.example.family.FamilyInbox
+import com.example.family.FamilyOk
+import com.example.family.FamilyRepository
 import com.example.model.Countdown
 import com.example.model.DayKind
 import com.example.model.DayRhythm
@@ -89,6 +92,7 @@ import com.example.model.sentOnDay
 import com.example.pomodoro.Pomodoro
 import com.example.reminders.ReminderVoice
 import com.example.reminders.Reminders
+import com.example.ui.FamilyViewModel
 import com.example.ui.PawsyViewModel
 import com.example.ui.UiState
 import com.example.ui.auth.AuthScreen
@@ -97,6 +101,7 @@ import com.example.ui.auth.confirmIdentity
 import com.example.ui.auth.deleteSignIn
 import com.example.ui.auth.signOut
 import com.example.ui.components.BirthdayCelebration
+import com.example.ui.components.FamilyOkButton
 import com.example.ui.components.LoadFailed
 import com.example.ui.components.OfflineBanner
 import com.example.ui.components.VisitPickerSheet
@@ -104,6 +109,7 @@ import com.example.ui.components.rememberIsOnline
 import com.example.ui.components.pageGlow
 import com.example.ui.components.rememberNow
 import com.example.ui.components.rememberWidgetState
+import com.example.ui.screens.FamilyScreen
 import com.example.ui.screens.FriendHomeScreen
 import com.example.ui.screens.FriendsScreen
 import com.example.ui.screens.HomePetScreen
@@ -111,6 +117,7 @@ import com.example.ui.screens.IntroScreen
 import com.example.ui.screens.LiveFeedScreen
 import com.example.ui.screens.PrivacyScreen
 import com.example.ui.screens.ProfileWidgetScreen
+import com.example.ui.screens.familySection
 import com.example.ui.theme.PawsyTheme
 import com.example.visits.RequestInbox
 import com.example.visits.VisitChecks
@@ -256,6 +263,17 @@ private fun PawsyAppContent(
         }
     )
 
+    val familyViewModel: FamilyViewModel = viewModel(
+        key = "family_$currentUserId",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) { "APPLICATION_KEY missing from CreationExtras" }
+                val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
+                FamilyViewModel(FamilyRepository(db), currentUserId, app.applicationContext)
+            }
+        }
+    )
+
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     val friendsState by viewModel.friendsState.collectAsStateWithLifecycle()
     val friendStatuses by viewModel.friendStatuses.collectAsStateWithLifecycle()
@@ -273,8 +291,17 @@ private fun PawsyAppContent(
     val celebration by viewModel.celebration.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
+    val allFamilies by familyViewModel.groups.collectAsStateWithLifecycle()
+    val askedFamilies by familyViewModel.asked.collectAsStateWithLifecycle()
+    val isFamilyBusy by familyViewModel.isBusy.collectAsStateWithLifecycle()
+    val familyOk by remember { FamilyOk.observe(context.applicationContext) }.collectAsStateWithLifecycle()
+    val families = remember(allFamilies, blockedUsers) {
+        allFamilies?.map { group -> group.without(blockedUsers.map { it.blockedUid }.toSet()) }
+    }
+
     var currentTab by rememberSaveable { mutableStateOf(PawsyTab.PET) }
     var openHomeUid by rememberSaveable { mutableStateOf<String?>(null) }
+    var openFamilyCode by rememberSaveable { mutableStateOf<String?>(null) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showVisitSheet by rememberSaveable { mutableStateOf(false) }
     var visitInitialFriendUid by rememberSaveable { mutableStateOf<String?>(null) }
@@ -321,6 +348,10 @@ private fun PawsyAppContent(
         }
     }
 
+    LaunchedEffect(familyViewModel) {
+        familyViewModel.events.collect { message -> snackbarHostState.showSnackbar(message) }
+    }
+
     LaunchedEffect(pendingWidgetReaction, profileState) {
         if (!pendingWidgetReaction.isNullOrBlank() && profileState is UiState.Success) {
             currentTab = PawsyTab.PET
@@ -346,6 +377,8 @@ private fun PawsyAppContent(
     // Closes by itself when the friendship ends
     val openHome = visitableFriends.firstOrNull { it.friendUid == openHomeUid }?.takeIf { currentTab == PawsyTab.FRIENDS }
 
+    val openFamily = families?.firstOrNull { it.family.code == openFamilyCode }?.takeIf { currentTab == PawsyTab.FRIENDS }
+    val waiting = friendRequests.size + families.orEmpty().sumOf { it.requests.size }
     val daysTogether = remember(visitableFriends, friendHomes, sharedDays) {
         DaysTogether.merge(DaysTogether.of(context, currentUserId), visitableFriends, friendHomes, sharedDays)
     }
@@ -371,6 +404,7 @@ private fun PawsyAppContent(
     fun openTab(tab: PawsyTab) {
         currentTab = tab
         openHomeUid = null
+        openFamilyCode = null
         showPrivacy = false
     }
 
@@ -392,16 +426,29 @@ private fun PawsyAppContent(
     }
 
     // Requests on the screen need no notification any more
-    val requestsShown = currentTab == PawsyTab.FRIENDS && openHome == null
+    val requestsShown = currentTab == PawsyTab.FRIENDS && openHome == null && openFamily == null
     LaunchedEffect(lifecycle, friendRequests, requestsShown) {
         if (requestsShown) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             RequestInbox.seen(context.applicationContext, currentUserId, friendRequests)
         }
     }
 
-    BackHandler(enabled = openHome != null) { openHomeUid = null }
+    val familyShown = requestsShown || openFamily != null
+    LaunchedEffect(lifecycle, families, familyShown) {
+        if (familyShown) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            FamilyInbox.seen(context.applicationContext, currentUserId, families.orEmpty())
+        }
+    }
 
-    if (profile != null && !isDeleting) KeepHomeShared(profile, viewModel::shareHome)
+    BackHandler(enabled = openHome != null) { openHomeUid = null }
+    BackHandler(enabled = openFamily != null) { openFamilyCode = null }
+
+    if (profile != null && !isDeleting) {
+        KeepHomeShared(profile, viewModel::shareHome)
+        LaunchedEffect(profile, families) {
+            familyViewModel.keepLook(profile, families.orEmpty().flatMap { it.members })
+        }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val showsTabs = !isDeleting && !(introPending && profile != null)
@@ -422,7 +469,7 @@ private fun PawsyAppContent(
                                 selected = selected,
                                 onClick = { openTab(tab) },
                                 icon = {
-                                    TabIcon(tab, selected, if (tab == PawsyTab.FRIENDS) friendRequests.size else 0)
+                                    TabIcon(tab, selected, if (tab == PawsyTab.FRIENDS) waiting else 0)
                                 },
                                 label = {
                                     Text(
@@ -459,7 +506,7 @@ private fun PawsyAppContent(
                                 selected = selected,
                                 onClick = { openTab(tab) },
                                 icon = {
-                                    TabIcon(tab, selected, if (tab == PawsyTab.FRIENDS) friendRequests.size else 0)
+                                    TabIcon(tab, selected, if (tab == PawsyTab.FRIENDS) waiting else 0)
                                 },
                                 label = { Text(stringResource(tab.labelRes)) },
                                 colors = NavigationRailItemDefaults.colors(
@@ -531,6 +578,9 @@ private fun PawsyAppContent(
                                     wishedFriends = wished,
                                     onWish = viewModel::wishHappyBirthday,
                                     onCelebrate = viewModel::celebrate,
+                                    familyOk = familyOk?.takeIf { it.hasFamily }?.let { state ->
+                                        { FamilyOkButton(state, onClick = { FamilyOk.send(context.applicationContext) }) }
+                                    },
                                     // A birthday has its own card on the day itself
                                     countdowns = Countdown.upcoming(daysTogether, today)
                                         .filterNot { it.kind == DayKind.BIRTHDAY && it.isToday },
@@ -562,6 +612,22 @@ private fun PawsyAppContent(
                                     onCelebrate = { viewModel.celebrate(openHome.petName) },
                                     days = daysTogether.firstOrNull { it.uid == openHome.friendUid },
                                     onSetDay = { kind, day -> viewModel.setSharedDay(openHome, kind, day) }
+                                ) else if (openFamily != null) FamilyScreen(
+                                    group = openFamily,
+                                    ownUid = currentUserId,
+                                    friendUids = friends.map { it.friendUid }.toSet(),
+                                    ok = familyOk,
+                                    isBusy = isFamilyBusy,
+                                    onBack = { openFamilyCode = null },
+                                    onOk = { FamilyOk.send(context.applicationContext) },
+                                    onOpenHome = { uid ->
+                                        openFamilyCode = null
+                                        openHomeUid = uid
+                                    },
+                                    onAddFriend = { viewModel.addPerson(it.asPerson()) },
+                                    onBlock = { viewModel.blockPerson(it.asPerson()) },
+                                    onRemove = { familyViewModel.remove(openFamily.family, it) },
+                                    onLeave = { familyViewModel.leave(openFamily.family) }
                                 ) else FriendsScreen(
                                     profile = profile,
                                     friends = friends,
@@ -594,7 +660,20 @@ private fun PawsyAppContent(
                                     onUnblock = viewModel::unblock,
                                     loadState = friendsState,
                                     onRetry = viewModel::retry,
-                                    streaks = streaks
+                                    streaks = streaks,
+                                    onJoinFamily = { code -> familyViewModel.ask(profile, code) },
+                                    family = {
+                                        familySection(
+                                            groups = families,
+                                            asked = askedFamilies,
+                                            isBusy = isFamilyBusy,
+                                            onCreate = { name -> familyViewModel.create(profile, name) },
+                                            onOpen = { openFamilyCode = it.code },
+                                            onTakeBack = familyViewModel::takeBack,
+                                            onLetIn = { family, request -> familyViewModel.letIn(family.code, request) },
+                                            onDecline = { family, request -> familyViewModel.decline(family.code, request) }
+                                        )
+                                    }
                                 )
                                 PawsyTab.FEED -> LiveFeedScreen(
                                     currentUserId = currentUserId,
@@ -615,6 +694,7 @@ private fun PawsyAppContent(
                                     onChooseLovedOne = viewModel::chooseLovedOne,
                                     onSignOut = {
                                         VisitChecks.stop(context.applicationContext)
+                                        FamilyOk.forget(context.applicationContext)
                                         signOut(
                                             credentialManager, scope,
                                             beforeSignOut = { VisitPush.stop(context.applicationContext, currentUserId) }
