@@ -120,6 +120,7 @@ object Reminders {
 
     private fun settle(context: Context, now: Long, onDrawn: () -> Unit = {}) {
         schedule(context, now)
+        ReminderVoice.prepare(context)
         PawsyWidgetState.refreshAll(context, onDrawn)
     }
 

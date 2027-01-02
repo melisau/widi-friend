@@ -82,6 +82,8 @@ import com.example.model.FriendStreak
 import com.example.model.UserProfile
 import com.example.model.dayNumber
 import com.example.model.sentOnDay
+import com.example.pomodoro.Pomodoro
+import com.example.reminders.ReminderVoice
 import com.example.reminders.Reminders
 import com.example.ui.PawsyViewModel
 import com.example.ui.UiState
@@ -267,6 +269,8 @@ private fun PawsyAppContent(
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             Reminders.deliver(context.applicationContext) // sets the alarm again if the phone had stopped the app
+            Pomodoro.deliver(context.applicationContext)
+            ReminderVoice.prepare(context.applicationContext) // the language or the character may be another one
             LocalWeather.followPhone(context.applicationContext)
         }
     }

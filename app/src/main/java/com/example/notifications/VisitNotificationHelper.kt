@@ -25,7 +25,7 @@ import com.example.widget.PawsyWidgetState
 object VisitNotificationHelper {
     private val channel = PopupChannel(
         id = "visits_popup",
-        formerId = "pawsy_visits",
+        formerIds = listOf("pawsy_visits"),
         nameRes = R.string.visit_channel_name,
         descriptionRes = R.string.visit_channel_description,
         sound = R.raw.notify_visit,

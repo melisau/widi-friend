@@ -101,7 +101,7 @@ class RemindersTest {
         assertEquals(Notification.VISIBILITY_PRIVATE, first.visibility)
         assertNull(first.publicVersion.contentView)
         assertFalse(first.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE).toString().contains("medicine"))
-        assertEquals("reminders_popup", first.channelId)
+        assertEquals("reminders_knock", first.channelId)
     }
 
     @Test

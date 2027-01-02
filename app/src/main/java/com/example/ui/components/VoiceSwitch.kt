@@ -1,0 +1,74 @@
+package com.example.ui.components
+
+import android.content.Intent
+import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import android.speech.tts.TextToSpeech
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.reminders.ReminderVoice
+
+/** Whether the character says reminders aloud. Switched on, it says hello as a test. */
+@Composable
+fun VoiceSwitch(petName: String) {
+    val context = LocalContext.current
+    val app = context.applicationContext
+    fun read() = ReminderVoice.isOn(app) to ReminderVoice.state(app)
+    var voice by remember { mutableStateOf(read()) }
+    DisposableEffect(app) {
+        val listener = OnSharedPreferenceChangeListener { _, _ -> voice = read() }
+        val store = ReminderVoice.prefs(app)
+        store.registerOnSharedPreferenceChangeListener(listener)
+        voice = read()
+        onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val (isOn, state) = voice
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(isOn, role = Role.Switch) { ReminderVoice.turn(app, it) }
+            .testTag("voice_switch"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(Icons.Rounded.RecordVoiceOver, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.voice_title), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                if (isOn && state == ReminderVoice.State.PREPARING) stringResource(R.string.voice_preparing)
+                else stringResource(R.string.voice_about, petName),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = isOn, onCheckedChange = null)
+    }
+    if (isOn && state == ReminderVoice.State.NO_VOICE) {
+        SettingNote(stringResource(R.string.voice_missing), stringResource(R.string.voice_install)) {
+            open(context, Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+        }
+    }
+}

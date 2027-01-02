@@ -61,12 +61,18 @@ object IdleLife {
     fun current(mood: PetMood?, now: Long, taps: Int): IdleActivity =
         pick(mood, Random(now / SLOT_MS * 1_009 + taps))
 
-    /** Waves with one hand and shows with the other one what it is about. Water also gets a sip. */
+    /**
+     * Waves with one hand, or taps on the glass of the screen, and shows with the other one what it
+     * is about. Water also gets a sip.
+     */
     fun remindPose(prop: HeldProp, phase: Float): PetPoseState {
         val sip = if (prop == HeldProp.WATER) smooth((sin(phase) - 0.35f) / 0.4f) else 0f
+        // In the other half of the loop
+        val tap = smooth((-sin(phase) - 0.25f) / 0.3f)
         return PetPoseState(
             yawDeg = 6f - 28f * sip, prop = prop, propOnLeft = true, holdAmount = 1f, sipAmount = sip,
-            waveStrength = 1f - sip, wavePhase = phase * 4f + 0.8f, hopOffset = abs(sin(phase * 2f)) * 0.10f * (1f - sip)
+            visitAmount = tap, particleProgress = if (tap > 0.9f) ((phase - PI.toFloat()) / PI.toFloat()).mod(1f) else 0f,
+            waveStrength = (1f - sip) * (1f - tap), wavePhase = phase * 4f + 0.8f, hopOffset = abs(sin(phase * 2f)) * 0.10f * (1f - sip)
         )
     }
 

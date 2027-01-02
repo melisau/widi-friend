@@ -11,6 +11,9 @@
         -->
         <exclude domain="sharedpref" path="local_weather.xml"/>
         <exclude domain="sharedpref" path="reminders.xml"/>
+        <exclude domain="sharedpref" path="reminder_voice.xml"/>
+        <exclude domain="sharedpref" path="pomodoro.xml"/>
+        <exclude domain="file" path="voice/"/>
     </cloud-backup>
     <!--
     <device-transfer>
