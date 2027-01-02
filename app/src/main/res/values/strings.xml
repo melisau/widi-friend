@@ -604,9 +604,9 @@
     <string name="delete_not_confirmed">Couldn\'t confirm your account, so nothing was deleted.</string>
     <string name="privacy_title">Privacy</string>
     <string name="privacy_what_title">What is stored</string>
-    <string name="privacy_what_text">From your Google account: your name, email address and the address of your profile picture. From the app: your character, nickname, mood, friend code, friends, requests and blocks, and the visits you send and receive with their notes. To announce visits at once: an ID number of the app on this phone.</string>
+    <string name="privacy_what_text">From your Google account: your name, email address and the address of your profile picture. From the app: your character, nickname, mood, birthday if you enter it (day and month), friend code, friends, requests and blocks, and the visits you send and receive with their notes. To announce visits at once: an ID number of the app on this phone.</string>
     <string name="privacy_who_title">Who sees it</string>
-    <string name="privacy_who_text">Whoever has your friend code sees your character and nickname. Friends you approved also see your mood, your weather and what you send them. Nobody in the app sees your email address or whom you blocked.</string>
+    <string name="privacy_who_text">Whoever has your friend code sees your character and nickname. Friends you approved also see your mood, your weather, your birthday and what you send them. Nobody in the app sees your email address or whom you blocked.</string>
     <string name="privacy_where_title">Where it is stored</string>
     <string name="privacy_where_text">On the servers of Google Firebase, which the app uses for signing in and for its data. Notifications about visits and friend requests pass through the app\'s own server, which does not store them. The app has no ads and no usage tracking, and your data is not sold.</string>
     <string name="privacy_place_title">Location</string>
@@ -654,4 +654,23 @@
     <string name="pomodoro_line_focus">%1$d min. I\'m right here!</string>
     <string name="pomodoro_line_break">Well done! Rest for %1$d min.</string>
     <string name="pomodoro_line_done">All rounds done. So proud!</string>
+
+    <!-- Birthday -->
+    <string name="wish_birthday">Happy birthday</string>
+    <string name="wish_note_birthday">Happy birthday! Have a wonderful year!</string>
+    <string name="birthday_title">Your birthday</string>
+    <string name="birthday_about">Day and month are enough. On that day there is cake, a present and fireworks for you and the friends you approved.</string>
+    <string name="birthday_add">Add your birthday</string>
+    <string name="birthday_save">Save</string>
+    <string name="birthday_remove">Remove my birthday</string>
+    <string name="birthday_saved">Your birthday is saved!</string>
+    <string name="birthday_removed">Your birthday was removed.</string>
+    <string name="birthday_failed">Your birthday could not be saved. Please try again later.</string>
+    <string name="birthday_greeting">Happy birthday, %1$s!</string>
+    <string name="birthday_close">Close the celebration</string>
+    <string name="birthday_own">Today is your day, %1$s!</string>
+    <string name="birthday_friend">%1$s has a birthday today!</string>
+    <string name="birthday_friend_wished">Your birthday wish to %1$s is on its way!</string>
+    <string name="birthday_celebrate">Celebrate</string>
+    <string name="birthday_replay">Play the celebration again</string>
 </resources>

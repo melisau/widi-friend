@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.audio.KnockSoundPlayer
+import com.example.data.Birthdays
 import com.example.data.FriendCard
 import com.example.data.FriendCodeException
 import com.example.data.FriendRequestOutcome
@@ -23,6 +24,7 @@ import com.example.data.answerNow
 import com.example.data.answerSoon
 import com.example.data.isOnItsWay
 import com.example.model.AvatarStyle
+import com.example.model.Birthday
 import com.example.model.BlockedUser
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
@@ -32,6 +34,7 @@ import com.example.model.PetHome
 import com.example.model.PetInteraction
 import com.example.model.PetMood
 import com.example.model.PetSpecies
+import com.example.model.QuickWish
 import com.example.model.ReactionType
 import com.example.model.UserProfile
 import com.example.model.VisitTexts
@@ -268,6 +271,10 @@ class PawsyViewModel(
     private val _activeAnimation = MutableStateFlow<StageAnimationEvent?>(null)
     val activeAnimation: StateFlow<StageAnimationEvent?> = _activeAnimation.asStateFlow()
 
+    /** Whose birthday is being celebrated on the screen, by name. */
+    private val _celebration = MutableStateFlow<String?>(null)
+    val celebration: StateFlow<String?> = _celebration.asStateFlow()
+
     private val _lookupPreview = MutableStateFlow<FriendCodeEntry?>(null)
     val lookupPreview: StateFlow<FriendCodeEntry?> = _lookupPreview.asStateFlow()
 
@@ -356,6 +363,32 @@ class PawsyViewModel(
         }
     }
 
+    fun celebrate(name: String) {
+        // One that is running goes on: the own one and a friend's wish can come together
+        if (_celebration.value == null) _celebration.value = name
+    }
+
+    /** By itself only once on that [day]. */
+    fun celebrateOnce(uid: String, name: String, day: Long) {
+        if (Birthdays.claim(appContext, uid, day)) celebrate(name)
+    }
+
+    fun endCelebration() {
+        _celebration.value = null
+    }
+
+    /** A visit with the wish; the celebration plays here now and there on arrival. */
+    fun wishHappyBirthday(friend: FriendLink) =
+        sendDualVisit(friend, QuickWish.BIRTHDAY.suggestedReaction, QuickWish.BIRTHDAY.message)
+
+    fun setBirthday(birthday: Birthday?) {
+        viewModelScope.launch {
+            answerSoon { repository.updateBirthday(currentUserId, birthday) }
+                .onSuccess { say(if (birthday != null) R.string.birthday_saved else R.string.birthday_removed) }
+                .onFailure { say(it, R.string.birthday_failed) }
+        }
+    }
+
     /** Lets friends see the character, the mood and the weather of [profile]. */
     fun shareHome(profile: UserProfile) {
         OwnHome.remember(appContext, profile)
@@ -387,6 +420,7 @@ class PawsyViewModel(
             incomingInteraction = ix
         )
         _activeAnimation.value = event
+        if (profile != null && ix.note == QuickWish.BIRTHDAY.message) celebrate(profile.petName)
         PawsyWidgetState.saveVisit(
             context = appContext,
             visit = ix,
@@ -456,6 +490,8 @@ class PawsyViewModel(
         if (type == ReactionType.VISIT) {
             KnockSoundPlayer.playKnock(3)
         }
+
+        if (note == QuickWish.BIRTHDAY.message) celebrate(targetFriend?.petName ?: profile.petName)
 
         // Always animate immediately on our own screen for snappy delight!
         _activeAnimation.value = StageAnimationEvent(
@@ -528,6 +564,7 @@ class PawsyViewModel(
         if (attitude == ReactionType.VISIT) {
             KnockSoundPlayer.playKnock(3)
         }
+        if (note == QuickWish.BIRTHDAY.message) celebrate(friend.petName)
         // Immediately preview the two-character visit scene on the sender's own screen!
         _activeAnimation.value = StageAnimationEvent(
             id = System.nanoTime(),

@@ -53,8 +53,10 @@ import com.example.model.labelRes
 import com.example.ui.StageAnimationEvent
 import com.example.ui.components.AppCard
 import com.example.ui.components.AvatarChoice
+import com.example.ui.components.BirthdayCard
 import com.example.ui.components.ChoicePill
 import com.example.ui.components.CircleChoice
+import com.example.ui.components.FriendBirthdayCard
 import com.example.ui.components.InteractivePetStage
 import com.example.ui.components.PomodoroButton
 import com.example.ui.components.PomodoroCard
@@ -92,7 +94,15 @@ fun HomePetScreen(
     /** Whether [friends] are there yet. */
     friendsLoaded: Boolean = true,
     streaks: Map<String, FriendStreak> = emptyMap(),
-    onKeepStreak: (FriendLink) -> Unit = {}
+    onKeepStreak: (FriendLink) -> Unit = {},
+    isOwnBirthday: Boolean = false,
+    /** Whose birthday is today. */
+    birthdayFriends: List<FriendLink> = emptyList(),
+    /** By uid: who has the wish already. */
+    wishedFriends: Set<String> = emptySet(),
+    onWish: (FriendLink) -> Unit = {},
+    /** Plays the celebration for this name. */
+    onCelebrate: (String) -> Unit = {}
 ) {
     val widget by rememberWidgetState()
     val now by rememberNow()
@@ -193,6 +203,24 @@ fun HomePetScreen(
                     onReplyVisitor = onReplyVisitor,
                     weatherEffect = widget.weatherEffect,
                     reminder = widget.reminder
+                )
+            }
+
+            if (isOwnBirthday) item {
+                BirthdayCard(
+                    text = stringResource(R.string.birthday_own, profile.petName),
+                    action = stringResource(R.string.birthday_replay),
+                    onClick = { onCelebrate(profile.petName) },
+                    testTag = "own_birthday"
+                )
+            }
+            items(birthdayFriends, key = { "birthday_${it.friendUid}" }) { friend ->
+                FriendBirthdayCard(
+                    friendName = friend.petName,
+                    isWished = friend.friendUid in wishedFriends,
+                    onCelebrate = { onWish(friend) },
+                    onReplay = { onCelebrate(friend.petName) },
+                    testTag = "birthday_${friend.friendUid}"
                 )
             }
 

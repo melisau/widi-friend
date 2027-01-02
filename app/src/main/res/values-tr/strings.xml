@@ -603,9 +603,9 @@
     <string name="delete_not_confirmed">Hesabın doğrulanamadı, hiçbir şey silinmedi.</string>
     <string name="privacy_title">Gizlilik</string>
     <string name="privacy_what_title">Hangi bilgiler saklanır</string>
-    <string name="privacy_what_text">Google hesabından adın, e-posta adresin ve profil resminin adresi. Uygulamadan karakterin, takma adın, modun, arkadaş kodun, arkadaşların, isteklerin, engellediklerin ve gönderip aldığın ziyaretler ile notları. Ziyaretleri hemen haber verebilmek için bu telefondaki kurulumun kimlik numarası.</string>
+    <string name="privacy_what_text">Google hesabından adın, e-posta adresin ve profil resminin adresi. Uygulamadan karakterin, takma adın, modun, eklediysen doğum günün (gün ve ay), arkadaş kodun, arkadaşların, isteklerin, engellediklerin ve gönderip aldığın ziyaretler ile notları. Ziyaretleri hemen haber verebilmek için bu telefondaki kurulumun kimlik numarası.</string>
     <string name="privacy_who_title">Kim görür</string>
-    <string name="privacy_who_text">Arkadaş kodunu bilen kişi karakterini ve takma adını görür. Onayladığın arkadaşların ayrıca modunu, havanı ve onlara gönderdiklerini görür. E-posta adresini ve kimi engellediğini uygulamada kimse görmez.</string>
+    <string name="privacy_who_text">Arkadaş kodunu bilen kişi karakterini ve takma adını görür. Onayladığın arkadaşların ayrıca modunu, havanı, doğum gününü ve onlara gönderdiklerini görür. E-posta adresini ve kimi engellediğini uygulamada kimse görmez.</string>
     <string name="privacy_where_title">Nerede durur</string>
     <string name="privacy_where_text">Uygulamanın giriş ve veri için kullandığı Google Firebase sunucularında. Ziyaret ve arkadaşlık isteği bildirimleri uygulamanın kendi sunucusundan geçer, orada saklanmaz. Uygulamada reklam ve kullanım takibi yoktur, verilerin satılmaz.</string>
     <string name="privacy_place_title">Konum</string>
@@ -653,4 +653,23 @@
     <string name="pomodoro_line_focus">%1$d dakika, yanındayım!</string>
     <string name="pomodoro_line_break">Aferin! %1$d dakika dinlen.</string>
     <string name="pomodoro_line_done">Bütün turlar bitti, bravo!</string>
+
+    <!-- Birthday -->
+    <string name="wish_birthday">Doğum günün kutlu olsun</string>
+    <string name="wish_note_birthday">Doğum günün kutlu olsun! Yeni yaşın harika geçsin!</string>
+    <string name="birthday_title">Doğum günün</string>
+    <string name="birthday_about">Gün ve ay yeter. O gün sana ve onayladığın arkadaşlarına pasta, hediye ve havai fişek çıkar.</string>
+    <string name="birthday_add">Doğum gününü ekle</string>
+    <string name="birthday_save">Kaydet</string>
+    <string name="birthday_remove">Doğum günümü kaldır</string>
+    <string name="birthday_saved">Doğum günün kaydedildi!</string>
+    <string name="birthday_removed">Doğum günün kaldırıldı.</string>
+    <string name="birthday_failed">Doğum günün kaydedilemedi. Lütfen daha sonra yeniden dene.</string>
+    <string name="birthday_greeting">İyi ki doğdun, %1$s!</string>
+    <string name="birthday_close">Kutlamayı kapat</string>
+    <string name="birthday_own">Bugün senin günün, %1$s!</string>
+    <string name="birthday_friend">%1$s bugün doğum gününü kutluyor!</string>
+    <string name="birthday_friend_wished">%1$s için kutlaman yola çıktı!</string>
+    <string name="birthday_celebrate">Kutla</string>
+    <string name="birthday_replay">Kutlamayı yeniden oynat</string>
 </resources>

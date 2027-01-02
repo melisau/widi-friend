@@ -54,14 +54,20 @@ service cloud.firestore {
       return style is string && style.size() <= 80;
     }
 
+    // Month and day, without a year
+    function isValidBirthday(birthday) {
+      return birthday is string && birthday.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
     // Homes also know the moods that are newer than the ones in users and interactions.
     function isValidHome(data) {
-      return data.keys().hasOnly(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'updatedAt']) &&
+      return data.keys().hasOnly(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'birthday', 'updatedAt']) &&
              data.keys().hasAll(['petName', 'petSpecies', 'avatarStyle', 'mood', 'weatherEffect', 'updatedAt']) &&
              data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 24 &&
              isValidSpecies(data.petSpecies) &&
              isValidAvatarStyle(data.avatarStyle) &&
              (isValidMood(data.mood) || data.mood in ['WORKING', 'DANCING', 'WAKING']) &&
+             (!('birthday' in data) || isValidBirthday(data.birthday)) &&
              data.weatherEffect in ['NONE', 'SNOW', 'RAIN', 'SUN', 'CLOUDS', 'MOON'] &&
              isValidTimestamp(data.updatedAt);
     }
@@ -114,6 +120,7 @@ service cloud.firestore {
              isValidMood(data.petMood) &&
              isValidFriendCode(data.friendCode) &&
              (!('avatarStyle' in data) || isValidAvatarStyle(data.avatarStyle)) &&
+             (!('birthday' in data) || isValidBirthday(data.birthday)) &&
              (!('lastVisitorName' in data) || (data.lastVisitorName is string && data.lastVisitorName.size() <= 40)) &&
              (!('lastVisitorSpecies' in data) || isValidSpecies(data.lastVisitorSpecies)) &&
              (!('lastReactionType' in data) || isValidReactionType(data.lastReactionType)) &&
@@ -221,7 +228,7 @@ service cloud.firestore {
                        incoming().friendCode == existing().friendCode &&
                        incoming().createdAt == existing().createdAt &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
-                         'displayName', 'petName', 'petSpecies', 'petMood', 'avatarStyle',
+                         'displayName', 'petName', 'petSpecies', 'petMood', 'avatarStyle', 'birthday',
                          'lastVisitorName', 'lastVisitorSpecies', 'lastReactionType', 'lastReactionNote',
                          'updatedAt'
                        ]);
