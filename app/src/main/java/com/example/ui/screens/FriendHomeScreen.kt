@@ -36,15 +36,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.model.CalendarDay
+import com.example.model.DayKind
+import com.example.model.FriendDays
 import com.example.model.FriendLink
 import com.example.model.FriendStreak
 import com.example.model.PetHome
 import com.example.model.PetMood
 import com.example.model.ReactionType
 import com.example.model.WeatherEffect
+import com.example.model.dayNumber
 import com.example.ui.StageAnimationEvent
 import com.example.ui.components.AppCard
 import com.example.ui.components.FriendBirthdayCard
+import com.example.ui.components.FriendDaysCard
 import com.example.ui.components.InteractivePetStage
 import com.example.ui.components.ReactionGrid
 import com.example.ui.components.SectionTitle
@@ -76,7 +81,10 @@ fun FriendHomeScreen(
     isWished: Boolean = false,
     onWish: () -> Unit = {},
     /** Plays the celebration again. */
-    onCelebrate: () -> Unit = {}
+    onCelebrate: () -> Unit = {},
+    /** The days of the two, see [com.example.data.DaysTogether]. */
+    days: FriendDays? = null,
+    onSetDay: (DayKind, CalendarDay?) -> Unit = { _, _ -> }
 ) {
     var lastSentAt by remember { mutableStateOf<Long?>(null) }
 
@@ -135,6 +143,11 @@ fun FriendHomeScreen(
             if (isBirthday) FriendBirthdayCard(friend.petName, isWished, onWish, onCelebrate, testTag = "friend_home_birthday")
 
             if (streak != null) StreakLine(streak, Modifier.testTag("friend_home_streak"))
+
+            if (days != null) {
+                val now by rememberNow()
+                FriendDaysCard(days, dayNumber(now), onSetDay)
+            }
 
             AppCard {
                 SectionTitle(stringResource(R.string.friend_home_actions))

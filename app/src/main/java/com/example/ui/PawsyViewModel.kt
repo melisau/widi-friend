@@ -26,6 +26,8 @@ import com.example.data.isOnItsWay
 import com.example.model.AvatarStyle
 import com.example.model.Birthday
 import com.example.model.BlockedUser
+import com.example.model.CalendarDay
+import com.example.model.DayKind
 import com.example.model.FriendCodeEntry
 import com.example.model.FriendLink
 import com.example.model.FriendRequest
@@ -36,6 +38,7 @@ import com.example.model.PetMood
 import com.example.model.PetSpecies
 import com.example.model.QuickWish
 import com.example.model.ReactionType
+import com.example.model.SharedDays
 import com.example.model.UserProfile
 import com.example.model.VisitTexts
 import com.example.model.labelRes
@@ -194,14 +197,34 @@ class PawsyViewModel(
         )
 
     /** By uid: the homes of approved friends, live. Friends with an older version share none. */
+    val friendHomes: StateFlow<Map<String, PetHome>> =
+        ofEachFriend("Friend home", { friendHomes.value }) { repository.observeHome(it) }
+
+    /** By uid: the days shared with approved friends, live, once they are loaded. */
+    val sharedDays: StateFlow<Map<String, SharedDays>> =
+        ofEachFriend("Shared days", { sharedDays.value }) { repository.observeSharedDays(currentUserId, it) }
+
+    /** Starts with what is [known] already, so that nobody waits for the slowest friend. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val friendHomes: StateFlow<Map<String, PetHome>> = friendStatuses
+    private fun <T : Any> ofEachFriend(
+        what: String,
+        known: () -> Map<String, T>,
+        observe: (uid: String) -> Flow<T?>
+    ): StateFlow<Map<String, T>> = friendStatuses
         .map { statuses -> statuses.filterValues { !it.needsApproval }.keys }
         .distinctUntilChanged()
         .flatMapLatest { uids ->
             if (uids.isEmpty()) flowOf(emptyMap())
-            else combine(uids.map { uid -> homeOf(uid) }) { homes ->
-                homes.mapNotNull { (uid, home) -> home?.let { uid to it } }.toMap()
+            else combine(uids.map { uid ->
+                observe(uid)
+                    .catch { error ->
+                        Log.w(TAG, "$what stream error", error)
+                        emit(null)
+                    }
+                    .onStart { emit(known()[uid]) }
+                    .map { uid to it }
+            }) { found ->
+                found.mapNotNull { (uid, it) -> it?.let { uid to it } }.toMap()
             }
         }
         .stateIn(
@@ -209,15 +232,6 @@ class PawsyViewModel(
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = emptyMap()
         )
-
-    /** Starts with what is known already, so that nobody waits for the slowest friend. */
-    private fun homeOf(uid: String): Flow<Pair<String, PetHome?>> = repository.observeHome(uid)
-        .catch { error ->
-            Log.w(TAG, "Friend home stream error", error)
-            emit(null)
-        }
-        .onStart { emit(friendHomes.value[uid]) }
-        .map { uid to it }
 
     /** With the character they have today. */
     val friendsState: StateFlow<UiState<List<FriendLink>>> = savedFriends
@@ -386,6 +400,17 @@ class PawsyViewModel(
             answerSoon { repository.updateBirthday(currentUserId, birthday) }
                 .onSuccess { say(if (birthday != null) R.string.birthday_saved else R.string.birthday_removed) }
                 .onFailure { say(it, R.string.birthday_failed) }
+        }
+    }
+
+    /** Null takes the day away. It changes for the friend too. */
+    fun setSharedDay(friend: FriendLink, kind: DayKind, day: CalendarDay?) {
+        viewModelScope.launch {
+            answerSoon { repository.setSharedDay(currentUserId, friend.friendUid, kind, day) }
+                .onSuccess {
+                    if (day != null) say(R.string.days_saved, friend.petName) else say(R.string.days_removed)
+                }
+                .onFailure { say(it, R.string.days_failed) }
         }
     }
 

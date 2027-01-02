@@ -13,6 +13,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.R
+import com.example.data.DaysTogether
 import com.example.data.OwnHome
 import com.example.data.PetRepository
 import com.example.weather.LocalWeather
@@ -45,6 +46,12 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             // Friends see the night, the morning and the weather change too
             withTimeout(TIMEOUT_MS) {
                 OwnHome.shareIfChanged(applicationContext, userId) { repository.shareHome(userId, it) }
+            }
+            // The widget counts down to a day that a friend has set meanwhile
+            withTimeout(TIMEOUT_MS) {
+                DaysTogether.refreshIfDue(applicationContext, userId, System.currentTimeMillis()) {
+                    repository.sharedDays(userId, it)
+                }
             }
             Result.success()
         } catch (e: TimeoutCancellationException) {
