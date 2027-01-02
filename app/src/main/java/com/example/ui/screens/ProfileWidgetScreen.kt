@@ -78,6 +78,7 @@ import com.example.R
 import com.example.audio.KnockSoundPlayer
 import com.example.model.AvatarStyle
 import com.example.model.Birthday
+import com.example.model.FriendLink
 import com.example.model.HomeScene
 import com.example.model.Pet3DRenderer
 import com.example.model.PetPoseState
@@ -93,6 +94,7 @@ import com.example.ui.components.CharacterPicker
 import com.example.ui.components.ChoicePill
 import com.example.ui.components.LocalWeatherSwitch
 import com.example.ui.components.LookEditor
+import com.example.ui.components.LovedOneSetting
 import com.example.ui.components.RoomBackdrop
 import com.example.ui.components.ScreenHeader
 import com.example.ui.components.ScreenPadding
@@ -113,7 +115,10 @@ fun ProfileWidgetScreen(
     onSignOut: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onDeleteAccount: () -> Unit,
-    onSetBirthday: (Birthday?) -> Unit = {}
+    onSetBirthday: (Birthday?) -> Unit = {},
+    /** Who can be shown on the widget all the time. */
+    friends: List<FriendLink> = emptyList(),
+    onChooseLovedOne: (FriendLink?) -> Unit = {}
 ) {
     val context = LocalContext.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -395,6 +400,8 @@ fun ProfileWidgetScreen(
                     }
                 }
             }
+
+            item { LovedOneSetting(widget.lovedOne, friends, onChooseLovedOne) }
 
             item {
                 AppCard {

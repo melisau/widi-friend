@@ -13,12 +13,14 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.R
+import com.example.data.LovedOnes
 import com.example.data.OwnHome
 import com.example.data.PetRepository
 import com.example.weather.LocalWeather
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -32,6 +34,7 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
         if (userId == null) {
             // Signed out: nothing to look for until somebody opens the app and signs in.
             VisitChecks.stop(applicationContext)
+            LovedOnes.keepOnlyFor(applicationContext, null)
             return Result.success()
         }
         LocalWeather.refreshIfDue(applicationContext)
@@ -46,6 +49,7 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             withTimeout(TIMEOUT_MS) {
                 OwnHome.shareIfChanged(applicationContext, userId) { repository.shareHome(userId, it) }
             }
+            lookAtLovedOne(repository, userId)
             Result.success()
         } catch (e: TimeoutCancellationException) {
             Result.success() // the next check comes soon enough
@@ -54,6 +58,17 @@ class VisitCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
         } catch (e: Exception) {
             Log.w("VisitCheck", "Could not look for visits", e)
             Result.success()
+        }
+    }
+
+    private suspend fun lookAtLovedOne(repository: PetRepository, userId: String) {
+        LovedOnes.keepOnlyFor(applicationContext, userId)
+        val uid = LovedOnes.current(applicationContext)?.uid ?: return
+        try {
+            withTimeout(TIMEOUT_MS) { repository.homeOf(uid) }?.let { LovedOnes.update(applicationContext, uid, it) }
+        } catch (e: FirebaseFirestoreException) {
+            if (!repository.isRefused(e)) throw e
+            LovedOnes.forget(applicationContext, uid) // not friends any more
         }
     }
 

@@ -15,6 +15,7 @@ import com.example.data.FriendRequestOutcome
 import com.example.data.FriendStatus
 import com.example.data.Intro
 import com.example.data.LocalData
+import com.example.data.LovedOnes
 import com.example.data.NotYetSaved
 import com.example.data.OwnHome
 import com.example.data.OwnMood
@@ -66,6 +67,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -204,6 +206,7 @@ class PawsyViewModel(
                 homes.mapNotNull { (uid, home) -> home?.let { uid to it } }.toMap()
             }
         }
+        .onEach { homes -> homes.forEach { (uid, home) -> LovedOnes.update(appContext, uid, home) } }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -285,6 +288,7 @@ class PawsyViewModel(
     val events: SharedFlow<String> = _events.asSharedFlow()
 
     init {
+        LovedOnes.keepOnlyFor(appContext, currentUserId)
         setUpProfile()
     }
 
@@ -772,6 +776,13 @@ class PawsyViewModel(
     private fun forgetFriend(uid: String) {
         _justRequested.value -= uid
         if (_selectedFriendUid.value == uid) _selectedFriendUid.value = null
+        LovedOnes.forget(appContext, uid)
+    }
+
+    /** Always on the widget from now on; null for nobody. */
+    fun chooseLovedOne(friend: FriendLink?) {
+        if (friend == null) LovedOnes.forget(appContext)
+        else LovedOnes.choose(appContext, currentUserId, friend, friendHomes.value[friend.friendUid])
     }
 
     private fun say(@StringRes message: Int, vararg args: Any) {

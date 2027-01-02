@@ -73,11 +73,25 @@
     </LinearLayout>
 
     <!-- Wide transparent walking stage where the 3D character walks directly on the phone wallpaper -->
-    <include
-        layout="@layout/widget_stage"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <include
+            layout="@layout/widget_stage"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+        <!-- Only if the owner has chosen somebody, see LovedOnes -->
+        <include
+            layout="@layout/widget_loved_one"
+            android:layout_width="72dp"
+            android:layout_height="match_parent" />
+    </LinearLayout>
 
     <!-- Small sizes: clear icon buttons that always fit; tapping the friend knocks -->
     <LinearLayout

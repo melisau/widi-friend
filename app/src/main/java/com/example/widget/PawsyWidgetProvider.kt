@@ -25,6 +25,8 @@ import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
 import com.example.audio.KnockSoundPlayer
+import com.example.data.LovedOne
+import com.example.data.LovedOnes
 import com.example.model.AvatarStyle
 import com.example.model.Company
 import com.example.model.DayRhythm
@@ -45,6 +47,7 @@ import com.example.model.Seat
 import com.example.model.VisitTexts
 import com.example.model.WeatherEffect
 import com.example.model.WeatherOverlayRenderer
+import com.example.model.labelRes
 import com.example.model.status
 import com.example.pomodoro.Pomodoro
 import com.example.pomodoro.PomodoroPhase
@@ -256,7 +259,7 @@ object PawsyWidgetState {
 
     /** Everything that [read] depends on. */
     fun stores(context: Context): List<SharedPreferences> =
-        listOf(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), LocalWeather.prefs(context), Reminders.prefs(context))
+        listOf(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), LocalWeather.prefs(context), Reminders.prefs(context), LovedOnes.prefs(context))
 
     fun read(context: Context): WidgetSnapshot {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -294,7 +297,8 @@ object PawsyWidgetState {
             ownIsVisitor = prefs.getBoolean(KEY_OWN_IS_VISITOR, false),
             homeName = prefs.getString(KEY_HOME_TITLE, null),
             visitor = visitor(prefs),
-            reminder = Reminders.current(context)
+            reminder = Reminders.current(context),
+            lovedOne = LovedOnes.current(context)
         )
     }
 
@@ -395,8 +399,17 @@ object PawsyWidgetState {
         val homeName: String? = null,
         val visitor: Visitor? = null,
         /** What the character has to say now, until the owner answers. */
-        val reminder: Reminder? = null
+        val reminder: Reminder? = null,
+        /** Always there, next to the own character. */
+        val lovedOne: LovedOne? = null
     ) {
+        /**
+         * Who stands next to the stage. During a visit there is no room for a third one on a small
+         * widget, and nobody is there twice: who visits, or is visited, is on the stage.
+         */
+        fun beside(compact: Boolean): LovedOne? =
+            lovedOne?.takeUnless { isVisit && (compact || ownIsVisitor || visitor?.uid == it.uid) }
+
         /** Name of the owner's character, also while [title] speaks of a visitor. */
         fun ownName(context: Context): String =
             if (isDualScene) homeName ?: context.getString(R.string.widget_your_friend) else title
@@ -538,6 +551,12 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         private const val WIDE_STAGE_WIDTH = 720
         private const val COMPACT_STAGE_WIDTH = 360
 
+        /** The same with the loved one beside it, who takes the width in dp that the layouts give. */
+        private const val WIDE_SHARED_WIDTH = 560
+        private const val COMPACT_SHARED_WIDTH = 270
+        private const val LOVED_ONE_DP = 84
+        private const val LOVED_ONE_COMPACT_DP = 72
+
         /** Width of the pictures in the live loop: just the character, so they stay small. */
         private const val FIGURE_WIDTH = 212
         private const val LYING_WIDTH = 290
@@ -572,6 +591,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             choices[(choices.indexOf(current) + 1) % choices.size]
 
         private const val OPEN_APP_REQUEST = 200
+        private const val OPEN_HOME_REQUEST = 202
         private const val IDLE_REQUEST = 300
 
         /** Moment of the endless idle movements that the still picture shows. */
@@ -643,6 +663,22 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        /** The owner types what the loved one is called. The pictures stay. */
+        fun updateLovedOne(context: Context) {
+            val app = context.applicationContext
+            val manager = AppWidgetManager.getInstance(app)
+            val ids = manager.getAppWidgetIds(ComponentName(app, PawsyWidgetProvider::class.java))
+            if (ids.isEmpty()) return
+            renderExecutor.execute {
+                val state = PawsyWidgetState.read(app)
+                forEachStage(manager, ids) { stageIds, compact ->
+                    val views = RemoteViews(app.packageName, layoutFor(compact))
+                    addLovedOneLabel(app, views, state.beside(compact) ?: return@forEachStage)
+                    manager.partiallyUpdateAppWidget(stageIds, views)
+                }
+            }
+        }
+
         /** A pomodoro began, paused, went on or ended. The pictures and a running animation stay. */
         fun updatePomodoro(context: Context) {
             val app = context.applicationContext
@@ -680,7 +716,64 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.widget_pomodoro, if (session.phase == PomodoroPhase.FOCUS) 0xFFFFD6DE.toInt() else 0xFFA7F3D0.toInt())
         }
 
-        private fun stageWidth(compact: Boolean) = if (compact) COMPACT_STAGE_WIDTH else WIDE_STAGE_WIDTH
+        /** Next to somebody the stage is narrower, so that the character on it stays as large as it was. */
+        private fun stageWidth(state: PawsyWidgetState.WidgetSnapshot, compact: Boolean) =
+            if (state.beside(compact) == null) { if (compact) COMPACT_STAGE_WIDTH else WIDE_STAGE_WIDTH }
+            else if (compact) COMPACT_SHARED_WIDTH else WIDE_SHARED_WIDTH
+
+        /** The pictures of the loved one: asleep, or standing there in their mood. One without [moves]. */
+        private fun lovedOneFrames(state: PawsyWidgetState.WidgetSnapshot, compact: Boolean, moves: Boolean): List<Bitmap> {
+            val person = state.beside(compact) ?: return emptyList()
+            val mood = person.moodAt(System.currentTimeMillis())
+            val activity = IdleLife.typical(mood).takeIf { it.isLying } ?: IdleActivity.STAND
+            val poses = LiveScript.frames(activity, mood, compact = true, stays = true).map { it.pose }
+            val width = if (activity.isLying) LYING_WIDTH else FIGURE_WIDTH
+            val pictures = HashMap<PetPoseState, Bitmap>()
+            return (if (moves) poses else poses.take(1)).map { pose ->
+                pictures.getOrPut(pose) {
+                    val drawn = newStage(width).also { drawPetFrame(it, person.species, person.style, pose, mood, furniture = false) }
+                    Bitmap.createScaledBitmap(drawn, (width * MOTION_SCALE).toInt(), (STAGE_HEIGHT * MOTION_SCALE).toInt(), true)
+                }
+            }
+        }
+
+        private fun addLovedOne(context: Context, views: RemoteViews, person: LovedOne?, frames: List<Bitmap>) {
+            views.removeAllViews(R.id.widget_loved_one_live)
+            views.setViewVisibility(R.id.widget_loved_one, if (person == null) View.GONE else View.VISIBLE)
+            if (person == null) return
+            for (frame in frames) {
+                val child = RemoteViews(context.packageName, R.layout.widget_frame)
+                child.setImageViewBitmap(R.id.widget_frame, frame)
+                views.addView(R.id.widget_loved_one_live, child)
+            }
+            addLovedOneLabel(context, views, person)
+            val openHome = PendingIntent.getActivity(
+                context,
+                OPEN_HOME_REQUEST,
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(MainActivity.EXTRA_OPEN_HOME, person.uid)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_loved_one, openHome)
+        }
+
+        /** The name, and the local time with the mood. The launcher keeps the clock going. */
+        private fun addLovedOneLabel(context: Context, views: RemoteViews, person: LovedOne) {
+            val locale = context.resources.configuration.locales[0]
+            val mood = person.moodAt(System.currentTimeMillis())?.let { context.getString(it.labelRes).lowercase(locale) }
+            // In the pattern of a clock only text in quotes is text
+            val quoted = mood?.let { "'" + it.replace("'", "''") + "'" }
+            fun pattern(time: String) = listOfNotNull(time.takeIf { person.zoneId != null }, quoted).joinToString(", ")
+            views.setTextViewText(R.id.widget_loved_one_name, person.name)
+            views.setString(R.id.widget_loved_one_clock, "setTimeZone", person.zoneId)
+            views.setCharSequence(R.id.widget_loved_one_clock, "setFormat24Hour", pattern("HH:mm"))
+            views.setCharSequence(R.id.widget_loved_one_clock, "setFormat12Hour", pattern("h:mm a"))
+            views.setViewVisibility(
+                R.id.widget_loved_one_clock, if (person.zoneId == null && mood == null) View.GONE else View.VISIBLE
+            )
+        }
 
         /** Groups the widgets by layout, so each picture is drawn once however many are placed. */
         private inline fun forEachStage(
@@ -721,24 +814,27 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             state: PawsyWidgetState.WidgetSnapshot,
             message: String
         ) {
-            if (motionAllowed(context) && (state.isVisit || state.reactionType == null)) {
+            val moves = motionAllowed(context)
+            val loved = lovedOneFrames(state, compact, moves)
+            if (moves && (state.isVisit || state.reactionType == null)) {
                 // The moving weather has its own pictures, so the scene is drawn without it.
                 val clear = state.copy(weatherEffect = WeatherEffect.NONE)
                 val frames = if (state.isVisit) visitFrames(clear, compact) else soloFrames(clear, compact)
                 val room = emptyRoom(clear, compact)
                 for (id in ids) {
-                    val stage = StageSize.of(context, manager, id, compact)
-                    val scene = { liveViews(context, compact, message, frames, stage, walks = !state.isVisit, room = room, reminder = state.reminder) }
+                    val besideDp = if (state.beside(compact) == null) 0 else if (compact) LOVED_ONE_COMPACT_DP else LOVED_ONE_DP
+                    val stage = StageSize.of(context, manager, id, compact, besideDp)
+                    val scene = { liveViews(context, compact, message, frames, stage, room, state, loved) }
                     val shown = tryShow(manager, id) { scene().also { addWeather(context, it, state.weatherEffect, stage) } } ||
                         tryShow(manager, id, scene)
                     if (!shown) {
-                        val still = renderResting(state, stageWidth(compact))
-                        manager.updateAppWidget(id, fullViews(context, compact, still, message, state.reminder))
+                        val still = renderResting(state, stageWidth(state, compact))
+                        manager.updateAppWidget(id, fullViews(context, compact, still, message, state, loved.take(1)))
                     }
                 }
                 return
             }
-            manager.updateAppWidget(ids, fullViews(context, compact, renderResting(state, stageWidth(compact)), message, state.reminder))
+            manager.updateAppWidget(ids, fullViews(context, compact, renderResting(state, stageWidth(state, compact)), message, state, loved))
         }
 
         /** The system refuses pictures that are too large together for a very small screen. */
@@ -756,7 +852,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         /** Estimated size in pixels of the stage inside a placed widget. */
         private class StageSize(val width: Int, val height: Int) {
             companion object {
-                fun of(context: Context, manager: AppWidgetManager, id: Int, compact: Boolean): StageSize {
+                fun of(context: Context, manager: AppWidgetManager, id: Int, compact: Boolean, besideDp: Int): StageSize {
                     val options = manager.getAppWidgetOptions(id)
                     val density = context.resources.displayMetrics.density
                     // Upright phones use the smallest width together with the largest height.
@@ -764,7 +860,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                         ?: if (compact) 150 else 300
                     val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)?.takeIf { it > 0 } ?: 180
                     return StageSize(
-                        ((width - 8) * density).toInt().coerceAtLeast(1),
+                        ((width - 8 - besideDp) * density).toInt().coerceAtLeast(1),
                         ((height - 58) * density).toInt().coerceAtLeast(1)
                     )
                 }
@@ -774,7 +870,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         private fun soloFrames(state: PawsyWidgetState.WidgetSnapshot, compact: Boolean): List<LiveFrame> {
             val activity = state.activity(System.currentTimeMillis())
             val seat = activity.seat
-            val stageWidth = stageWidth(compact)
+            val stageWidth = stageWidth(state, compact)
             val room = RoomLayout(stageWidth.toFloat(), STAGE_HEIGHT.toFloat(), true)
             // A seat is drawn together with the character: the cut out part of the stage around it
             val middle = when (seat) {
@@ -785,7 +881,11 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             val seatShift = (middle - stageWidth * 0.5f) / ((stageWidth - SEATED_WIDTH) * 0.5f)
             val pictures = HashMap<PetPoseState, Bitmap>()
             val script = state.reminder?.let { LiveScript.reminding(it.kind.prop, state.mood) }
-                ?: LiveScript.frames(activity, state.mood, compact, stays = state.resting != null)
+                ?: LiveScript.frames(
+                    activity, state.mood, compact,
+                    // Side by side on a small widget there is no room to walk
+                    stays = state.resting != null || (compact && state.beside(true) != null)
+                )
             return script.map { frame ->
                 val bitmap = pictures.getOrPut(frame.pose) {
                     if (seat != Seat.NONE) {
@@ -810,7 +910,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         /** The furniture that stays still behind the moving frames. */
         private fun emptyRoom(state: PawsyWidgetState.WidgetSnapshot, compact: Boolean): Bitmap {
             if (state.isVisit || compact) return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-            return newStage(stageWidth(false)).also {
+            return newStage(stageWidth(state, false)).also {
                 HomeScene.drawEmptyRoom(
                     Canvas(it), it.width.toFloat(), it.height.toFloat(), true, state.activity(System.currentTimeMillis()).seat
                 )
@@ -820,7 +920,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
         private fun visitFrames(state: PawsyWidgetState.WidgetSnapshot, compact: Boolean): List<LiveFrame> {
             val scene = List(VISIT_PICTURES) { index ->
                 val bitmap = Bitmap.createBitmap(
-                    (stageWidth(compact) * MOTION_SCALE).toInt(), (STAGE_HEIGHT * MOTION_SCALE).toInt(), Bitmap.Config.ARGB_8888
+                    (stageWidth(state, compact) * MOTION_SCALE).toInt(), (STAGE_HEIGHT * MOTION_SCALE).toInt(), Bitmap.Config.ARGB_8888
                 )
                 drawDualFrame(bitmap, state, state.reactionType ?: ReactionType.GREETING, (index + 0.5f) / VISIT_PICTURES, restingCompany(state, (index + 0.5f) / VISIT_PICTURES))
                 LiveFrame(bitmap, 0f)
@@ -834,18 +934,19 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             message: String,
             frames: List<LiveFrame>,
             stage: StageSize,
-            walks: Boolean,
             room: Bitmap,
-            reminder: Reminder?
+            state: PawsyWidgetState.WidgetSnapshot,
+            loved: List<Bitmap>
         ): RemoteViews {
-            val views = fullViews(context, compact, room, message, reminder)
+            val views = fullViews(context, compact, room, message, state, loved)
+            val stageWidth = stageWidth(state, compact)
             for (frame in frames) {
                 val child = RemoteViews(context.packageName, R.layout.widget_frame)
                 child.setImageViewBitmap(R.id.widget_frame, frame.bitmap)
-                if (walks) {
+                if (!state.isVisit) {
                     // Same scale as the wide picture of the tap animations; the side padding moves it.
-                    val scale = minOf(stage.width / stageWidth(compact).toFloat(), stage.height / STAGE_HEIGHT.toFloat())
-                    val total = if (frame.exact) stageWidth(compact) * scale else stage.width.toFloat()
+                    val scale = minOf(stage.width / stageWidth.toFloat(), stage.height / STAGE_HEIGHT.toFloat())
+                    val total = if (frame.exact) stageWidth * scale else stage.width.toFloat()
                     val free = (total - frame.bitmap.width * scale).coerceAtLeast(0f)
                     val side = (free * abs(frame.shift)).toInt()
                     val above = ((stage.height - STAGE_HEIGHT * scale) / 2f).toInt().coerceAtLeast(0)
@@ -944,7 +1045,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                     forEachStage(manager, ids) { stageIds, compact ->
                         val buffer = buffers.getOrPut(compact) {
                             Bitmap.createBitmap(
-                                (stageWidth(compact) * MOTION_SCALE).toInt(),
+                                (stageWidth(state, compact) * MOTION_SCALE).toInt(),
                                 (STAGE_HEIGHT * MOTION_SCALE).toInt(),
                                 Bitmap.Config.ARGB_8888
                             )
@@ -1017,8 +1118,10 @@ class PawsyWidgetProvider : AppWidgetProvider() {
             compact: Boolean,
             bitmap: Bitmap,
             message: String,
-            reminder: Reminder?
+            state: PawsyWidgetState.WidgetSnapshot,
+            loved: List<Bitmap>
         ): RemoteViews {
+            val reminder = state.reminder
             val views = RemoteViews(context.packageName, layoutFor(compact))
             views.setTextViewText(R.id.widget_message, message)
             views.setImageViewBitmap(R.id.widget_pet_image, bitmap)
@@ -1033,6 +1136,7 @@ class PawsyWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(loop, View.GONE)
             }
             addPomodoro(context, views, isShort = reminder != null)
+            addLovedOne(context, views, state.beside(compact), loved)
 
             val openApp = PendingIntent.getActivity(
                 context,

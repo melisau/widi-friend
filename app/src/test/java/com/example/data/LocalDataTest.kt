@@ -3,6 +3,7 @@ package com.example.data
 import android.app.AlarmManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.model.FriendLink
 import com.example.model.PetMood
 import com.example.model.UserProfile
 import com.example.reminders.Reminder
@@ -40,6 +41,8 @@ class LocalDataTest {
             context, title = "Rex", message = "", badge = "", species = profile.speciesEnum, reactionType = null, mood = PetMood.HAPPY
         )
 
+        LovedOnes.choose(context, "me", FriendLink(friendUid = "mia", petName = "Mia"), home = null)
+
         LocalData.forget(context)
 
         assertEquals(emptyList<Reminder>(), Reminders.all(context))
@@ -51,6 +54,7 @@ class LocalDataTest {
         assertFalse(Intro.isPending(context, "me"))
         assertEquals(emptySet<String>(), SentRequests.of(context, "me"))
         assertTrue(Birthdays.claim(context, "me", 7))
+        assertNull(LovedOnes.current(context))
         assertEquals("Luna", PawsyWidgetState.read(context).title)
     }
 
