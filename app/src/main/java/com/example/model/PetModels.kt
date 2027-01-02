@@ -1,6 +1,5 @@
 package com.example.model
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.Keep
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
@@ -23,7 +22,6 @@ import com.google.firebase.firestore.ServerTimestamp
 enum class PetSpecies(
     val defaultName: String,
     @StringRes val taglineRes: Int,
-    @DrawableRes val drawableRes: Int,
     val backdropColor: Color,
     val accentColor: Color,
     val isHuman: Boolean = false
@@ -31,7 +29,6 @@ enum class PetSpecies(
     GIRL(
         defaultName = "Luna",
         taglineRes = R.string.tagline_girl,
-        drawableRes = R.drawable.img_pet_mochi,
         backdropColor = Color(0xFFFFEAF0),
         accentColor = Color(0xFFD9647E),
         isHuman = true
@@ -39,7 +36,6 @@ enum class PetSpecies(
     BOY(
         defaultName = "Leo",
         taglineRes = R.string.tagline_boy,
-        drawableRes = R.drawable.img_pet_boba,
         backdropColor = Color(0xFFFFF3DC),
         accentColor = Color(0xFFD99A3B),
         isHuman = true
@@ -47,30 +43,44 @@ enum class PetSpecies(
     MOCHI(
         defaultName = "Mochi",
         taglineRes = R.string.tagline_mochi,
-        drawableRes = R.drawable.img_pet_mochi,
         backdropColor = MochiBackdrop,
         accentColor = Color(0xFFFF8552)
     ),
     PIP(
         defaultName = "Pip",
         taglineRes = R.string.tagline_pip,
-        drawableRes = R.drawable.img_pet_pip,
         backdropColor = PipBackdrop,
         accentColor = Color(0xFF2EC4B6)
     ),
     BOBA(
         defaultName = "Boba",
         taglineRes = R.string.tagline_boba,
-        drawableRes = R.drawable.img_pet_boba,
         backdropColor = BobaBackdrop,
         accentColor = Color(0xFFD96B43)
     ),
     LULU(
         defaultName = "Lulu",
         taglineRes = R.string.tagline_lulu,
-        drawableRes = R.drawable.img_pet_lulu,
         backdropColor = LuluBackdrop,
         accentColor = Color(0xFF8B5CF6)
+    ),
+    MILO(
+        defaultName = "Milo",
+        taglineRes = R.string.tagline_milo,
+        backdropColor = Color(0xFFFFEFD6),
+        accentColor = Color(0xFFE0893B)
+    ),
+    PANKO(
+        defaultName = "Panko",
+        taglineRes = R.string.tagline_panko,
+        backdropColor = Color(0xFFFFEBE4),
+        accentColor = Color(0xFFD9605A)
+    ),
+    POMI(
+        defaultName = "Pomi",
+        taglineRes = R.string.tagline_pomi,
+        backdropColor = Color(0xFFEAF5E1),
+        accentColor = Color(0xFF6BA84F)
     );
 
     companion object {

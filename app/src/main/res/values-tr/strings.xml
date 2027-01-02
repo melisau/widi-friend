@@ -358,6 +358,9 @@
     <string name="tagline_pip">Çiy damlası kurbağa</string>
     <string name="tagline_boba">Sıcacık ayı-kedi</string>
     <string name="tagline_lulu">Yıldızlı baykuş-tilki</string>
+    <string name="tagline_milo">Yaramaz yavru kedi</string>
+    <string name="tagline_panko">Sevecen yavru köpek</string>
+    <string name="tagline_pomi">Uykucu mini panda</string>
     <string name="mood_status_working">%1$s harıl harıl çalışıyor</string>
     <string name="mood_status_dancing">%1$s şarkı söyleyip dans ediyor</string>
     <string name="mood_status_waking">%1$s yeni uyandı</string>

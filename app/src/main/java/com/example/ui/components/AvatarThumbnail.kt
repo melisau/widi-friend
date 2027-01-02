@@ -13,9 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import com.example.model.AvatarStyle
 import com.example.model.HeightType
@@ -40,9 +38,8 @@ enum class LookFocus(val zoom: Float, val y: Float, val x: Float = 0.5f, val at:
 }
 
 /**
- * Renders a circular avatar thumbnail showing the real customized chibi character
- * for human species (GIRL / BOY) or the adorable plushie photo for pet species. With a
- * [focus] it shows that part of a person, and everybody at the same height.
+ * Renders a circular avatar thumbnail showing the character as the stage draws it.
+ * With a [focus] it shows that part of a person, and everybody at the same height.
  */
 @Composable
 fun AvatarThumbnail(
@@ -59,36 +56,27 @@ fun AvatarThumbnail(
             .clip(CircleShape)
             .background(species.backdropColor)
     ) {
-        if (species.isHuman) {
-            // Drawn once and kept as a picture, so lists and moving screens stay light
-            val pixels = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
-            val picture = remember(species, avatarStyle, pixels, focus) {
-                Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888).also { bitmap ->
-                    val canvas = Canvas(bitmap)
-                    val body = pixels * (focus?.zoom ?: 1f)
-                    if (focus != null) canvas.translate(pixels / 2f - body * focus.x, pixels * focus.at - body * focus.y)
-                    Pet3DRenderer.drawPet(
-                        canvas = canvas,
-                        width = body,
-                        height = body,
-                        species = species,
-                        pose = PetPoseState(),
-                        avatarStyle = if (focus == null) avatarStyle else avatarStyle.copy(height = HeightType.MEDIUM)
-                    )
-                }.asImageBitmap()
-            }
-            Image(
-                bitmap = picture,
-                contentDescription = contentDescription,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Image(
-                painter = painterResource(id = species.drawableRes),
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+        // Drawn once and kept as a picture, so lists and moving screens stay light
+        val pixels = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
+        val picture = remember(species, avatarStyle, pixels, focus) {
+            Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888).also { bitmap ->
+                val canvas = Canvas(bitmap)
+                val body = pixels * (focus?.zoom ?: 1f)
+                if (focus != null) canvas.translate(pixels / 2f - body * focus.x, pixels * focus.at - body * focus.y)
+                Pet3DRenderer.drawPet(
+                    canvas = canvas,
+                    width = body,
+                    height = body,
+                    species = species,
+                    pose = PetPoseState(),
+                    avatarStyle = if (focus == null) avatarStyle else avatarStyle.copy(height = HeightType.MEDIUM)
+                )
+            }.asImageBitmap()
         }
+        Image(
+            bitmap = picture,
+            contentDescription = contentDescription,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
